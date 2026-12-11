@@ -27,3 +27,5 @@ Font: Plus Jakarta Sans via `next/font/google` (`--font-sans`). Sentence case. B
 
 ## Mobile layer (feature 004)
 Sticky bottom CTA (`.sticky-cta`, in `SiteShell`) and signed-in tab bar (`BottomNav`) under 700px; full-screen menu sheet; swipeable `.how-grid`; 2-column `.niche-grid--home`; safe-area padding. Never use `backdrop-filter` on the mobile header (it traps the fixed menu). Never use `padding` shorthand on classes that share an element with `.container`.
+
+**Typography rule (005):** phones use 16px body, h1 1.9rem, h2 1.5rem, 20px gutters, left-aligned reading text. Do not add centred paragraphs or text closer than 16px to the edge.

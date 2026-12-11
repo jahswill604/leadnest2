@@ -2,7 +2,7 @@
 
 Entry point for any AI agent or developer taking over. Read this, then the files in `docs/`. If two documents disagree, **this file wins**.
 
-_Last updated: 2026-12-11. Latest code: UI redesign v3 (see git log). Latest feature note: `docs/features/004-mobile-first-polish.md`._
+_Last updated: 2026-12-11. Latest code: UI redesign v3 (see git log). Latest feature note: `docs/features/005-mobile-typography.md`._
 
 ## 1. One-minute summary
 

@@ -618,3 +618,74 @@ a, button, summary { touch-action: manipulation; }
   .empty .btn { width: 100%; }
   .auth-main { padding-bottom: 32px; }
 }
+
+/* ===== Mobile typography and spacing pass (feature 005) =====
+   Rules: 16px body, 20px side gutters, 35 to 45 characters per line,
+   left-aligned reading text, modest headings, nothing touches the screen edge. */
+body { overflow-wrap: break-word; }
+p, li { text-wrap: pretty; }
+
+@media (max-width: 700px) {
+  body { font-size: 1rem; line-height: 1.55; }
+  .container { padding-left: 20px; padding-right: 20px; }
+
+  h1 { font-size: 1.9rem; line-height: 1.12; }
+  h2 { font-size: 1.5rem; line-height: 1.2; }
+  h3 { font-size: 1.05rem; }
+  .hero h1 { font-size: 1.9rem; }
+  .page-hero h1 { font-size: 1.75rem; }
+  .hero-text, .page-hero p { font-size: 1rem; line-height: 1.55; }
+  .hero-pill { font-size: 0.8rem; padding: 5px 12px 5px 9px; }
+  .hero-checks { font-size: 0.88rem; }
+
+  /* Reading text sits left, like the app does; centred paragraphs are harder to scan */
+  .section-head, .section-head.center { text-align: left; margin-left: 0; margin-right: 0; margin-bottom: 20px; }
+  .section-head p { font-size: 0.98rem; margin-top: 8px; }
+  .center-row { justify-content: flex-start; }
+
+  .btn { font-size: 1rem; }
+  .btn-lg { min-height: 52px; padding: 0 20px; font-size: 1rem; }
+
+  /* Cards: even inner space, smaller type */
+  .how-grid { margin: 0 -20px; padding: 4px 20px 14px; scroll-padding: 0 20px; }
+  .how-card { flex-basis: 78%; padding: 18px; scroll-snap-align: start; }
+  .how-ico { width: 44px; height: 44px; }
+  .how-n { font-size: 1.8rem; }
+  .how-card p, .niche p, .source p, .rule-card li, .plain-list li, .step p { font-size: 0.95rem; }
+  .score-card, .rule-card, .source, .plan, .card, .panel { padding: 18px; }
+  .score-row-top { font-size: 0.92rem; }
+  .price { font-size: 2.1rem; }
+
+  .metrics-grid { gap: 0; }
+  .metric { padding: 14px; gap: 10px; }
+  .metric strong { font-size: 1rem; }
+  .metric span { font-size: 0.82rem; }
+  .metric-ico { width: 36px; height: 36px; border-radius: 10px; }
+
+  .engine { padding: 14px; }
+  .engine-title { font-size: 0.98rem; }
+  .pipe-step strong { font-size: 0.98rem; }
+  .pipe-step span { font-size: 0.86rem; }
+  .scale-seg { font-size: 0.74rem; }
+  .scale-seg strong { font-size: 0.86rem; }
+
+  .niche-grid--home .niche { padding: 14px; }
+  .niche-grid--home .niche h3 { font-size: 0.95rem; }
+  .chip { font-size: 0.85rem; padding: 6px 12px; }
+  .faq summary { font-size: 0.98rem; }
+  .cta-band { padding: 28px 20px; }
+  .cta-band h2 { max-width: none; }
+  .temps .badge { font-size: 0.8rem; }
+  .footer-grid h3 { font-size: 0.92rem; }
+  .footer-bottom { font-size: 0.85rem; }
+  .app-title { font-size: 1.6rem; }
+  .bottom-nav a { font-size: 0.72rem; }
+}
+
+@media (max-width: 380px) {
+  .container { padding-left: 16px; padding-right: 16px; }
+  h1, .hero h1 { font-size: 1.75rem; }
+  h2 { font-size: 1.4rem; }
+  .how-grid { margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
+  .metric { flex-direction: column; align-items: flex-start; }
+}
