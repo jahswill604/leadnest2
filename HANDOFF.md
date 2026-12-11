@@ -2,7 +2,7 @@
 
 Entry point for any AI agent or developer taking over. Read this, then the files in `docs/`. If two documents disagree, **this file wins**.
 
-_Last updated: 2026-12-11. Latest code: onboarding step 3 (see git log). Latest feature note: `docs/features/008-onboarding-step-3.md`._
+_Last updated: 2026-12-11. Latest code: onboarding step 4 (see git log). Latest feature note: `docs/features/009-onboarding-step-4.md`._
 
 ## 1. One-minute summary
 
@@ -52,18 +52,18 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 | Public site: Home, How it works, Niches, Pricing, FAQ, About, Contact, Privacy, Terms | Done (UI redesign v3, blue and navy, signed-in aware buttons) |
 | Navbar, footer, mobile menu (client, closes on tap) | Done |
 | Signed-in shell (`AppHeader`, placeholder dashboard and onboarding) | Done, placeholders only |
-| Onboarding | Steps 1 (niche, lead type), 2 (location) and 3 (budget, what you sell, business name) built; step 4 and saving next |
+| Onboarding | All 4 steps built (niche and lead type, location, budget and business, temperature, window and alerts); answers kept in the browser session only; saving to Supabase is next |
 | Dashboard | Not started |
 | Lead engine (Firecrawl, scoring, daily cron) | Not started |
 | Social connect and notifications | Not started |
 | Production launch | Not started |
 
-**Next step:** chunk 14, onboarding step 4 (temperature, 7 or 14 day window, notification channels).
+**Next step:** chunk 15, save onboarding to Supabase (needs owner task 6.2 done first to test).
 
 ## 6. Owner-only open tasks
 
 1. **Roll the Clerk secret key** (a dev key was committed to this public repo at the owner's request), set the new one in Vercel as `CLERK_SECRET_KEY`; then the AI deletes the line from `.env.production`.
-2. **Connect Clerk to Supabase** (Supabase Authentication, Third-Party Auth, add Clerk, domain `trusting-catfish-3513.clerk.accounts.dev`; then activate the Supabase integration in Clerk).
+2. **Connect Clerk to Supabase** (Supabase Authentication, Third-Party Auth, add Clerk, domain `trusting-catfish-3513.clerk.accounts.dev`; then activate the Supabase integration in Clerk). **Needed now: chunk 15 cannot save without it.**
 3. Add `SUPABASE_SERVICE_ROLE_KEY` in Vercel (never in chat).
 4. Give a **Firecrawl API key** (Vercel env `FIRECRAWL_API_KEY`) before Phase 7.
 5. Choose the **social connector** (Ayrshare or Nango) before Phase 8.
@@ -73,7 +73,8 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 ## 7. Known issues and risks
 
 - Clerk dev secret key is in `.env.production` in a public repo (see 6.1).
-- The AI sandbox has no network: it cannot run `npm install` or `next build`. Read the Vercel log when a build fails. Onboarding steps 2 and 3 and redesign v3 were not run through `next build`; Vercel builds them.
+- The AI sandbox has no network: it cannot run `npm install` or `next build`. Read the Vercel log when a build fails. Onboarding steps 2 to 4 and redesign v3 were not run through `next build`; Vercel builds them.
+- Onboarding has no Finish button yet (added in chunk 15), so a tester reaches step 4 and stops.
 - Marketsquare.africa robots.txt and terms are not checked yet. Do that first in Phase 7 and stop if scraping is disallowed.
 - The home page has no sample leads on purpose. Never add invented leads or stats.
 

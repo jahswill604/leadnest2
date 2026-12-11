@@ -5,15 +5,28 @@ import Icon from "./Icon";
 import "./onboarding-fields.css";
 import { NICHES, AREAS, SITE } from "@/lib/site";
 
-// Onboarding wizard. Steps 1 (niche and lead type), 2 (location) and 3 (budget and business) are built.
-// Step 4 comes in chunk 14, and saving to Supabase comes in chunk 15.
+// Onboarding wizard. All four steps are built: 1 niche and lead type, 2 location, 3 budget and business,
+// 4 lead temperature, freshness window and alert channels. Saving to Supabase comes in chunk 15.
 // Until then the answers live in this browser session only.
 type LeadType = "looking" | "agent" | "both";
+type Temperature = "hot" | "hot_warm" | "all";
+type WindowDays = 7 | 14;
 
 const LEAD_TYPES: { value: LeadType; title: string; text: string }[] = [
   { value: "looking", title: "People looking for something", text: "Buyers, renters and people who want to hire. Most users pick this." },
   { value: "agent", title: "Agents and sellers", text: "People who offer a product or service and may want a partner." },
   { value: "both", title: "Both", text: "Show me every kind of request." },
+];
+
+const TEMPERATURES: { value: Temperature; title: string; text: string }[] = [
+  { value: "hot", title: "Hot only", text: "Score 80 to 100. The strongest and freshest requests, so the fewest alerts. Recommended." },
+  { value: "hot_warm", title: "Hot and warm", text: "Score 50 to 100. More leads, and some have fewer details." },
+  { value: "all", title: "All leads", text: "Everything, including weak signals below 50." },
+];
+
+const WINDOWS: { value: WindowDays; title: string; text: string }[] = [
+  { value: 7, title: "Last 7 days", text: "Only the freshest requests." },
+  { value: 14, title: "Last 14 days", text: "Everything we keep. This is the longest window." },
 ];
 
 const TOTAL = 4;
@@ -34,6 +47,9 @@ export default function OnboardingWizard() {
   const [budgetMax, setBudgetMax] = useState("");
   const [sells, setSells] = useState("");
   const [businessName, setBusinessName] = useState("");
+  const [temperature, setTemperature] = useState<Temperature>("hot");
+  const [windowDays, setWindowDays] = useState<WindowDays>(14);
+  const [emailOn, setEmailOn] = useState(true);
   const [error, setError] = useState("");
 
   // Restore a draft so a refresh does not lose the answers.
@@ -49,6 +65,9 @@ export default function OnboardingWizard() {
         if (typeof d.budgetMax === "string") setBudgetMax(digits(d.budgetMax));
         if (typeof d.sells === "string") setSells(d.sells.slice(0, SELLS_MAX));
         if (typeof d.businessName === "string") setBusinessName(d.businessName.slice(0, NAME_MAX));
+        if (TEMPERATURES.some((t) => t.value === d.temperature)) setTemperature(d.temperature);
+        if (d.windowDays === 7 || d.windowDays === 14) setWindowDays(d.windowDays);
+        if (typeof d.emailOn === "boolean") setEmailOn(d.emailOn);
       }
     } catch {}
   }, []);
@@ -57,10 +76,13 @@ export default function OnboardingWizard() {
     try {
       sessionStorage.setItem(
         KEY,
-        JSON.stringify({ niches, leadType, areas, budgetMin, budgetMax, sells, businessName })
+        JSON.stringify({
+          niches, leadType, areas, budgetMin, budgetMax, sells, businessName,
+          temperature, windowDays, emailOn,
+        })
       );
     } catch {}
-  }, [niches, leadType, areas, budgetMin, budgetMax, sells, businessName]);
+  }, [niches, leadType, areas, budgetMin, budgetMax, sells, businessName, temperature, windowDays, emailOn]);
 
   const toggle = (name: string) => {
     setError("");
@@ -274,13 +296,98 @@ export default function OnboardingWizard() {
           </div>
         </section>
       ) : (
-        <section>
-          <h1 className="wizard-q">Step {step} is coming next</h1>
-          <p className="app-sub">
-            Your choices so far: {niches.join(", ") || "none"}; {areas.length ? areas.join(", ") : `all of ${SITE.city}`}.
-            Lead temperature, freshness window and alerts are built in the next chunk.
+        <>
+          <section aria-labelledby="q-temp">
+            <h1 id="q-temp" className="wizard-q">Which leads should alert you?</h1>
+            <p className="app-sub">Every lead is scored from 0 to 100. Pick how strong a lead must be.</p>
+            <div className="choice-list" role="radiogroup" aria-labelledby="q-temp">
+              {TEMPERATURES.map((t) => {
+                const on = temperature === t.value;
+                return (
+                  <button
+                    type="button"
+                    key={t.value}
+                    role="radio"
+                    aria-checked={on}
+                    className={`choice${on ? " choice-on" : ""}`}
+                    onClick={() => setTemperature(t.value)}
+                  >
+                    <span className="radio" aria-hidden="true" />
+                    <span>
+                      <strong>{t.title}</strong>
+                      <span className="choice-text">{t.text}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section aria-labelledby="q-window" style={{ marginTop: 36 }}>
+            <h2 id="q-window" className="wizard-q2">How fresh should leads be?</h2>
+            <div className="choice-list" role="radiogroup" aria-labelledby="q-window">
+              {WINDOWS.map((w) => {
+                const on = windowDays === w.value;
+                return (
+                  <button
+                    type="button"
+                    key={w.value}
+                    role="radio"
+                    aria-checked={on}
+                    className={`choice${on ? " choice-on" : ""}`}
+                    onClick={() => setWindowDays(w.value)}
+                  >
+                    <span className="radio" aria-hidden="true" />
+                    <span>
+                      <strong>{w.title}</strong>
+                      <span className="choice-text">{w.text}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section aria-labelledby="q-alerts" style={{ marginTop: 36 }}>
+            <h2 id="q-alerts" className="wizard-q2">How should we alert you?</h2>
+            <div className="choice-list" role="group" aria-labelledby="q-alerts">
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={emailOn}
+                className={`choice${emailOn ? " choice-on" : ""}`}
+                onClick={() => setEmailOn((v) => !v)}
+              >
+                <span className="checkbox" aria-hidden="true">{emailOn ? <Icon name="check" size={14} /> : null}</span>
+                <span>
+                  <strong>Email</strong>
+                  <span className="choice-text">Sent to the email on your account.</span>
+                </span>
+              </button>
+              {(["WhatsApp", "Telegram"] as const).map((c) => (
+                <div key={c} className="choice choice-soon" aria-disabled="true">
+                  <span className="checkbox" aria-hidden="true" />
+                  <span>
+                    <span className="choice-title">
+                      <strong>{c}</strong>
+                      <span className="badge badge-cold">Coming soon</span>
+                    </span>
+                    <span className="choice-text">We will tell you when it is ready.</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+            {!emailOn ? (
+              <p className="app-sub" style={{ marginTop: 12 }} aria-live="polite">
+                No alerts selected. You will still see every matching lead in your dashboard.
+              </p>
+            ) : null}
+          </section>
+
+          <p className="wizard-note">
+            This is the last question. Saving your answers and opening your dashboard is built in the next update, so nothing is stored yet.
           </p>
-        </section>
+        </>
       )}
 
       <div className="wizard-actions">
