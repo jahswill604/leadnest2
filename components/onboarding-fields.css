@@ -1,0 +1,29 @@
+/* Form fields used by the onboarding wizard (chunk 13). Imported by OnboardingWizard.tsx.
+   Font size is 16px so iPhone Safari does not zoom in when a field is focused. */
+.field { display: grid; gap: 6px; margin-top: 22px; }
+.field-label { font-weight: 700; }
+.field-opt { font-weight: 500; color: var(--muted); }
+.field-hint { color: var(--muted); font-size: 0.92rem; line-height: 1.45; }
+.input {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  transition: border-color 0.18s ease;
+}
+.input::placeholder { color: #64748b; }
+.input:hover { border-color: var(--line-strong); }
+.input:focus { border-color: var(--brand); }
+textarea.input { min-height: 96px; padding: 12px 14px; resize: vertical; line-height: 1.5; }
+.range-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.money { position: relative; }
+.money-sign { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-weight: 700; color: var(--muted); pointer-events: none; }
+.money .input { padding-left: 34px; }
+.field-count { justify-self: end; color: var(--muted); font-size: 0.85rem; }
+@media (max-width: 380px) { .range-row { grid-template-columns: 1fr; } }

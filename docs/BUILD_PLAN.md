@@ -23,7 +23,7 @@ Status key: DONE, PARTIAL, TODO. Update this file after every feature.
 ### Phase 4: Onboarding (NEXT)
 11. Step 1: niche and lead type. **DONE (feature 006)**
 12. Step 2: location and neighborhoods. **DONE (feature 007)**
-13. Step 3: budget, what they sell, business name. **TODO**
+13. Step 3: budget, what they sell, business name. **DONE (feature 008)**
 14. Step 4: temperature, 14-day window, notification channels. **TODO**
 15. Save everything to Supabase. **TODO**
 
@@ -74,7 +74,7 @@ Route: `/onboarding` (protected). Use a client component with step state; save w
 
 - Step 1: niche (multi-select chips: Real estate, Cars, Phones and electronics, Fashion, Home services, Events, Jobs and hiring, Business services, Food and catering, Other) and lead type (Looking to buy or rent, Wanting an agent or seller help, Both) -> `niches`, `lead_type`.
 - Step 2: location. City fixed to Port Harcourt for now; optional neighborhoods (preset chips from `AREAS` in `lib/site.ts`; built this way so names match lead areas later) -> `city`, `neighborhoods`.
-- Step 3: optional budget range, what they sell, business name -> `budget_min`, `budget_max`, `sells`, `business_name`.
+- Step 3: optional budget range in naira (digits-only strings in the wizard; convert to numbers or null at save), what they sell (max 200 chars), business name (max 80) -> `budget_min`, `budget_max`, `sells`, `business_name`. Lowest must not exceed highest.
 - Step 4: temperature (HOT only default, HOT and WARM, All), freshness window (7 or 14 days, never more than 14), notification channels (email now; WhatsApp, Telegram marked coming soon) -> `temperature`, `window_days`, rows in `alert_preferences`.
 - Needs the owner to have connected Clerk to Supabase (HANDOFF section 6) or the writes will be rejected by RLS.
 
