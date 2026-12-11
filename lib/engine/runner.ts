@@ -3,11 +3,13 @@ import { buildLead } from './lead';
 import { parseRequestPage } from './parse';
 import { readSitemapUrls, newRequestUrls } from './sitemap';
 import { scrapeMarkdown } from './firecrawl';
-import { isPaused, setPaused } from './control';
+import { isPaused, setPaused, haltReason } from './control';
+import { logEvent, type EventKind } from './events';
 
 const SITEMAP = 'https://marketsquare.africa/sitemap.xml';
 export const SLICE_PAGES = 20; // one small slice per call; the cron calls again for the next
-const CREDIT_ALARM = 100; // a single slice using more than this pauses the engine and tells the owner
+const CREDIT_ALARM = 100; // one slice using more than this pauses the engine and alerts the owner
+const ERROR_STREAK = 5; // this many scrape failures in a row pauses the engine and alerts the owner
 
 const fetchText = async (u: string) => (await fetch(u)).text();
 
@@ -33,14 +35,36 @@ export async function runMarketSquareSlice() {
     .select('id')
     .single();
   const jobId = job?.id as string;
-  let checked = 0, saved = 0, rejected = 0, credits = 0;
+  let checked = 0, saved = 0, rejected = 0, credits = 0, failRun = 0;
+  let tripped = false as boolean; // set inside trip(), so TypeScript must not narrow it
+  let halt: 'paused' | 'stopped' | null = null;
+
+  // The engine pauses itself, writes an alert for the owner, and waits. Nothing is ended or deleted.
+  const trip = async (kind: EventKind, msg: string) => {
+    tripped = true;
+    await setPaused(true, msg);
+    await logEvent(kind, msg, jobId);
+  };
+
   try {
     const known = new Set([...(await allValues('leads', 'source_url')), ...(await allValues('rejected_items', 'url'))]);
     const urls = newRequestUrls(await readSitemapUrls(SITEMAP, fetchText), known, SLICE_PAGES);
     for (const url of urls) {
-      if (await isPaused()) break; // owner pressed pause mid-slice
-      const page = await scrapeMarkdown(url);
+      halt = await haltReason(jobId); // owner pressed Pause or Stop
+      if (halt) break;
       credits += 1;
+      let page: string;
+      try {
+        page = await scrapeMarkdown(url);
+        failRun = 0;
+      } catch (e) {
+        failRun += 1; // a failed page is NOT saved as rejected, so it is tried again later
+        if (failRun >= ERROR_STREAK) {
+          await trip('error_streak', `${failRun} scrape failures in a row. Last: ${e instanceof Error ? e.message : String(e)}`);
+          break;
+        }
+        continue;
+      }
       checked += 1;
       const parsed = parseRequestPage(url, page, now);
       const lead = parsed.ok ? buildLead(parsed.lead, now) : null;
@@ -54,17 +78,23 @@ export async function runMarketSquareSlice() {
         await db.from('rejected_items').insert({ url, reason, job_id: jobId });
       }
       if (credits > CREDIT_ALARM) {
-        await setPaused(true, `One slice used ${credits} credits (alarm is ${CREDIT_ALARM}).`);
+        await trip('alarm', `One slice used ${credits} credits (alarm is ${CREDIT_ALARM}).`);
         break;
       }
     }
-    await db.from('scrape_jobs').update({ status: 'done', checked, saved, rejected, credits_used: credits, finished_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', jobId);
-    await db.from('scrape_runs').insert({ source: 'marketsquare.africa', finished_at: new Date().toISOString(), checked, saved, rejected });
-    return { ran: true, checked, saved, rejected, credits };
+    const status = halt === 'stopped' ? 'stopped' : tripped || halt === 'paused' ? 'paused' : 'done';
+    const end = new Date().toISOString();
+    await db
+      .from('scrape_jobs')
+      .update({ status, checked, saved, rejected, credits_used: credits, finished_at: status === 'paused' ? null : end, updated_at: end })
+      .eq('id', jobId);
+    await db.from('scrape_runs').insert({ source: 'marketsquare.africa', finished_at: end, checked, saved, rejected });
+    return { ran: true, status, checked, saved, rejected, credits };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error('engine slice failed', msg);
     await db.from('scrape_jobs').update({ status: 'failed', error: msg, checked, saved, rejected, credits_used: credits, updated_at: new Date().toISOString() }).eq('id', jobId);
+    await logEvent('alarm', `A slice failed: ${msg}`, jobId);
     return { ran: true, error: msg };
   }
 }

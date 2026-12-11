@@ -1,0 +1,12 @@
+.adm { padding-top: 24px; padding-bottom: 64px; }
+.adm h2 { margin-top: 32px; }
+.adm-state { font-weight: 700; border-radius: 14px; padding: 14px 16px; }
+.adm-running { background: var(--brand-soft); color: var(--brand-strong); }
+.adm-paused { background: #ffedd5; color: #c2410c; }
+.adm-muted { color: var(--muted); }
+.adm-row { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+.adm-btn { min-height: 48px; padding-inline: 20px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.adm-primary { background: var(--cta); border-color: var(--cta); color: #1a0f02; }
+.adm-danger { color: #c2410c; border-color: #c2410c; }
+.adm-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-top: 12px; }
+.adm-card p { margin: 0 0 8px; overflow-wrap: anywhere; }
