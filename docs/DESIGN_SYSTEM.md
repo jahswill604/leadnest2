@@ -1,118 +1,78 @@
-# Design system: the complete look, layout and behaviour
+# Design system: the complete current look, layout and copy
 
-Everything here is implemented in `app/globals.css` (design tokens and all shared classes), `components/*` and `app/**/page.tsx`. There is no Tailwind and no UI library. Plain CSS with CSS variables, mobile-first thinking (the owner uses an iPhone), automatic light and dark mode. When you add UI, reuse these tokens and classes. If you change the design, update this file in the same commit.
+Implemented in `app/globals.css` (tokens and every shared class), `components/*` and `app/**/page.tsx`. Plain CSS with variables, no Tailwind or UI library. Mobile first (the owner uses an iPhone), automatic light and dark mode. Update this file whenever the look or copy changes. (Redesigned in commit `4a69666`; the earlier green and white design is gone.)
 
-## 1. Visual identity
+## 1. Design direction and why
 
-- Product name: **LeadNest**. Tone: simple, trustworthy, green and white, calm. Plain words, short sentences.
-- Original inspiration: the owner's first static page (`index.html`): light green-white background, white cards with thin borders, green primary button.
+Research used (2026 SaaS guidance plus the frontend-design skill): put the product in the first screen; one clear 8 to 12 word benefit headline; separate pages per topic instead of one long page; keep pricing and a sign-up button visible in the navigation; on mobile keep the primary call to action visible beside a clear menu button; use accordions for dense text; keep patterns consistent; be fast (self-hosted fonts, no images, almost no JavaScript); avoid the generic AI look (no all-caps eyebrow labels, no single accented headline word, no gradient washes, no identical card walls, no scattered animation).
 
-## 2. Colour tokens (CSS variables on `:root`)
+- Subject: a lead alert tool for sellers in Port Harcourt. Mood: calm, trustworthy, local, practical.
+- Signature element: the **lead preview** (real-looking lead cards in the hero, labelled as samples). Everything else stays quiet.
+- Colour is deep river teal and ink, with warm orange used only to mark hot leads.
 
-| Token | Light | Dark (`prefers-color-scheme: dark`) | Use |
+## 2. Tokens
+
+| Token | Light | Dark | Use |
 |---|---|---|---|
-| `--bg` | `#f6f7f4` | `#0f1714` | page background |
-| `--surface` | `#ffffff` | `#17221d` | cards, chips, outline hover |
-| `--text` | `#17261f` | `#eaf1ec` | main text |
-| `--muted` | `#5c6b62` | `#9fb0a6` | secondary text, nav links |
-| `--border` | `#dfe5dd` | `#2a3a32` | borders, dividers |
-| `--brand` | `#1f6b48` | `#3fa876` | primary buttons, step circles, check marks |
-| `--brand-dark` | `#17543a` | `#2f8a5e` | primary button hover |
-| `--danger` | `#b3261e` | `#f2877f` | errors (defined, not used yet) |
-| `--radius` | `12px` | same | card radius |
-| `--max-width` | `1080px` | same | content width |
+| `--paper` | `#f3f7f6` | `#0a1c1d` | page background |
+| `--surface` | `#ffffff` | `#112a2b` | cards, lead cards, plans |
+| `--ink` | `#0d2a2b` | `#e8f3f1` | text, rules, closing band |
+| `--muted` | `#4d6667` | `#9bb8b5` | secondary text |
+| `--line` | `#d3e0de` | `#234341` | borders and dividers |
+| `--brand` | `#0f766e` | `#34c4b5` | primary buttons, step circles, links |
+| `--brand-strong` | `#0b5a54` | `#5fe0d2` | button hover |
+| `--brand-soft` | `#dff1ee` | `#123b3a` | hover tint |
+| `--on-brand` | `#ffffff` | `#062321` | text on brand |
+| `--hot` / `--hot-soft` | `#b83a0a` / `#ffe8dc` | `#ff9a62` / `#3a1f12` | hot lead badge |
+| `--warm` / `--warm-soft` | `#8a5a00` / `#fcefc8` | `#f2c14e` / `#35290b` | warm lead badge |
+| `--focus` | `#0f766e` | `#5fe0d2` | keyboard focus ring |
+| `--radius` | `14px` | same | lead cards, card |
 
-Never hard-code colours in components; use the variables. Buttons use `#fff` text on `--brand`.
+Never hard-code colours; use tokens.
 
 ## 3. Typography
 
-- Font stack: `system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif`. No web fonts (fast on phones).
-- Body line-height 1.6. `-webkit-text-size-adjust: 100%`.
-- `h1`: `clamp(2rem, 6vw, 3.2rem)`, line-height 1.15. `h2`: `clamp(1.4rem, 4vw, 2rem)`, line-height 1.25. `h3`: `1.1rem`, margin-bottom 6px.
-- Hero lead text: `1.15rem`, max width 640px, `.muted` colour.
-- Page-level app headings (dashboard, onboarding) use inline `font-size: 1.6rem`.
+- Display: **Bricolage Grotesque** (`--font-display`) for headings and the logo. Body: **DM Sans** (`--font-body`). Both through `next/font/google` in `app/layout.tsx`, fallback `system-ui`.
+- Body 1.0625rem, line-height 1.6. `h1` `clamp(2.4rem, 7.5vw, 4rem)` weight 700, line-height 1.05; `h2` `clamp(1.7rem, 4.5vw, 2.5rem)`; `h3` 1.25rem. Letter-spacing -0.02em on headings. Reading width: `.measure` 62ch.
+- Sentence case everywhere. No all-caps labels.
 
-## 4. Global rules
+## 4. Layout rules
 
-- `* { box-sizing: border-box; margin: 0; padding: 0 }`.
-- `html { scroll-behavior: smooth; scroll-padding-top: 72px }` so in-page anchors (#how, #niches, #pricing, #faq, #contact) are not hidden under the sticky header.
-- Links inherit text colour. Touch targets are at least 44px tall (buttons and the menu button).
-- Viewport: `width=device-width, initial-scale=1` (set in `app/layout.tsx`).
+- `.container` max 1120px, 20px side padding, left aligned content. Sections: `.section` 72px vertical, `.section-tight` for the first block under a page title.
+- Header: sticky, translucent paper background with blur, 64px tall. **Logo on the left, nav links directly after it on the left (left to right), actions pushed to the far right.** Active link is bold with a brand underline.
+- Mobile (900px and below): links hide; signed-out visitors see `Get started` plus a 48px **menu button** (hamburger that becomes an X). It opens a **full-width panel under the header**, links stacked and left aligned, then `Log in` and `Create free account` buttons. It closes on tap, on page change and on Escape (`components/MobileMenu.tsx`).
+- **Signed-in people** see only `Dashboard` and the Clerk profile button (Sign out is inside it). No menu toggle, no extra links.
+- Footer: logo and one line, then Product and Company link columns; stacks to two columns on phones.
 
-## 5. Shared classes
+## 5. Components and classes
 
-| Class | Look |
+`Logo` (SVG nest mark plus name), `Navbar`, `NavLinks` (client, sets `aria-current`), `MobileMenu` (client), `AppHeader` (signed-in pages), `Footer`, `SiteShell` (Navbar + main + Footer), `PageHero` (title and optional text), `CtaBand` (dark closing band), `LeadPreview` (3 sample lead cards), `LeadRules` (what we keep and leave out).
+
+Shared classes: `.btn`, `.btn-lg`, `.btn-outline`, `.btn-light`, `.btn-row`, `.badge-hot`, `.badge-warm`, `.lead`, `.facts`/`.fact` (top-ruled facts, not cards), `.steps`/`.step` (numbered because it is a real sequence), `.split` with `.rule-list` (ticks and crosses), `.niche-grid`/`.niche`, `.plans`/`.plan`/`.plan-featured`, `.faq` (details accordion with + and minus), `.cta-band`, `.card`, `.prose`, `.muted`, `.measure`, `.hide-sm`.
+
+Cards are used only where an item is a self-contained object (lead, niche tile, plan, contact). Other sections use rules and spacing.
+
+## 6. Pages
+
+| Route | Content |
 |---|---|
-| `.container` | width 100%, max 1080px, centred, horizontal padding 16px |
-| `.card` | surface background, 1px border, 12px radius, 20px padding |
-| `.btn` | inline-flex, centred, min-height 44px, padding 0 20px, radius 8px, brand background, white bold text (700), no underline; hover brand-dark |
-| `.btn-outline` | transparent background, text colour, 1px border; hover surface background |
-| `.muted` | muted colour |
-| `.hide-sm` | hidden at 760px and below |
-| `.btn-row` | flex, gap 12px, wraps |
-| `.grid` | CSS grid, `repeat(auto-fit, minmax(240px, 1fr))`, gap 16px, margin-top 16px |
-| `.chips` / `.chip` | wrapping flex of pill labels: padding 8px 14px, 1px border, 999px radius, surface background, weight 600 |
-| `.step-num` | 36px brand circle with white bold number |
-| `.price` | 1.6rem, weight 800 |
-| `.plain-list` | no bullets, muted text, each item prefixed with a brand-coloured check mark |
-| `.faq` | `<details>` items with bottom border, bold clickable summary, muted answer |
-| `.prose` | text pages, max width 760px, padding 48px 16px, h2 margin 28px 0 8px |
-| `.section` | padding 48px 16px |
-| `.hero` | padding 64px 16px 40px |
+| `/` | Hero (headline 'Be the first to reply to new Port Harcourt buyers', sub text, `Create free account` and `See how it works`, 'Free while we are in beta. No card needed.', lead preview), three facts (Port Harcourt, Last 14 days, Checked every day), three-step list, 'Only leads you can act on' (LeadRules), closing band |
+| `/how-it-works` | Page hero, three detailed steps, 'What counts as a lead', closing band |
+| `/niches` | 9 niche tiles from `lib/site.ts`, note that daily volume depends on sources, closing band |
+| `/pricing` | Starter (Free) and Pro (Coming soon) plans. **Placeholder pricing.** |
+| `/faq` | 7 accordion questions from `lib/site.ts` |
+| `/about` | Short story and what we do not do |
+| `/contact` | Email from `lib/site.ts` if set, otherwise 'Contact details are coming soon.', data removal line |
+| `/privacy`, `/terms` | Draft legal text in `.prose`; needs a lawyer's review |
+| `/sign-in`, `/sign-up` | Clerk components centred on the page |
+| `/dashboard`, `/onboarding` | `AppHeader` plus placeholder content |
 
-## 6. Layout components
+Navigation links, niches, steps and FAQ text live in `lib/site.ts`; edit copy there.
 
-### Header (`components/Navbar.tsx`, public pages)
-- Sticky at the top (`position: sticky; top: 0; z-index: 20`), background `--bg`, 1px bottom border, min height 60px.
-- Left: logo text `LeadNest` (weight 800, 1.2rem, links to `/`).
-- Centre (desktop, above 760px): links How it works, Niches, Pricing, FAQ, Contact (`/#how`, `/#niches`, `/#pricing`, `/#faq`, `/#contact`), muted colour, weight 600.
-- Right: signed-out = `Log in` (outline button, hidden on phones) and `Get started` (primary); signed-in = `Dashboard` (primary) and Clerk `UserButton`.
-- Phone (760px and below): centre links hide; a **hamburger icon** (inline SVG, three horizontal lines, in a bordered 44px-tall button, `aria-label='Open menu'`) opens a dropdown card (absolute, right aligned, min width 200px) with the same links plus Log in when signed out. It is a native `<details>` element (no JavaScript). Known limitation: it does not close after tapping a link.
+## 7. Accessibility and quality floor
 
-### Footer (`components/Footer.tsx`)
-- Top border, margin-top 48px, padding-top 32px. Grid `repeat(auto-fit, minmax(180px, 1fr))`, gap 24px.
-- Column 1: logo plus line 'Fresh Port Harcourt leads, sent to you when they match your niche.'
-- Column 2 **Product**: How it works, Niches, Pricing, FAQ. Column 3 **Company**: About, Contact, Privacy, Terms.
-- Bottom row: `© <year> LeadNest. All rights reserved.` muted, 0.9rem.
+Visible focus rings, 48px touch targets, `aria-label` and `aria-expanded` on the menu button, `aria-current` on the active link, decorative SVG `aria-hidden`, dark mode through `prefers-color-scheme`, `prefers-reduced-motion` respected, no animation beyond hover colour, no layout shift from fonts.
 
-### `components/SiteShell.tsx`
-Wraps public pages: `Navbar`, then `<main>{children}</main>`, then `Footer`. Used by home, About, Privacy, Terms.
+## 8. Rules for new UI
 
-### `components/AppHeader.tsx` (signed-in pages)
-Same sticky header style as the public one, but only the logo on the left and Clerk `UserButton` on the right. Sign out lives inside the profile button menu (single place, do not add a second sign-out control).
-
-## 7. Pages and their exact structure
-
-### Home (`app/page.tsx`)
-Order of sections, all inside `SiteShell`:
-1. **Hero** (`.container.hero`): h1 'Fresh Port Harcourt leads, sent to you when they match your niche'; lead text 'LeadNest finds people who recently posted that they want to buy, rent or hire, and alerts you while the lead is still fresh.'; buttons Get started (`/sign-up`, primary) and Log in (`/sign-in`, outline).
-2. **How it works** (`#how`): h2 plus 3 cards, each with a numbered brand circle: 1 Tell us your niche; 2 We check public listings daily (every 24 hours); 3 Get alerted and follow up.
-3. **Every niche, one city** (`#niches`): chips: Real estate, Cars, Phones and electronics, Fashion, Home services, Events, Jobs and hiring, Business services, Food and catering, And more.
-4. **Why LeadNest**: 3 cards: Fresh only (older than 14 days hidden); Contact included (every lead shows a contact written in the post, never invented); Scored for you (HOT, WARM, COLD).
-5. **Pricing** (`#pricing`): 'Free while we are in beta.' Two cards: Starter (Free; daily fresh leads for Port Harcourt, choose your niches, lead dashboard and saved leads; Get started button) and Pro (Coming soon; more cities and sources, more alert channels, connect your own social pages; disabled outline 'Coming soon'). **Placeholder pricing.**
-6. **Questions** (`#faq`): 5 `<details>` items: where leads come from; how fresh; which cities; do you contact people for me (no); how is my data handled (links to Privacy idea).
-7. **Contact** (`#contact`): one card. Shows the email from `lib/site.ts` when set, otherwise 'Contact details are coming soon.' Plus a line about requesting data removal.
-
-### About, Privacy, Terms (`app/about`, `app/privacy`, `app/terms`)
-`SiteShell` plus a `.prose` container with an h1 and short h2 sections. Privacy and Terms are drafts that must be lawyer-reviewed. Privacy mentions the Nigeria Data Protection Act, that lead contacts are shown only to signed-in users, that leads older than 14 days are hidden, and the right to request deletion.
-
-### Sign-in and sign-up (`app/sign-in/[[...sign-in]]`, `app/sign-up/[[...sign-up]]`)
-Full-height `<main>` with a centred grid holding Clerk's `<SignIn />` or `<SignUp />`. Redirect after sign-in: `/dashboard`; after sign-up: `/onboarding`.
-
-### Dashboard and onboarding (placeholders)
-`AppHeader` plus `.container` main with an h1 and one muted line. These will be replaced in Phases 4 and 6.
-
-## 8. Responsive and accessibility rules
-
-- One breakpoint so far: `max-width: 760px` (hide desktop nav links and `.hide-sm`, show hamburger).
-- Grids use `auto-fit` so cards stack on phones without extra breakpoints.
-- Every icon-only control needs an `aria-label`. Decorative SVG gets `aria-hidden`.
-- Colour contrast follows the token pairs above. Dark mode is automatic through `prefers-color-scheme`.
-- Do not use hover-only interactions (phone-first).
-
-## 9. Rules for new UI
-
-1. Reuse tokens and classes. Add new shared classes to `app/globals.css` and document them here.
-2. Keep copy short and plain.
-3. Dashboard design direction (to build in Phase 6): top `AppHeader`, then a feed of `.card` lead cards, newest first. Each card shows niche chip, temperature label (HOT, WARM, COLD), a short post excerpt, area, how fresh it is, score, and Save and Contact buttons. Filters sit above the feed (niche, freshness, score). Lead detail page shows the full post, poster, the contact, source link, and status buttons (Saved, Contacted, Won, Lost).
-4. Onboarding design direction (Phase 4): one question per screen, big tappable option chips, a progress indicator ('Step 2 of 4'), Back and Continue buttons, saved to Supabase at each step.
+Reuse tokens and classes; add new shared classes to `app/globals.css` and list them here. Keep copy short, sentence case, active voice, and name actions consistently. Dashboard direction: `AppHeader`, feed of lead cards (reuse `.lead`), filters above, lead detail with status buttons. Onboarding direction: one question per screen, large tappable option chips, 'Step 2 of 4', Back and Continue.
