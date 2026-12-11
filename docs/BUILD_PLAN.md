@@ -2,7 +2,7 @@
 
 Status key: DONE, PARTIAL, TODO. Update this file after every feature.
 
-> **Owner decisions (2026-12-11):** (1) The onboarding business step (budget, what they sell, business name) was removed. Chunk 13 does not exist. Never build it. (2) Freshness is fixed at **28 days**. There is NO freshness choice anywhere: no 14 or 7 day options in onboarding, settings or filters (feature 012). (3) Cold leads are never shown. (4) Every alert goes inside the app AND to the user's preferred channel. See `docs/features/011-alert-places-and-28-days.md` and `docs/features/012-freshness-fixed-28-days.md`. Where this file still says 14 days in a place not listed as updated, it is out of date: use 28.
+> **Owner decisions (2026-12-11):** (1) The onboarding business step (budget, what they sell, business name) was removed. Chunk 13 does not exist. Never build it. (2) Freshness is fixed at **28 days**. There is NO freshness choice anywhere: no 14 or 7 day options in onboarding, settings or filters (feature 012). (3) Cold leads are never shown. (4) Every alert goes inside the app AND to the user's preferred channel. See `docs/features/011-alert-places-and-28-days.md`, `012-freshness-fixed-28-days.md` and `013-28-days-copy-and-migration.md`.
 
 ## 1. The plan
 
@@ -13,8 +13,8 @@ Status key: DONE, PARTIAL, TODO. Update this file after every feature.
 
 ### Phase 2: Public website
 4. Navbar and footer. **DONE** (`7859637`, hamburger in `e6b7b83`)
-5. Home page: hero, how it works, niches. **DONE** (copy still says 14 days; see 14b)
-6. Pricing, FAQ, contact sections. **DONE** (pricing and contact are placeholders; FAQ says 14 days, see 14b)
+5. Home page: hero, how it works, niches. **DONE** (says 28 days since 14b)
+6. Pricing, FAQ, contact sections. **DONE** (pricing and contact are placeholders; FAQ says 28 days)
 7. About, Privacy, Terms. **DONE** (drafts)
 
 ### Phase 3: Auth
@@ -22,13 +22,13 @@ Status key: DONE, PARTIAL, TODO. Update this file after every feature.
 9. Forgot password, reset, email verification. **PARTIAL**: Clerk's components include these flows, but they have not been tested end to end
 10. Redirects: signed-out users to log-in, new users to onboarding. **DONE** (middleware plus env redirects)
 
-### Phase 4: Onboarding (3 steps, NEXT)
+### Phase 4: Onboarding (3 steps)
 11. Step 1: niche and lead type. **DONE (feature 006)**
 12. Step 2: location (Port Harcourt fixed) and optional neighborhoods in a collapsible dropdown, closed by default. **DONE (feature 007)**
 13. Does not exist. Number kept so other numbers do not change. Never build anything for it.
 14. Step 3 of 3: lead strength (hot, or hot and warm), freshness (fixed 28 days, locked card, no choice), alert places (in-app always on, email, others coming soon). **DONE (features 009, 011, 012)**
-14b. **Change 14 days to 28 days everywhere.** TODO, do before 15. (a) Database migration: `profiles.window_days` check 1 to 28; `leads` read policy window 28 days. If the AI has no Supabase tool, give the owner the SQL to run in the Supabase SQL editor. (b) Public copy: `lib/site.ts` (STEPS, FAQS, TEMPS: Cold becomes "never shown"), Home, How it works, About, Privacy, Terms, Engine panel and LeadRules components. Remove any copy that says users can pick 14 or 7 days. (c) Update this file's lead rules and the downloadable handoff.
-15. Save everything to Supabase. **TODO** (adds the Finish button). Saves `window_days = 28` for every user.
+14b. 28 days in the database and public copy. **PARTIAL (feature 013).** Public copy DONE. The SQL migration `supabase/migrations/20261211000000_window_28_days.sql` is written but **NOT APPLIED: the owner must run it in the Supabase SQL editor** (HANDOFF 6.8). It sets `profiles.window_days` check 1 to 28 with default 28, and recreates the `leads_read_fresh` policy as last 28 days and hot or warm only.
+15. Save everything to Supabase. **TODO, NEXT** (adds the Finish button). Saves `window_days = 28` for every user. Needs the SQL above applied and Clerk connected to Supabase.
 
 ### Phase 5: Database
 16. Tables: profiles, leads, saved_leads, alert_preferences, scrape_runs. **DONE**
@@ -59,16 +59,16 @@ Status key: DONE, PARTIAL, TODO. Update this file after every feature.
 33. Test the whole flow on a phone. **TODO**
 34. Deploy to Vercel with all secret keys, production Clerk instance, own domain. **TODO**
 
-Suggested order: 14b, 15, then Phase 6, Phase 7, Phase 8, Phase 9 (lead engine arrives once a dashboard can show leads).
+Suggested order: 15, then Phase 6, Phase 7, Phase 8, Phase 9 (lead engine arrives once a dashboard can show leads).
 
-## 2. Database reference (already applied unless marked pending)
+## 2. Database reference
 
-Migration file: `supabase/migrations/20261210000000_leadnest_initial_schema.sql`. User ids are Clerk ids stored as text (for example `user_abc`). RLS policies read the Clerk id from `auth.jwt() ->> 'sub'`.
+Migrations: `supabase/migrations/20261210000000_leadnest_initial_schema.sql` (applied) and `20261211000000_window_28_days.sql` (**written, NOT applied yet**). User ids are Clerk ids stored as text (for example `user_abc`). RLS policies read the Clerk id from `auth.jwt() ->> 'sub'`.
 
-- `profiles`: `user_id` (pk), `email`, `niches text[]`, `city` (default Port Harcourt), `neighborhoods text[]`, `lead_type` (looking, agent, both), `temperature` (hot, hot_warm, all; the app only writes hot or hot_warm), `window_days` (check is 1 to 14 today; **must become 1 to 28, pending in 14b**; the app always writes 28), `onboarding_completed`, timestamps. **UNUSED, do not write:** `budget_min`, `budget_max`, `sells`, `business_name` (leave the columns in place, do not drop them without the owner's say).
+- `profiles`: `user_id` (pk), `email`, `niches text[]`, `city` (default Port Harcourt), `neighborhoods text[]`, `lead_type` (looking, agent, both), `temperature` (hot, hot_warm, all; the app only writes hot or hot_warm), `window_days` (check is 1 to 14 until the 28-day migration is applied, then 1 to 28 with default 28; the app always writes 28), `onboarding_completed`, timestamps. **UNUSED, do not write:** `budget_min`, `budget_max`, `sells`, `business_name` (leave the columns in place, do not drop them without the owner's say).
 - `alert_preferences`: `user_id`, `channel` (email, whatsapp, telegram, push), `destination`, `enabled`, `min_score` (default 80), unique per user and channel. In-app alerts are always on and have no row here.
 - `notifications` (**planned, does not exist yet**, chunk 32): `user_id`, `lead_id`, `created_at`, `read_at`; RLS so each user reads and updates only their own rows.
-- `leads`: `source`, `source_url` (unique), `post_text`, `poster`, `contact`, `niche`, `area`, `city`, `budget`, `urgency`, `posted_at`, `score` (0 to 100), `temperature` (hot, warm, cold), `fingerprint` (unique), `scraped_at`. Read policy: signed-in users see only rows with `posted_at` in the last 14 days today (**must become 28, pending in 14b**). No write policies (server only, service role). (`leads.budget` is what a lead's post says; it stays.)
+- `leads`: `source`, `source_url` (unique), `post_text`, `poster`, `contact`, `niche`, `area`, `city`, `budget`, `urgency`, `posted_at`, `score` (0 to 100), `temperature` (hot, warm, cold), `fingerprint` (unique), `scraped_at`. Read policy `leads_read_fresh`: 14 days until the migration is applied, then last 28 days and hot or warm only. No write policies (server only, service role). (`leads.budget` is what a lead's post says; it stays.)
 - `saved_leads`: `user_id`, `lead_id`, `status` (saved, contacted, won, lost), `note`, unique per user and lead.
 - `scrape_runs`: `source`, `started_at`, `finished_at`, `checked`, `saved`, `rejected`, `duplicates`, `error`. RLS on, no policies, server only.
 
@@ -81,11 +81,11 @@ Route: `/onboarding` (protected). Use a client component with step state; save w
 - Step 2: location. City fixed to Port Harcourt (locked card). Neighborhoods are optional and sit in a collapsible dropdown, closed by default (preset chips from `AREAS` in `lib/site.ts`; names match lead areas later). Skipping means all of Port Harcourt -> `city`, `neighborhoods`.
 - Step 3: lead strength (Hot and warm, default; Hot only -> `hot_warm`, `hot`; no cold option). Freshness is fixed at 28 days, shown as a locked card with no choice -> `window_days = 28`. Where alerts go: in the LeadNest app (always on, locked card, no database row), Email (ticked by default), WhatsApp and Telegram (coming soon) -> `temperature`, one `alert_preferences` row for email (destination = Clerk account email) only if Email is on.
 - **No business, budget, "what you sell" or business name step, and no 14 or 7 day option. Never add them.**
-- Needs the owner to have connected Clerk to Supabase (HANDOFF section 6) or the writes will be rejected by RLS, and needs migration 14b so `window_days = 28` is allowed.
+- Needs the owner to have connected Clerk to Supabase (HANDOFF section 6) or the writes will be rejected by RLS, and needs the 28-day migration applied so `window_days = 28` is allowed.
 
 ## 4. Spec: dashboard (Phase 6)
 
-- Lead feed: query `leads` (RLS hides older than 28 days), filter by the user's niches and neighborhoods by default, never show cold leads, order by `posted_at` desc or `score` desc, paginate. Chips for filters (no freshness filter).
+- Lead feed: query `leads` (RLS hides older than 28 days and cold leads), filter by the user's niches and neighborhoods by default, order by `posted_at` desc or `score` desc, paginate. Chips for filters (no freshness filter).
 - Lead detail: full data, contact shown only to signed-in users, Save button creates a `saved_leads` row, status buttons update it.
 - Saved leads: list from `saved_leads` joined to `leads`.
 - Notifications: a bell with unread count showing the in-app alerts (chunk 32).
