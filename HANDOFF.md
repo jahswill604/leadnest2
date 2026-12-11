@@ -2,7 +2,7 @@
 
 Entry point for any AI agent or developer taking over. Read this, then the files in `docs/`. If two documents disagree, **this file wins**.
 
-_Last updated: 2026-12-11. Latest code: chunk 19 (lead feed), feature 021 (cold leads), feature 022 (onboarding Finish saves on the server), chunks 24 and 25 (lead engine library, not wired) and its repair (025). Latest feature notes: `025-lead-engine-repair.md`, `024-handoff-reconciliation.md`, `022-onboarding-finish-server-save.md`, `022-lead-engine-parse-score.md` (023 is out of date), `021-cold-leads-visible-28-days.md`._
+_Last updated: 2026-12-11. Latest code: chunk 19 (lead feed), feature 021 (cold leads), feature 022 (onboarding Finish saves on the server), chunks 24 and 25 (lead engine library, not wired), 025 (engine repair) and 026 (parser fixed against real Market Square pages). Latest feature notes: `026-parser-real-page-check.md`, `025-lead-engine-repair.md`, `024-handoff-reconciliation.md`, `022-lead-engine-parse-score.md` (023 is out of date), `021-cold-leads-visible-28-days.md`._
 
 ## 1. One-minute summary
 
@@ -22,7 +22,7 @@ Owner: **Clyde**, iPhone only, dictates messages, builds one small chunk at a ti
 ## 3. The routine after EVERY feature (owner requirement)
 
 1. Build one chunk and **push to `main` immediately**.
-2. Create a NEW file `docs/features/NNN-short-name.md` (template in section 10). The next free number is **026**.
+2. Create a NEW file `docs/features/NNN-short-name.md` (template in section 10). The next free number is **027**.
 3. Update this file: status table, latest commit, latest feature note, next step, owner tasks, known issues.
 4. Update `docs/DESIGN_SYSTEM.md` if the look or copy changed, and `docs/BUILD_PLAN.md` statuses.
 5. **Give the owner a downloadable handoff file in the chat.** He cannot see GitHub files in the chat. Create a `.md` file in the outputs folder containing the current full handoff and present it with the file tool. Do this after every feature, without being asked. Reuse the previous file's content and change only what changed, keeping it one file.
@@ -41,9 +41,9 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 - Do not re-read or re-fetch things already in context.
 - Batch work: one build per chunk. Review code once before pushing.
 - Keep replies short. No long recaps.
-- Prefer one targeted web search over many.
+- Prefer one targeted web search over many. A plain web search for Market Square pages returns job sites, not requests; use `firecrawl_scrape` on a known page instead.
 - If a tool fails twice, stop and explain.
-- Firecrawl agent runs cost credits: set `maxCredits`, and do not rerun a search that already ran.
+- Firecrawl agent runs cost credits: set `maxCredits`, and do not rerun a search that already ran. A plain scrape costs 1 credit.
 - The lead engine uses plain code, not AI, for parsing, filtering, scoring and dedupe.
 
 ## 5. Status snapshot
@@ -58,17 +58,17 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 | Dashboard shell and navigation | Done (016, 017) |
 | Lead feed (chunk 19, feature 021) | Done. Chips All, Hot, Warm, Cold. Cold needs score 50 or more |
 | Lead detail, saved leads, editable settings | Not started (chunks 20 to 22) |
-| Lead engine | Chunk 23 done. 35 leads loaded by hand (feature 020). Daily delete by pg_cron. **Chunks 24 and 25 built as library code in `lib/engine/` (sitemap, parse, score, niche, fingerprint, `buildLead`), 17 tests, repaired in 025. Nothing calls it.** Chunks 26 to 28 not built: no `app/api`, no `vercel.json`, no cron |
+| Lead engine | Chunk 23 done. 35 leads loaded by hand (feature 020). Daily delete by pg_cron. **Chunks 24 and 25 built as library code in `lib/engine/` (sitemap, parse, score, niche, fingerprint, `buildLead`), repaired in 025, parser fixed against real pages in 026. About 20 tests. Nothing calls it.** Chunks 26 to 28 not built: no `app/api`, no `vercel.json`, no cron |
 | Social connect and notifications | Not started |
 | Production launch | Not started |
 
-**Next step:** check the parser on ONE real Market Square request page (scrape one page with Firecrawl in chat, then fix the assumptions in `parse.ts` and `sitemap.ts`); then chunk 26 (save with the service role, log `scrape_runs`).
+**Next step:** chunk 26. Server route that reads the sitemap, skips URLs whose slug names another city (saves credits, see note 026), scrapes new pages with Firecrawl (cap 60, small `maxAge`), runs `parseRequestPage` and `buildLead`, inserts with the service role (`lib/supabase/admin.ts`) and logs `scrape_runs`. Then 27 (`vercel.json` daily cron with `CRON_SECRET`) and 28 (relabel stored rows by age).
 
 ## 6. Owner-only open tasks
 
 1. **Roll the exposed keys.** The Clerk dev secret key sits in `.env.production` in the public repo. Note 023 also says the Clerk, Supabase service role and Firecrawl keys were exposed. Roll them, set new values in Vercel, redeploy; then the AI deletes the line from `.env.production`.
 2. Vercel variables `SUPABASE_SERVICE_ROLE_KEY`, `FIRECRAWL_API_KEY`, `CRON_SECRET`: note 023 says added on 2026-12-11 (not verified). Never paste secrets in chat.
-3. Check the latest Vercel deployment (the commit of note 025); if red, send the error line.
+3. Check the latest Vercel deployment (the commit of note 026); if red, send the error line.
 4. On the phone: sign in, finish onboarding, tap Finish (feature 022). If it fails send the Vercel log line `saveOnboarding failed`. Then open `/dashboard` and report what you see, including cold leads.
 5. Choose the **social connector** (Ayrshare or Nango) before Phase 8.
 6. Give a real support email for `lib/site.ts` (`contactEmail`).
@@ -76,14 +76,15 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 8. Optional: courtesy email to support@shopeen.com saying LeadNest reads its public request pages once a day.
 9. Decide on leads with niche `Other` (add niches such as Beauty and wellness, Pets, Gifts, or leave them out) and whether the 2 held health posts may be added (feature 020).
 10. Confirm the cold quality line (built at 50, rule said 30) and whether a lead exactly 28 days old should still show (feature 021).
-11. Optional: approve the delete of `lib/engine/engine.test.mjs` (leftover, harmless).
 
 ## 7. Known issues and risks
 
-- Parser assumptions unverified: labelled lines CATEGORY, LOCATION, POSTED, BUDGET and a title; request URLs containing `/request/` or `/requests/`. Check with a real page first.
-- Chunks 24 and 25 were built by two agents and the second overwrote the first. `lead.ts` was rewritten in 025. `lib/engine/engine.test.mjs` is a harmless leftover. Note `023-lead-engine-library.md` is out of date; follow 022 (engine) and 025.
+- Still unverified on real pages: the BUDGET format, the exact way a Port Harcourt page writes its city, and whether the sitemap has `lastmod`. Verified in 026: URL pattern `/requests/x-<id>/<slug>`, `Category · City` line, `LOCATION **x**`, `POSTED **ISO**`, the X link, and `HR & recruitment` for job posts.
+- Market Square is nationwide. The 12 newest requests on the home page included none from Port Harcourt, so most scraped pages will be rejected. Pre-filter by slug to save credits.
+- Firecrawl may return cached copies; set a small `maxAge` in code.
+- Chunks 24 and 25 were built by two agents and the second overwrote the first. Fixed in 025. Note `023-lead-engine-library.md` is out of date; follow 022 (engine) and 025, 026.
 - Clerk dev secret key is in `.env.production` in a public repo (6.1).
-- The AI sandbox has no network or browser: it cannot run `npm install`, `tsc` or `next build`. Chunks 15, 18, 19, 24, 25, features 021, 022 and 025, the tab bar fix and redesign v3 were not run through `next build`; Vercel builds them.
+- The AI sandbox has no network or browser: it cannot run `npm install`, `tsc` or `next build`. Chunks 15, 18, 19, 24, 25, features 021, 022, 025 and 026, the tab bar fix and redesign v3 were not run through `next build`; Vercel builds them.
 - If saving fails, suspect the Clerk to Supabase link first. The dashboard gate fails open.
 - Stored `temperature` is a snapshot at load time. The feed label follows the lead's age. Chunk 28 should relabel stored rows daily.
 - The SQL window is exactly 28 days (hidden and deleted at 28 days old). The owner described day 29.
@@ -92,7 +93,7 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 - Contacts on the 35 hand-loaded leads are X or Facebook profile links; none has a verified phone number.
 - Market Square's terms do not explicitly allow automated reading. Keep the scanner gentle (once a day, new pages only). Its city filter is browser-only, so Port Harcourt requests must be picked by reading each page's location.
 - `globals.css` still holds old `.bottom-nav` rules (overridden by `components/app-nav.css`).
-- Firecrawl `firecrawl_job_create` output comes back as files the chat cannot open; `firecrawl_agent` with a schema returns readable data. Use plain API calls in code.
+- Firecrawl `firecrawl_job_create` output comes back as files the chat cannot open; `firecrawl_agent` with a schema returns readable data; `firecrawl_scrape` on one URL returns readable markdown. Use plain API calls in code.
 - The home page has no sample leads on purpose. Never add invented leads or stats.
 - Duplicate feature numbers: 012 (twice), 019 (twice), 022 (twice).
 

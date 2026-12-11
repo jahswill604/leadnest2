@@ -1,12 +1,18 @@
 import { ageInDays, MAX_AGE_DAYS } from './score';
 import type { ParseResult } from './types';
 
-// ASSUMPTION: labelled lines such as "LOCATION: x", "POSTED: x", "BUDGET: x"
-// (feature 018 notes). Verify with a real page in chunk 26.
+// Verified against two real Market Square request pages on 2026-12-11 (feature 026):
+//   "Fashion & beauty · Lagos"   category and city line, before the heading
+//   "# Looking for ..."          the title
+//   "LOCATION **Lagos**"         label and bold value, no colon
+//   "POSTED **2026-12-10T18:08:00.000Z**"
+//   "[View original post on X →](https://x.com/<handle>/status/<id>)"
+// The older "LABEL: value" form is still accepted. BUDGET has not been seen on a real page yet.
 const JOB = /opportunit|\bhr\b|human resource|recruit|\bjobs?\b|vacanc/i;
 const MISSING = /^(-+|n\/?a|not (found|stated|specified)|none)?$/i;
 const PHONE = /(?:\+?234[\s-]?|0)[789][01]\d[\s-]?\d{3}[\s-]?\d{4}/;
 const X_LINK = /https?:\/\/(?:www\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})(?![A-Za-z0-9_])/i;
+const CATEGORY_LINE = /^\s*([^\n#·]+?)\s+·\s+([^\n]+?)\s*$/m;
 
 export function field(text: string, label: string): string {
   const lines = text.split(/\r?\n/);
@@ -15,7 +21,7 @@ export function field(text: string, label: string): string {
     const m = lines[i].match(re);
     if (!m) continue;
     const val = m[2].replace(/[*_]+/g, '').trim();
-    if (m[1] || !val) {
+    if (m[1] || !val || m[2].startsWith('**')) {
       if (val) return val;
       const next = lines.slice(i + 1).find((l) => l.trim());
       return next ? next.replace(/[*_#]+/g, '').trim() : '';
@@ -44,12 +50,15 @@ export function normalizePhone(raw: string): string {
 
 export function parseRequestPage(url: string, page: string, now: Date): ParseResult {
   const no = (reason: string): ParseResult => ({ ok: false, reason });
-  const category = field(page, 'category');
+  const catLine = page.match(CATEGORY_LINE);
+  const category = field(page, 'category') || catLine?.[1]?.trim() || '';
   if (JOB.test(category)) return no('job post');
 
   const location = field(page, 'location');
   const city =
-    field(page, 'city') || (/port\s*harcourt/i.test(location) ? 'Port Harcourt' : '');
+    field(page, 'city') ||
+    catLine?.[2]?.trim() ||
+    (/port\s*harcourt/i.test(location) ? 'Port Harcourt' : '');
   if (!/port\s*harcourt/i.test(`${city} ${location}`)) return no('not Port Harcourt');
 
   const postedRaw = field(page, 'posted');
