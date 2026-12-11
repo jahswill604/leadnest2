@@ -8,12 +8,15 @@ import { NICHES, AREAS, SITE } from "@/lib/site";
 // Onboarding wizard: THREE steps. 1 niche and lead type, 2 location, 3 lead strength, freshness window
 // and where alerts go. There is no business, budget or "what you sell" step: the owner removed it on purpose.
 // Do not add it back. Owner rules for step 3 (2026-12-11): cold leads are never shown (only hot, or hot and warm),
-// the freshness window can go up to 28 days, and every alert also appears inside the app (always on).
+// the freshness window is fixed at 28 days (the owner removed the 14 and 7 day options; do not add them back),
+// and every alert also appears inside the app (always on).
 // Step 2: the city is fixed to Port Harcourt; neighborhoods sit in a collapsible dropdown (closed by default).
 // Saving to Supabase comes in chunk 15; until then answers live in this browser session only.
 type LeadType = "looking" | "agent" | "both";
 type Temperature = "hot" | "hot_warm";
-type WindowDays = 7 | 14 | 28;
+
+// Fixed freshness window. Chunk 15 saves this as profiles.window_days = 28.
+const WINDOW_DAYS = 28;
 
 const LEAD_TYPES: { value: LeadType; title: string; text: string }[] = [
   { value: "looking", title: "People looking for something", text: "Buyers, renters and people who want to hire. Most users pick this." },
@@ -26,12 +29,6 @@ const TEMPERATURES: { value: Temperature; title: string; text: string }[] = [
   { value: "hot", title: "Hot only", text: "Score 80 to 100. The strongest and freshest requests, so the fewest leads." },
 ];
 
-const WINDOWS: { value: WindowDays; title: string; text: string }[] = [
-  { value: 28, title: "Last 28 days", text: "Everything we keep. This is the longest window." },
-  { value: 14, title: "Last 14 days", text: "Two weeks of requests." },
-  { value: 7, title: "Last 7 days", text: "Only the freshest requests." },
-];
-
 const TOTAL = 3;
 const KEY = "leadnest-onboarding-draft";
 
@@ -42,7 +39,6 @@ export default function OnboardingWizard() {
   const [areas, setAreas] = useState<string[]>([]);
   const [areasOpen, setAreasOpen] = useState(false);
   const [temperature, setTemperature] = useState<Temperature>("hot_warm");
-  const [windowDays, setWindowDays] = useState<WindowDays>(28);
   const [emailOn, setEmailOn] = useState(true);
   const [error, setError] = useState("");
 
@@ -60,7 +56,6 @@ export default function OnboardingWizard() {
           if (kept.length > 0) setAreasOpen(true);
         }
         if (TEMPERATURES.some((t) => t.value === d.temperature)) setTemperature(d.temperature);
-        if (WINDOWS.some((w) => w.value === d.windowDays)) setWindowDays(d.windowDays);
         if (typeof d.emailOn === "boolean") setEmailOn(d.emailOn);
       }
     } catch {}
@@ -70,10 +65,10 @@ export default function OnboardingWizard() {
     try {
       sessionStorage.setItem(
         KEY,
-        JSON.stringify({ niches, leadType, areas, temperature, windowDays, emailOn })
+        JSON.stringify({ niches, leadType, areas, temperature, emailOn })
       );
     } catch {}
-  }, [niches, leadType, areas, temperature, windowDays, emailOn]);
+  }, [niches, leadType, areas, temperature, emailOn]);
 
   const toggle = (name: string) => {
     setError("");
@@ -246,27 +241,15 @@ export default function OnboardingWizard() {
           </section>
 
           <section aria-labelledby="q-window" style={{ marginTop: 36 }}>
-            <h2 id="q-window" className="wizard-q2">How fresh should leads be?</h2>
-            <div className="choice-list" role="radiogroup" aria-labelledby="q-window">
-              {WINDOWS.map((w) => {
-                const on = windowDays === w.value;
-                return (
-                  <button
-                    type="button"
-                    key={w.value}
-                    role="radio"
-                    aria-checked={on}
-                    className={`choice${on ? " choice-on" : ""}`}
-                    onClick={() => setWindowDays(w.value)}
-                  >
-                    <span className="radio" aria-hidden="true" />
-                    <span>
-                      <strong>{w.title}</strong>
-                      <span className="choice-text">{w.text}</span>
-                    </span>
-                  </button>
-                );
-              })}
+            <h2 id="q-window" className="wizard-q2">How fresh are the leads?</h2>
+            <div className="choice-list">
+              <div className="choice choice-on choice-fixed">
+                <span className="radio" aria-hidden="true" />
+                <span>
+                  <strong>Last {WINDOW_DAYS} days</strong>
+                  <span className="choice-text">Every lead we keep is from the last {WINDOW_DAYS} days. Older ones are removed.</span>
+                </span>
+              </div>
             </div>
           </section>
 
