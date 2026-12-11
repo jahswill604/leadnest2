@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
 import Logo from "./Logo";
 
@@ -8,6 +9,10 @@ export default function AppHeader() {
     <header className="site-header">
       <div className="container nav">
         <Logo />
+        <nav className="nav-links" aria-label="App">
+          <Link href="/dashboard">Dashboard</Link>
+          <Link href="/onboarding">Preferences</Link>
+        </nav>
         <div className="nav-actions">
           <UserButton />
         </div>

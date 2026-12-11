@@ -1,6 +1,7 @@
 import SiteShell from "@/components/SiteShell";
 import PageHero from "@/components/PageHero";
 import CtaBand from "@/components/CtaBand";
+import Icon from "@/components/Icon";
 import { NICHES } from "@/lib/site";
 
 export const metadata = {
@@ -19,8 +20,11 @@ export default function NichesPage() {
         <div className="niche-grid">
           {NICHES.map((n) => (
             <div className="niche" key={n.name}>
-              <h3>{n.name}</h3>
-              <p>{n.text}</p>
+              <span className="niche-ico"><Icon name={n.icon} size={22} /></span>
+              <div>
+                <h3>{n.name}</h3>
+                <p>{n.text}</p>
+              </div>
             </div>
           ))}
         </div>

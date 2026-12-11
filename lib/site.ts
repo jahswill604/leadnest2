@@ -1,3 +1,5 @@
+import type { IconName } from "@/components/Icon";
+
 export const SITE = {
   name: "LeadNest",
   city: "Port Harcourt",
@@ -35,16 +37,38 @@ export const STEPS = [
   },
 ];
 
-export const NICHES = [
-  { name: "Real estate", text: "People looking to rent, buy or sell a home, land or shop." },
-  { name: "Cars", text: "Buyers and sellers of cars, plus people who need a driver or a mechanic." },
-  { name: "Phones and electronics", text: "Requests for phones, laptops, generators and repairs." },
-  { name: "Fashion", text: "Tailors, outfits, shoes and bags that people ask for." },
-  { name: "Home services", text: "Plumbers, cleaners, electricians and other repairs." },
-  { name: "Events", text: "Venues, caterers, photographers, decorators and MCs." },
-  { name: "Jobs and hiring", text: "People hiring staff or offering skills in Port Harcourt." },
-  { name: "Business services", text: "Printing, logistics, design, accounting and similar needs." },
-  { name: "Food and catering", text: "Orders for meals, small chops, cakes and party food." },
+export const NICHES: { name: string; text: string; icon: IconName }[] = [
+  { name: "Real estate", text: "People looking to rent, buy or sell a home, land or shop.", icon: "home" },
+  { name: "Cars", text: "Buyers and sellers of cars, plus people who need a driver or a mechanic.", icon: "car" },
+  { name: "Phones and electronics", text: "Requests for phones, laptops, generators and repairs.", icon: "phone" },
+  { name: "Fashion", text: "Tailors, outfits, shoes and bags that people ask for.", icon: "bag" },
+  { name: "Home services", text: "Plumbers, cleaners, electricians and other repairs.", icon: "wrench" },
+  { name: "Events", text: "Venues, caterers, photographers, decorators and MCs.", icon: "calendar" },
+  { name: "Jobs and hiring", text: "People hiring staff or offering skills in Port Harcourt.", icon: "briefcase" },
+  { name: "Business services", text: "Printing, logistics, design, accounting and similar needs.", icon: "building" },
+  { name: "Food and catering", text: "Orders for meals, small chops, cakes and party food.", icon: "utensils" },
+];
+
+// How a lead is scored (0 to 100). Same rules as the lead engine spec.
+export const SCORE_PARTS = [
+  { label: "Clear action: wants to buy, rent or hire", pts: 30 },
+  { label: "Urgency: needs it soon", pts: 20 },
+  { label: "Budget is stated", pts: 15 },
+  { label: "Specific area and type", pts: 15 },
+  { label: "Contact given, or asks for a DM or WhatsApp", pts: 10 },
+  { label: "Posted in the last 7 days", pts: 10 },
+];
+
+export const TEMPS = [
+  { name: "Hot", tone: "hot", range: "80 to 100", text: "Strong intent and fresh. Reply today." },
+  { name: "Warm", tone: "warm", range: "50 to 79", text: "Real interest, fewer details." },
+  { name: "Cold", tone: "cold", range: "Below 50", text: "Weak signal. Hidden by default." },
+];
+
+// Neighborhoods people can target during onboarding (optional step).
+export const AREAS = [
+  "GRA", "Old GRA", "Rumuokoro", "Rumuola", "Trans Amadi", "Eliozu", "Woji",
+  "Diobu", "Peter Odili Road", "Ada George", "Rukpokwu", "Choba", "Elelenwo", "D-Line",
 ];
 
 export const FAQS = [

@@ -1,19 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, DM_Sans } from "next/font/google";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
 import "./globals.css";
 
-// Two clearly different families: a characterful display face for headings,
-// a clean humanist sans for reading. next/font self-hosts them (fast, no layout shift).
-const display = Bricolage_Grotesque({
+// One clean, modern sans (chosen with the UI UX Pro Max skill for B2B SaaS).
+// next/font self-hosts it, so it is fast and causes no layout shift.
+const sans = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  variable: "--font-display",
-  display: "swap",
-});
-
-const body = DM_Sans({
-  subsets: ["latin"],
-  variable: "--font-body",
+  variable: "--font-sans",
   display: "swap",
 });
 
@@ -29,6 +23,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  colorScheme: "light",
 };
 
 export default function RootLayout({
@@ -37,8 +32,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <ClerkProvider>
-      <html lang="en" className={`${display.variable} ${body.variable}`}>
+    <ClerkProvider appearance={{ variables: { colorPrimary: "#2563eb", borderRadius: "0.625rem" } }}>
+      <html lang="en" className={sans.variable}>
         <body>{children}</body>
       </html>
     </ClerkProvider>

@@ -1,22 +1,41 @@
+import Icon from "./Icon";
+
+const KEPT = [
+  "Requests from real people",
+  "Posts from the last 14 days",
+  "Posts that show a phone, WhatsApp or email written by the poster",
+  "Requests that match a niche you picked",
+];
+const OUT = [
+  "Agent, developer and brand adverts",
+  "Listings that are selling, not asking",
+  "Posts with no contact or no date",
+  "Anything private, or behind a login",
+];
+
 export default function LeadRules() {
   return (
     <div className="split">
-      <div>
+      <div className="rule-card rule-card--kept">
         <h3>What we keep</h3>
-        <ul className="rule-list rule-kept">
-          <li>Requests from real people</li>
-          <li>Posts from the last 14 days</li>
-          <li>Posts that show a phone, WhatsApp or email written by the poster</li>
-          <li>Requests that match a niche you picked</li>
+        <ul className="rule-list">
+          {KEPT.map((t) => (
+            <li key={t}>
+              <span className="tick"><Icon name="check" size={14} /></span>
+              {t}
+            </li>
+          ))}
         </ul>
       </div>
-      <div>
+      <div className="rule-card">
         <h3>What we leave out</h3>
-        <ul className="rule-list rule-out">
-          <li>Agent, developer and brand adverts</li>
-          <li>Listings that are selling, not asking</li>
-          <li>Posts with no contact or no date</li>
-          <li>Anything private, or behind a login</li>
+        <ul className="rule-list">
+          {OUT.map((t) => (
+            <li key={t}>
+              <span className="cross"><Icon name="x" size={14} /></span>
+              {t}
+            </li>
+          ))}
         </ul>
       </div>
     </div>

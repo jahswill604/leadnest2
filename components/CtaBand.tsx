@@ -1,14 +1,21 @@
-import Link from "next/link";
+import { Show } from "@clerk/nextjs";
+import AuthCta from "./AuthCta";
 
 export default function CtaBand() {
   return (
-    <section className="container">
+    <section className="container cta-wrap">
       <div className="cta-band">
-        <h2>Reply to the next lead before anyone else does</h2>
-        <p>Create a free account, choose your niche, and we will alert you when a matching request appears.</p>
-        <Link className="btn btn-light btn-lg" href="/sign-up">
-          Create free account
-        </Link>
+        <div>
+          <Show when="signed-out">
+            <h2>Reply to the next lead before anyone else does</h2>
+            <p>Create a free account, choose your niche, and we alert you when a matching request appears.</p>
+          </Show>
+          <Show when="signed-in">
+            <h2>Your next lead is on its way</h2>
+            <p>Open your dashboard to see the latest leads that match your niche.</p>
+          </Show>
+        </div>
+        <AuthCta onNavy />
       </div>
     </section>
   );

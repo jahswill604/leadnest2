@@ -1,9 +1,12 @@
 import { SignIn } from "@clerk/nextjs";
+import AuthShell from "@/components/AuthShell";
+
+export const metadata = { title: "Log in" };
 
 export default function SignInPage() {
   return (
-    <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 16 }}>
+    <AuthShell heading="Welcome back. Your leads are waiting.">
       <SignIn />
-    </main>
+    </AuthShell>
   );
 }

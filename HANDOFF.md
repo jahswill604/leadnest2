@@ -2,7 +2,7 @@
 
 Entry point for any AI agent or developer taking over. Read this, then the files in `docs/`. If two documents disagree, **this file wins**.
 
-_Last updated: 2026-12-11. Latest code commit: `4a69666` (UI redesign). Latest feature note: `docs/features/002-downloadable-handoff.md`._
+_Last updated: 2026-12-11. Latest code: UI redesign v3 (see git log). Latest feature note: `docs/features/003-ui-redesign-v3.md`._
 
 ## 1. One-minute summary
 
@@ -49,7 +49,7 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 | Foundation (Next.js 15, TypeScript, CSS tokens, fonts) | Done |
 | Clerk Core 3 auth (provider, middleware, sign-in, sign-up) | Done; owner must finish connections (section 6) |
 | Supabase project and schema with RLS | Done |
-| Public site: Home, How it works, Niches, Pricing, FAQ, About, Contact, Privacy, Terms | Done (UI redesign `4a69666`) |
+| Public site: Home, How it works, Niches, Pricing, FAQ, About, Contact, Privacy, Terms | Done (UI redesign v3, blue and navy, signed-in aware buttons) |
 | Navbar, footer, mobile menu (client, closes on tap) | Done |
 | Signed-in shell (`AppHeader`, placeholder dashboard and onboarding) | Done, placeholders only |
 | Onboarding | Not started (next) |
@@ -71,9 +71,9 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 ## 7. Known issues and risks
 
 - Clerk dev secret key is in `.env.production` in a public repo (see 6.1).
-- The AI sandbox has no network: it cannot run `npm install` or `next build`. Read the Vercel log when a build fails. The redesign (`4a69666`) was not build-tested.
+- The AI sandbox has no network: it cannot run `npm install` or `next build`. Read the Vercel log when a build fails. Redesign v3 was typechecked and previewed but not run through `next build` (fonts blocked in the sandbox); Vercel builds it.
 - Marketsquare.africa robots.txt and terms are not checked yet. Do that first in Phase 7 and stop if scraping is disallowed.
-- Sample leads on the home page are labelled as illustration. Never present them as real.
+- The home page has no sample leads on purpose. Never add invented leads or stats.
 
 ## 8. Feature note template (`docs/features/NNN-name.md`)
 

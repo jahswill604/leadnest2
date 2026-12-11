@@ -7,8 +7,8 @@ export default function Footer() {
     <footer className="site-footer">
       <div className="container footer-grid">
         <div>
-          <Logo />
-          <p className="muted" style={{ marginTop: 12, maxWidth: "36ch" }}>
+          <Logo light />
+          <p style={{ marginTop: 14, maxWidth: "38ch" }}>
             Fresh requests from real people in {SITE.city}, sent to you when they match your niche.
           </p>
         </div>
@@ -28,7 +28,8 @@ export default function Footer() {
         </div>
       </div>
       <div className="container footer-bottom">
-        &copy; {new Date().getFullYear()} {SITE.name}. All rights reserved.
+        <span>&copy; {new Date().getFullYear()} {SITE.name}. All rights reserved.</span>
+        <span>Public posts only. We never read private groups or pages.</span>
       </div>
     </footer>
   );

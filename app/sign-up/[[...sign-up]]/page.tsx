@@ -1,9 +1,12 @@
 import { SignUp } from "@clerk/nextjs";
+import AuthShell from "@/components/AuthShell";
+
+export const metadata = { title: "Create account" };
 
 export default function SignUpPage() {
   return (
-    <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 16 }}>
+    <AuthShell heading="Start getting Port Harcourt leads today.">
       <SignUp />
-    </main>
+    </AuthShell>
   );
 }

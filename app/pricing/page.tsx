@@ -1,4 +1,4 @@
-import Link from "next/link";
+import AuthCta from "@/components/AuthCta";
 import SiteShell from "@/components/SiteShell";
 import PageHero from "@/components/PageHero";
 import { SITE } from "@/lib/site";
@@ -26,9 +26,7 @@ export default function PricingPage() {
               <li>Lead dashboard and saved leads</li>
               <li>Email alerts</li>
             </ul>
-            <Link className="btn btn-lg" href="/sign-up">
-              Create free account
-            </Link>
+            <AuthCta />
           </div>
           <div className="plan">
             <h3>Pro</h3>
