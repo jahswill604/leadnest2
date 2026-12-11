@@ -20,7 +20,7 @@ export default function Navbar() {
             <Link href="/sign-in" className="btn btn-outline hide-sm">
               Log in
             </Link>
-            <Link href="/sign-up" className="btn">
+            <Link href="/sign-up" className="btn hide-xs">
               Get started
             </Link>
             <MobileMenu links={NAV_LINKS} />

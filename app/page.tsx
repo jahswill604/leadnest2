@@ -80,7 +80,7 @@ export default function Home() {
           <h2>Built for every kind of seller</h2>
           <p>Pick one niche or several. You only see requests that match.</p>
         </div>
-        <div className="niche-grid">
+        <div className="niche-grid niche-grid--home">
           {NICHES.map((n) => (
             <div className="niche" key={n.name}>
               <span className="niche-ico"><Icon name={n.icon} size={22} /></span>

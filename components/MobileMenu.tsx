@@ -28,6 +28,14 @@ export default function MobileMenu({
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
+  // Lock page scroll behind the open menu.
+  useEffect(() => {
+    document.body.style.overflow = open ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [open]);
+
   const close = () => setOpen(false);
 
   return (

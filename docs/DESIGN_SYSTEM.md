@@ -24,3 +24,6 @@ Font: Plus Jakarta Sans via `next/font/google` (`--font-sans`). Sentence case. B
 
 ## Pages
 `/` hero, key facts, 3 steps, niches, score breakdown, kept and left-out, sources and neighborhoods, closing band. `/how-it-works`, `/niches`, `/pricing`, `/faq`, `/about`, `/contact`, `/privacy`, `/terms`, `/sign-in`, `/sign-up`, `/dashboard` and `/onboarding` (placeholders). Copy and data lists live in `lib/site.ts`.
+
+## Mobile layer (feature 004)
+Sticky bottom CTA (`.sticky-cta`, in `SiteShell`) and signed-in tab bar (`BottomNav`) under 700px; full-screen menu sheet; swipeable `.how-grid`; 2-column `.niche-grid--home`; safe-area padding. Never use `backdrop-filter` on the mobile header (it traps the fixed menu). Never use `padding` shorthand on classes that share an element with `.container`.
