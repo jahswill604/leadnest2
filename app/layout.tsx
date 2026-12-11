@@ -1,9 +1,25 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
-export const metadata: Metadata = { title: "LeadNest", description: "Keep your leads in one place." };
+export const metadata: Metadata = {
+  title: {
+    default: "LeadNest",
+    template: "%s | LeadNest",
+  },
+  description:
+    "LeadNest finds fresh, reachable leads in Port Harcourt and alerts you when one matches your niche.",
+};
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
     <html lang="en">
       <body>{children}</body>
