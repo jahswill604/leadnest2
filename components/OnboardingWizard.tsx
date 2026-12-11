@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useUser } from "@clerk/nextjs";
 import Icon from "./Icon";
 import "./onboarding-fields.css";
 import { NICHES, AREAS, SITE } from "@/lib/site";
+import { useSupabase } from "@/lib/supabase/client";
 
 // Onboarding wizard: THREE steps. 1 niche and lead type, 2 location, 3 lead strength, freshness window
 // and where alerts go. There is no business, budget or "what you sell" step: the owner removed it on purpose.
@@ -11,11 +14,13 @@ import { NICHES, AREAS, SITE } from "@/lib/site";
 // the freshness window is fixed at 28 days (the owner removed the 14 and 7 day options; do not add them back),
 // and every alert also appears inside the app (always on).
 // Step 2: the city is fixed to Port Harcourt; neighborhoods sit in a collapsible dropdown (closed by default).
-// Saving to Supabase comes in chunk 15; until then answers live in this browser session only.
+// Chunk 15: the Finish button saves to Supabase (profiles, then the email row in alert_preferences, then
+// onboarding_completed = true) and opens the dashboard. The unused columns budget_min, budget_max, sells and
+// business_name are never written.
 type LeadType = "looking" | "agent" | "both";
 type Temperature = "hot" | "hot_warm";
 
-// Fixed freshness window. Chunk 15 saves this as profiles.window_days = 28.
+// Fixed freshness window. Saved as profiles.window_days = 28.
 const WINDOW_DAYS = 28;
 
 const LEAD_TYPES: { value: LeadType; title: string; text: string }[] = [
@@ -33,6 +38,10 @@ const TOTAL = 3;
 const KEY = "leadnest-onboarding-draft";
 
 export default function OnboardingWizard() {
+  const router = useRouter();
+  const { user, isLoaded } = useUser();
+  const supabase = useSupabase();
+
   const [step, setStep] = useState(1);
   const [niches, setNiches] = useState<string[]>([]);
   const [leadType, setLeadType] = useState<LeadType>("looking");
@@ -41,6 +50,7 @@ export default function OnboardingWizard() {
   const [temperature, setTemperature] = useState<Temperature>("hot_warm");
   const [emailOn, setEmailOn] = useState(true);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   // Restore a draft so a refresh does not lose the answers. Anything unknown or old is ignored.
   useEffect(() => {
@@ -92,6 +102,82 @@ export default function OnboardingWizard() {
     setError("");
     setStep((s) => Math.max(s - 1, 1));
     window.scrollTo({ top: 0 });
+  };
+
+  const finish = async () => {
+    if (saving) return;
+    if (niches.length === 0) {
+      setStep(1);
+      setError("Pick at least one niche to continue.");
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    if (!isLoaded || !user) {
+      setError("We are still loading your account. Wait a moment and tap Finish again.");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    const userId = user.id;
+    const email = user.primaryEmailAddress?.emailAddress ?? null;
+
+    try {
+      // 1. Profile first: alert_preferences points to it.
+      const profile = await supabase.from("profiles").upsert(
+        {
+          user_id: userId,
+          email,
+          niches,
+          city: SITE.city,
+          neighborhoods: areas,
+          lead_type: leadType,
+          temperature,
+          window_days: WINDOW_DAYS,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id" }
+      );
+      if (profile.error) throw profile.error;
+
+      // 2. Email alerts. The in-app alert has no row: it is always on.
+      if (emailOn && email) {
+        const alert = await supabase.from("alert_preferences").upsert(
+          {
+            user_id: userId,
+            channel: "email",
+            destination: email,
+            enabled: true,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "user_id,channel" }
+        );
+        if (alert.error) throw alert.error;
+      } else {
+        // Email turned off (for example on a second run): switch an old row off.
+        const off = await supabase
+          .from("alert_preferences")
+          .update({ enabled: false, updated_at: new Date().toISOString() })
+          .eq("user_id", userId)
+          .eq("channel", "email");
+        if (off.error) throw off.error;
+      }
+
+      // 3. Only now mark onboarding as done, so a failed save never leaves a half-finished profile marked complete.
+      const done = await supabase
+        .from("profiles")
+        .update({ onboarding_completed: true, updated_at: new Date().toISOString() })
+        .eq("user_id", userId);
+      if (done.error) throw done.error;
+
+      try {
+        sessionStorage.removeItem(KEY);
+      } catch {}
+      router.push("/dashboard");
+    } catch {
+      setError("We could not save your answers. Check your connection and tap Finish again.");
+      setSaving(false);
+    }
   };
 
   return (
@@ -295,19 +381,21 @@ export default function OnboardingWizard() {
             </div>
           </section>
 
-          <p className="wizard-note">
-            This is the last question. Saving your answers and opening your dashboard is built in the next update, so nothing is stored yet.
-          </p>
+          {error ? <p className="form-error" role="alert">{error}</p> : null}
         </>
       )}
 
       <div className="wizard-actions">
         {step > 1 ? (
-          <button type="button" className="btn btn-outline btn-lg" onClick={back}>Back</button>
+          <button type="button" className="btn btn-outline btn-lg" onClick={back} disabled={saving}>Back</button>
         ) : null}
         {step < TOTAL ? (
           <button type="button" className="btn btn-lg" onClick={next}>Continue</button>
-        ) : null}
+        ) : (
+          <button type="button" className="btn btn-lg" onClick={finish} disabled={saving}>
+            {saving ? "Saving..." : "Finish"}
+          </button>
+        )}
       </div>
     </div>
   );

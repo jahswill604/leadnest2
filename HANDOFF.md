@@ -2,7 +2,7 @@
 
 Entry point for any AI agent or developer taking over. Read this, then the files in `docs/`. If two documents disagree, **this file wins**.
 
-_Last updated: 2026-12-11. Latest code: chunk 14b done; the 28-day migration is applied to the live database. Latest feature note: `docs/features/014-migration-28-days-applied.md`._
+_Last updated: 2026-12-11. Latest code: chunk 15 done (onboarding saves to Supabase, dashboard gate). Latest feature note: `docs/features/015-save-onboarding.md`._
 
 ## 1. One-minute summary
 
@@ -28,7 +28,7 @@ Owner: **Clyde**, iPhone only, dictates messages, builds one small chunk at a ti
 5. **Give the owner a downloadable handoff file in the chat.** He cannot see GitHub files in the chat and wants to download them. Create a `.md` file (for example `LeadNest_Handoff.md`) in the outputs folder containing the current full handoff (summary, rules, status, owner tasks, history, design, plan, lead rules, database, troubleshooting, latest feature note) and present it with the file tool. Do this after every feature, without being asked. Reuse the previous file's content and change only what changed, keeping it one file.
 6. Tell the owner in plain short words: what changed, what only he can do, what is next, and the commit hash to look for in Vercel.
 7. **When the owner removes a feature, remove it from the build plan and docs too** so no later agent builds it. Keep at most one short "removed, never build" line.
-8. **Database changes: the AI now has a Supabase tool. Apply migrations yourself** to project `leadnest` (ref `ppnarptiwftdgkwstklt`) only, then verify, and keep the SQL in `supabase/migrations/`. The owner's account has other, unrelated projects: never touch them.
+8. **Database and account changes: the AI has Supabase, Clerk and GitHub connectors.** Apply migrations yourself to project `leadnest` (ref `ppnarptiwftdgkwstklt`) only, then verify, and keep the SQL in `supabase/migrations/`. Clerk config can be changed with the Clerk connector, only on the app named `LeadNest` (`app_3NJ4sjrOXhXwSzQE5EZzTy763Ji`); the owner's other Clerk apps and Supabase projects are unrelated, never touch them. The Supabase connector cannot register third-party auth providers; that is dashboard only.
 
 ## 4. TOKEN AND CREDIT MANAGEMENT (owner requirement, follow strictly)
 
@@ -49,24 +49,24 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 | Area | Status |
 |---|---|
 | Foundation (Next.js 15, TypeScript, CSS tokens, fonts) | Done |
-| Clerk Core 3 auth (provider, middleware, sign-in, sign-up) | Done; owner must finish connections (section 6) |
+| Clerk Core 3 auth (provider, middleware, sign-in, sign-up) | Done. Clerk is connected to Supabase (session token has `role = authenticated`; Clerk registered under Supabase Third-Party Auth) |
 | Supabase project and schema with RLS | Done. 28-day migration applied and verified (feature 014) |
 | Public site: Home, How it works, Niches, Pricing, FAQ, About, Contact, Privacy, Terms | Done. Copy says 28 days everywhere |
 | Navbar, footer, mobile menu (client, closes on tap) | Done |
-| Signed-in shell (`AppHeader`, placeholder dashboard and onboarding) | Done, placeholders only |
-| Onboarding | **3 steps** built: 1 niche and lead type, 2 location (Port Harcourt fixed, neighborhoods in a collapsible dropdown, optional), 3 lead strength (hot, or hot and warm), freshness (fixed 28 days, no choice), alert places (in-app always on, email). Answers kept in the browser session only; saving to Supabase is next |
-| Dashboard | Not started |
+| Signed-in shell (`AppHeader`, dashboard, onboarding) | Done; dashboard is still a placeholder feed |
+| Onboarding | **Done, 3 steps, saves to Supabase** (feature 015): Finish writes `profiles`, the email row in `alert_preferences`, then `onboarding_completed = true`, and opens `/dashboard`. Not yet tested end to end on a phone |
+| Dashboard | Gate done: users who have not finished onboarding go to `/onboarding`. Layout, feed, filters not started |
 | Lead engine (Firecrawl, scoring, daily cron) | Not started |
 | Social connect and notifications | Not started |
 | Production launch | Not started |
 
-**Next step:** chunk 15 (save onboarding to Supabase and add the Finish button). It needs owner task 2 in section 6 (Clerk connected to Supabase).
+**Next step:** the owner tests onboarding on his phone (sign in, finish the 3 steps, confirm the dashboard opens). Then chunk 18 (dashboard layout and navigation).
 
 ## 6. Owner-only open tasks
 
 1. **Roll the Clerk secret key** (a dev key was committed to this public repo at the owner's request), set the new one in Vercel as `CLERK_SECRET_KEY`; then the AI deletes the line from `.env.production`.
-2. **Connect Clerk to Supabase** (Supabase Authentication, Third-Party Auth, add Clerk, domain `trusting-catfish-3513.clerk.accounts.dev`; then activate the Supabase integration in Clerk). **Needed before chunk 15 can save.**
-3. Add `SUPABASE_SERVICE_ROLE_KEY` in Vercel (never in chat).
+2. ~~Connect Clerk to Supabase~~ DONE 2026-12-11.
+3. Add `SUPABASE_SERVICE_ROLE_KEY` in Vercel (never in chat). Needed before the lead engine writes leads.
 4. Give a **Firecrawl API key** (Vercel env `FIRECRAWL_API_KEY`) before Phase 7.
 5. Choose the **social connector** (Ayrshare or Nango) before Phase 8.
 6. Give a real support email for `lib/site.ts` (`contactEmail`).
@@ -75,8 +75,9 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 ## 7. Known issues and risks
 
 - Clerk dev secret key is in `.env.production` in a public repo (see 6.1).
-- The AI sandbox has no network: it cannot run `npm install` or `next build`. Read the Vercel log when a build fails. Onboarding, redesign v3 and 14b were not run through `next build`; Vercel builds them.
-- Onboarding has no Finish button yet (added in chunk 15), so a tester reaches step 3 and stops.
+- The AI sandbox has no network: it cannot run `npm install` or `next build`. Read the Vercel log when a build fails. Onboarding (including chunk 15), redesign v3 and 14b were not run through `next build`; Vercel builds them.
+- Chunk 15 has not been tested end to end. If saving fails, suspect the Clerk to Supabase link first (see `docs/WORKFLOW.md` troubleshooting) and ask for the exact error.
+- The dashboard gate fails open: if reading the profile errors, the dashboard still shows.
 - Marketsquare.africa robots.txt and terms are not checked yet. Do that first in Phase 7 and stop if scraping is disallowed.
 - The home page has no sample leads on purpose. Never add invented leads or stats.
 
@@ -112,7 +113,7 @@ Next: ...
 |---|---|
 | GitHub | `jahswill604/leadnest2`, branch `main` (public) |
 | Live | https://leadnest2.vercel.app (Vercel auto-deploys on push) |
-| Clerk | app `LeadNest`, dev instance, domain `trusting-catfish-3513.clerk.accounts.dev` |
+| Clerk | app `LeadNest` (`app_3NJ4sjrOXhXwSzQE5EZzTy763Ji`), dev instance, domain `trusting-catfish-3513.clerk.accounts.dev` |
 | Supabase | project `leadnest`, ref `ppnarptiwftdgkwstklt`, eu-west-2, `https://ppnarptiwftdgkwstklt.supabase.co` (other projects on the account are unrelated) |
 
 Secrets live only in Vercel environment variables. Public values are in `.env.production`.
