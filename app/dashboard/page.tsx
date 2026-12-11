@@ -1,32 +1,162 @@
 import Link from "next/link";
+import { auth } from "@clerk/nextjs/server";
 import Icon from "@/components/Icon";
+import { createServerSupabase } from "@/lib/supabase/server";
+import "@/components/lead-feed.css";
 
 export const metadata = { title: "Dashboard" };
+export const dynamic = "force-dynamic";
 
-// Header, tab bar and the onboarding gate come from app/dashboard/layout.tsx.
-export default function DashboardPage() {
+type Lead = {
+  id: string;
+  source: string;
+  source_url: string;
+  post_text: string;
+  poster: string | null;
+  contact: string;
+  niche: string | null;
+  area: string | null;
+  budget: string | null;
+  urgency: string | null;
+  posted_at: string;
+  score: number;
+  temperature: "hot" | "warm" | "cold";
+};
+
+// "Real estate", "real-estate" and "Real_Estate" all become "realestate".
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+function ago(iso: string) {
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  if (days <= 0) return "Today";
+  if (days === 1) return "1 day ago";
+  return `${days} days ago`;
+}
+
+// The contact field can hold a phone number and a profile link, joined by " | ".
+function contactParts(contact: string) {
+  return contact
+    .split("|")
+    .map((p) => p.trim())
+    .filter((p) => p && p.toLowerCase() !== "not found");
+}
+
+function ContactButton({ part, first }: { part: string; first: boolean }) {
+  const cls = first ? "lf-act primary" : "lf-act";
+  if (/^https?:\/\//i.test(part)) {
+    const label = part.includes("x.com/") ? "Open profile on X" : "Open profile";
+    return <a className={cls} href={part} target="_blank" rel="noopener noreferrer nofollow">{label}</a>;
+  }
+  const digits = part.replace(/[^\d+]/g, "");
+  return <a className={cls} href={`tel:${digits}`}>Call {part}</a>;
+}
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ temp?: string }>;
+}) {
+  const { temp } = await searchParams;
+  const filter = temp === "hot" || temp === "warm" ? temp : "all";
+  const { userId } = await auth();
+  const supabase = await createServerSupabase();
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("niches, neighborhoods, temperature")
+    .eq("user_id", userId ?? "")
+    .maybeSingle();
+
+  const niches: string[] = profile?.niches ?? [];
+  const hoods: string[] = profile?.neighborhoods ?? [];
+  const hotOnly = profile?.temperature === "hot";
+
+  // Row level security already hides anything older than 28 days and cold leads.
+  const { data, error } = await supabase
+    .from("leads")
+    .select("id, source, source_url, post_text, poster, contact, niche, area, budget, urgency, posted_at, score, temperature")
+    .in("temperature", ["hot", "warm"])
+    .order("posted_at", { ascending: false })
+    .limit(300);
+
+  const wanted = new Set(niches.map(norm));
+  const wantedHoods = hoods.map(norm);
+
+  const leads = ((data ?? []) as Lead[])
+    // Only the user's own niches. A real estate user never sees other niches.
+    .filter((l) => l.niche && wanted.has(norm(l.niche)))
+    // Hot only users never see warm leads.
+    .filter((l) => (hotOnly ? l.temperature === "hot" : true))
+    // Chosen neighborhoods: keep leads in those areas, or leads for the whole city.
+    .filter((l) => {
+      if (wantedHoods.length === 0) return true;
+      const a = norm(l.area ?? "");
+      if (!a || a === "portharcourt") return true;
+      return wantedHoods.some((h) => a.includes(h));
+    })
+    .filter((l) => (filter === "all" ? true : l.temperature === filter));
+
+  const chips: { key: string; label: string; href: string }[] = [
+    { key: "all", label: "All", href: "/dashboard" },
+    { key: "hot", label: "Hot", href: "/dashboard?temp=hot" },
+    ...(hotOnly ? [] : [{ key: "warm", label: "Warm", href: "/dashboard?temp=warm" }]),
+  ];
+
   return (
     <>
       <h1 className="app-title">Your lead feed</h1>
-      <p className="app-sub">Fresh Port Harcourt requests that match your niche will appear here.</p>
+      <p className="app-sub">
+        Fresh Port Harcourt requests that match your niche{niches.length ? `: ${niches.join(", ")}` : ""}.
+      </p>
 
-      <div className="app-grid">
+      <div className="lf-bar" role="navigation" aria-label="Filter leads">
+        {chips.map((c) => (
+          <Link key={c.key} className="lf-chip" href={c.href} aria-current={filter === c.key ? "true" : undefined}>
+            {c.label}
+          </Link>
+        ))}
+      </div>
+
+      {error ? (
+        <div className="empty">
+          <h2 style={{ fontSize: "1.4rem" }}>We could not load leads</h2>
+          <p>Please refresh in a moment. If it keeps happening, contact support.</p>
+        </div>
+      ) : leads.length === 0 ? (
         <div className="empty">
           <span className="how-ico"><Icon name="inbox" size={26} /></span>
-          <h2 style={{ fontSize: "1.4rem" }}>No leads yet</h2>
-          <p>You are all set. As soon as the next scan finds a match, it shows up here.</p>
+          <h2 style={{ fontSize: "1.4rem" }}>No matching leads right now</h2>
+          <p>New matches for your niche appear here after each daily scan.</p>
           <Link className="btn btn-outline btn-lg" href="/dashboard/settings">See your settings</Link>
         </div>
-
-        <aside className="panel">
-          <h3>What happens next</h3>
-          <ol className="checklist">
-            <li><span className="num">1</span><div><strong>Your niche is saved</strong><p>What you sell or offer.</p></div></li>
-            <li><span className="num">2</span><div><strong>Your area is saved</strong><p>Whole city or chosen neighborhoods.</p></div></li>
-            <li><span className="num">3</span><div><strong>Wait for the daily scan</strong><p>New matches arrive every 24 hours.</p></div></li>
-          </ol>
-        </aside>
-      </div>
+      ) : (
+        <div className="lf-list">
+          {leads.map((l) => {
+            const parts = contactParts(l.contact);
+            return (
+              <article key={l.id} className="lf-card">
+                <div className="lf-top">
+                  <span className={`lf-badge ${l.temperature}`}>{l.temperature}</span>
+                  {l.niche ? <span className="lf-tag">{l.niche}</span> : null}
+                  <span className="lf-age">{ago(l.posted_at)}</span>
+                </div>
+                <p className="lf-text">{l.post_text}</p>
+                <div className="lf-meta">
+                  {l.area ? <span>Area: {l.area}</span> : null}
+                  {l.budget && l.budget !== "Not found" ? <span>Budget: {l.budget}</span> : null}
+                  {l.urgency && l.urgency !== "Not found" ? <span>Urgent</span> : null}
+                  {l.poster ? <span>Posted by {l.poster}</span> : null}
+                </div>
+                <div className="lf-actions">
+                  {parts.map((p, i) => <ContactButton key={p} part={p} first={i === 0} />)}
+                  <a className="lf-act" href={l.source_url} target="_blank" rel="noopener noreferrer nofollow">View original post</a>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+      <p className="lf-note">Leads older than 14 days are treated as cold and hidden. Everything is removed after 28 days.</p>
     </>
   );
 }

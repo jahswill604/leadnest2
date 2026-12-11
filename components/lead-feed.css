@@ -1,0 +1,18 @@
+/* Lead feed (chunk 19). Class names start with lf- so they never clash with older CSS. */
+.lf-bar{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 20px}
+.lf-chip{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:600;font-size:.95rem;text-decoration:none}
+.lf-chip[aria-current="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
+.lf-list{display:grid;gap:14px}
+.lf-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.lf-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.lf-badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+.lf-badge.hot{background:#ffedd5;color:#c2410c}
+.lf-badge.warm{background:#fef3c7;color:#8a5a00}
+.lf-tag{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.75rem;font-weight:600;background:var(--brand-soft);color:var(--brand-strong)}
+.lf-age{margin-left:auto;font-size:.85rem;color:var(--muted)}
+.lf-text{margin:0 0 12px;line-height:1.5;overflow-wrap:anywhere}
+.lf-meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.88rem;color:var(--muted);margin-bottom:12px}
+.lf-actions{display:flex;flex-wrap:wrap;gap:8px}
+.lf-act{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:12px;font-weight:700;font-size:.92rem;text-decoration:none;border:1px solid var(--line);color:var(--ink);background:var(--surface);overflow-wrap:anywhere}
+.lf-act.primary{background:var(--cta);border-color:var(--cta);color:#1a0f02}
+.lf-note{font-size:.85rem;color:var(--muted);margin-top:16px}
