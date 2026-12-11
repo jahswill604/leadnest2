@@ -21,7 +21,7 @@ Status key: DONE, PARTIAL, TODO. Update this file after every feature.
 10. Redirects: signed-out users to log-in, new users to onboarding. **DONE** (middleware plus env redirects)
 
 ### Phase 4: Onboarding (NEXT)
-11. Step 1: niche and lead type. **TODO**
+11. Step 1: niche and lead type. **DONE (feature 006)**
 12. Step 2: location and neighborhoods. **TODO**
 13. Step 3: budget, what they sell, business name. **TODO**
 14. Step 4: temperature, 14-day window, notification channels. **TODO**

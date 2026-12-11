@@ -2,7 +2,7 @@
 
 Entry point for any AI agent or developer taking over. Read this, then the files in `docs/`. If two documents disagree, **this file wins**.
 
-_Last updated: 2026-12-11. Latest code: UI redesign v3 (see git log). Latest feature note: `docs/features/005-mobile-typography.md`._
+_Last updated: 2026-12-11. Latest code: UI redesign v3 (see git log). Latest feature note: `docs/features/006-onboarding-step-1.md`._
 
 ## 1. One-minute summary
 
@@ -52,7 +52,7 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 | Public site: Home, How it works, Niches, Pricing, FAQ, About, Contact, Privacy, Terms | Done (UI redesign v3, blue and navy, signed-in aware buttons) |
 | Navbar, footer, mobile menu (client, closes on tap) | Done |
 | Signed-in shell (`AppHeader`, placeholder dashboard and onboarding) | Done, placeholders only |
-| Onboarding | Not started (next) |
+| Onboarding | Step 1 (niche and lead type) built; steps 2 to 4 and saving next |
 | Dashboard | Not started |
 | Lead engine (Firecrawl, scoring, daily cron) | Not started |
 | Social connect and notifications | Not started |
