@@ -2,7 +2,7 @@
 
 Entry point for any AI agent or developer taking over. Read this, then the files in `docs/`. If two documents disagree, **this file wins**.
 
-_Last updated: 2026-12-11. Latest code: chunk 19 (lead feed), the first 35 leads loaded, and feature 021 (cold leads shown for 28 days, deleted daily). Latest feature notes: `docs/features/021-cold-leads-visible-28-days.md`, `019-lead-feed.md`, `020-first-leads-and-new-lead-rules.md`. Earlier: `016`, `017`, `018`._
+_Last updated: 2026-12-11. Checked against the repo (newest commit `4ede2f5`). Latest code: chunk 19 (lead feed), feature 021 (cold leads), feature 022 (onboarding Finish saves on the server), chunks 24 and 25 (lead engine library, not wired). Latest feature notes: `024-handoff-reconciliation.md`, `023-lead-engine-library.md`, `022-onboarding-finish-server-save.md`, `022-lead-engine-parse-score.md`, `021-cold-leads-visible-28-days.md`._
 
 ## 1. One-minute summary
 
@@ -22,28 +22,29 @@ Owner: **Clyde**, iPhone only, dictates messages, builds one small chunk at a ti
 ## 3. The routine after EVERY feature (owner requirement)
 
 1. Build one chunk and **push to `main` immediately**.
-2. Create a NEW file `docs/features/NNN-short-name.md` (template in section 10).
+2. Create a NEW file `docs/features/NNN-short-name.md` (template in section 10). The next free number is **025**.
 3. Update this file: status table, latest commit, latest feature note, next step, owner tasks, known issues.
 4. Update `docs/DESIGN_SYSTEM.md` if the look or copy changed, and `docs/BUILD_PLAN.md` statuses.
-5. **Give the owner a downloadable handoff file in the chat.** He cannot see GitHub files in the chat and wants to download them. Create a `.md` file (for example `LeadNest_Handoff.md`) in the outputs folder containing the current full handoff and present it with the file tool. Do this after every feature, without being asked. Reuse the previous file's content and change only what changed, keeping it one file.
+5. **Give the owner a downloadable handoff file in the chat.** He cannot see GitHub files in the chat. Create a `.md` file in the outputs folder containing the current full handoff and present it with the file tool. Do this after every feature, without being asked. Reuse the previous file's content and change only what changed, keeping it one file.
 6. Tell the owner in plain short words: what changed, what only he can do, what is next, and the commit hash to look for in Vercel.
 7. **When the owner removes a feature, remove it from the build plan and docs too** so no later agent builds it. Keep at most one short "removed, never build" line.
 8. **Database and account changes: the AI has Supabase, Clerk, GitHub and Firecrawl connectors.** Apply migrations yourself to project `leadnest` (ref `ppnarptiwftdgkwstklt`) only, then verify, and keep the SQL in `supabase/migrations/`. Clerk config can be changed with the Clerk connector, only on the app named `LeadNest` (`app_3NJ4sjrOXhXwSzQE5EZzTy763Ji`); the owner's other Clerk apps and Supabase projects are unrelated, never touch them. The Supabase connector cannot register third-party auth providers; that is dashboard only. The owner expects the AI to do connector tasks itself instead of asking him.
+9. **Before starting a chunk, check the repo for work that is not in this file** (git log and `lib/`, `app/`). Two agents once built the same chunk (see section 7).
 
 ## 4. TOKEN AND CREDIT MANAGEMENT (owner requirement, follow strictly)
 
 The owner pays for AI usage. Spend as little as possible without lowering quality.
 
 - **Never resend files that did not change.** `push_files` replaces whole files, so send only changed or new files, several per call.
-- **New knowledge goes in new small files** (`docs/features/NNN-*.md`) instead of rewriting big documents. Only rewrite a big doc when its content is now wrong.
+- **New knowledge goes in new small files** (`docs/features/NNN-*.md`) instead of rewriting big documents.
 - Read only what you need. Use `HANDOFF.md` and the latest feature note first; open other docs only when the task needs them.
-- Do not re-read or re-fetch things already in context. Fetch documentation only to confirm a changed or new API.
-- Batch work: one build per chunk, not many tiny pushes. Review code once before pushing.
-- Keep replies short. No long recaps. Do not repeat file contents back to the owner.
-- Prefer one targeted web search over many. Skip research for things you already know well.
+- Do not re-read or re-fetch things already in context.
+- Batch work: one build per chunk. Review code once before pushing.
+- Keep replies short. No long recaps.
+- Prefer one targeted web search over many.
 - If a tool fails twice, stop and explain.
-- Keep `HANDOFF.md` short (it is rewritten every feature).
 - Firecrawl agent runs cost credits: set `maxCredits`, and do not rerun a search that already ran.
+- The lead engine uses plain code, not AI, for parsing, filtering, scoring and dedupe.
 
 ## 5. Status snapshot
 
@@ -51,46 +52,49 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 |---|---|
 | Foundation (Next.js 15, TypeScript, CSS tokens, fonts) | Done |
 | Clerk Core 3 auth | Done. Clerk is connected to Supabase (session token has `role = authenticated`) |
-| Supabase project and schema with RLS | Done. 28-day migration applied and verified (feature 014). Cold leads policy and daily delete job added in feature 021 |
-| Public site | Done. Copy says cold leads are shown and removed after 28 days (feature 021) |
-| Onboarding | Done, 3 steps, saves to Supabase (feature 015). Not tested end to end on a phone |
+| Supabase project and schema with RLS | Done. 28-day migration applied (feature 014). Cold leads policy and daily delete job (feature 021) |
+| Public site | Done. Copy says cold leads are shown and removed after 28 days |
+| Onboarding | Done, 3 steps. Finish now saves through a server action (feature 022, `70e08cf`). Not tested on a phone |
 | Dashboard shell and navigation | Done (016, 017) |
-| **Lead feed (chunk 19, feature 021)** | **Done.** Filtered by the user's niches, neighborhoods and Hot only setting; chips All, Hot, Warm, Cold. Cold leads need score 50 or more. Not run through `next build` |
+| Lead feed (chunk 19, feature 021) | Done. Chips All, Hot, Warm, Cold. Cold needs score 50 or more |
 | Lead detail, saved leads, editable settings | Not started (chunks 20 to 22) |
-| Lead engine | Chunk 23 done (018). **First 35 leads found and loaded by hand (feature 020).** Deletion at 28 days is done by a pg_cron job in the database (feature 021). Chunks 24 to 27 (automatic reader, scoring in code, save, daily cron) and the relabel part of 28 not built |
+| Lead engine | Chunk 23 done. 35 leads loaded by hand (feature 020). Daily delete by pg_cron. **Chunks 24 and 25 built as library code in `lib/engine/` (`d6eeb5c`, `4ede2f5`), nothing calls it. Contains a broken leftover `lead.ts` (section 7).** Chunks 26 to 28 not built: no `app/api`, no `vercel.json`, no cron |
 | Social connect and notifications | Not started |
 | Production launch | Not started |
 
-**Next step:** chunk 24 as code: read `sitemap.xml`, fetch only request pages not yet stored, keep Port Harcourt and the last 28 days, apply the contact rule, then chunks 25 to 28 using the scoring in feature 020. `FIRECRAWL_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are needed in Vercel before chunk 26.
+**Next step:** Step 0, repair `lib/engine` (rewrite `lead.ts`, delete `engine.test.mjs`, add tests and a `test` script); then verify the parser on one real Market Square page; then chunk 26. Details in feature 024 and the build plan.
 
 ## 6. Owner-only open tasks
 
-1. **Roll the Clerk secret key** (a dev key was committed to this public repo at the owner's request), set the new one in Vercel as `CLERK_SECRET_KEY`; then the AI deletes the line from `.env.production`. Remind him before launch.
-2. ~~Connect Clerk to Supabase~~ DONE.
-3. Add `SUPABASE_SERVICE_ROLE_KEY` in Vercel (never in chat). Needed before chunk 26.
-4. Add a **Firecrawl API key** in Vercel as `FIRECRAWL_API_KEY` (never in chat). Needed before chunks 26 and 27.
+1. **Roll the exposed keys.** The Clerk dev secret key sits in `.env.production` in the public repo. Note 023 also says the Clerk, Supabase service role and Firecrawl keys were exposed. Roll them, set new values in Vercel, redeploy; then the AI deletes the line from `.env.production`.
+2. Vercel variables `SUPABASE_SERVICE_ROLE_KEY`, `FIRECRAWL_API_KEY`, `CRON_SECRET`: note 023 says added on 2026-12-11 (not verified). Never paste secrets in chat.
+3. Check the latest Vercel deployment (`4ede2f5`); if red, send the error line.
+4. On the phone: sign in, finish onboarding, tap Finish (feature 022). If it fails send the Vercel log line `saveOnboarding failed`. Then open `/dashboard` and report what you see, including cold leads.
 5. Choose the **social connector** (Ayrshare or Nango) before Phase 8.
 6. Give a real support email for `lib/site.ts` (`contactEmail`).
 7. Decide real pricing. Have a lawyer review Privacy and Terms.
 8. Optional: courtesy email to support@shopeen.com saying LeadNest reads its public request pages once a day.
-9. Open `/dashboard` on the phone after the deploy and report what you see, including whether cold leads appear.
-10. Decide on the leads with niche `Other` (add niches such as Beauty and wellness, Pets, Gifts, or leave them out) and whether the 2 held health posts may be added (feature 020).
-11. Confirm the cold quality line (score 50 or more) and whether a lead exactly 28 days old should still show (feature 021, open difference).
+9. Decide on leads with niche `Other` (add niches such as Beauty and wellness, Pets, Gifts, or leave them out) and whether the 2 held health posts may be added (feature 020).
+10. Confirm the cold quality line (built at 50, rule said 30) and whether a lead exactly 28 days old should still show (feature 021).
 
 ## 7. Known issues and risks
 
-- Clerk dev secret key is in `.env.production` in a public repo (see 6.1).
-- The AI sandbox has no network and no browser: it cannot run `npm install` or `next build`. Chunks 15, 18, 19, 021, the tab bar fix, redesign v3 and 14b were not run through `next build`; Vercel builds them.
-- Chunks 15, 18 and 19 are not tested end to end. If saving fails, suspect the Clerk to Supabase link first.
-- The dashboard gate fails open: if reading the profile errors, the dashboard still shows.
-- Stored `temperature` is only a snapshot at load time. The feed computes the shown label from the lead's age, and RLS shows stored hot, warm, and cold with score 50 or more. Chunk 25 or 28 should relabel stored rows daily so the stored label matches the age.
-- The SQL window is exactly 28 days (hidden and deleted at 28 days old). The owner described day 29. See feature 021.
+- **Broken leftover in the engine.** Two agents built chunks 24 and 25; the second commit overwrote `parse.ts`, `score.ts`, `sitemap.ts`. `lib/engine/lead.ts` still imports names that no longer exist (`LeadRow`, `ParsedRequest`, `URGENT`, `ageDays`, `shouldStore`, `temperature`). `tsconfig.json` includes `**/*.ts`, so `next build` should fail on it. `engine.test.mjs` is a leftover. Note 023 describes the overwritten version.
+- Parser assumptions unverified: labelled lines CATEGORY, LOCATION, POSTED, BUDGET and a title; request URLs containing `/request/` or `/requests/`.
+- `tsx` is not a dependency and `package.json` has no `test` script.
+- Clerk dev secret key is in `.env.production` in a public repo (6.1).
+- The AI sandbox has no network or browser: it cannot run `npm install` or `next build`. Chunks 15, 18, 19, 24, 25, features 021 and 022, the tab bar fix and redesign v3 were not run through `next build`; Vercel builds them.
+- If saving fails, suspect the Clerk to Supabase link first. The dashboard gate fails open.
+- Stored `temperature` is a snapshot at load time. The feed label follows the lead's age. Chunk 28 should relabel stored rows daily.
+- The SQL window is exactly 28 days (hidden and deleted at 28 days old). The owner described day 29.
+- **Feed will go empty:** pg_cron deletes old leads daily and nothing adds new ones until chunks 26 and 27 ship.
 - Leads with niche `Other` are invisible to every user until niches are added.
-- The 35 leads were loaded by hand with SQL; there is no automatic run yet. Contacts are X or Facebook profile links; none has a verified phone number.
+- Contacts on the 35 hand-loaded leads are X or Facebook profile links; none has a verified phone number.
+- Market Square's terms do not explicitly allow automated reading. Keep the scanner gentle (once a day, new pages only). Its city filter is browser-only, so Port Harcourt requests must be picked by reading each page's location.
 - `globals.css` still holds old `.bottom-nav` rules (overridden by `components/app-nav.css`).
-- Market Square's terms do not explicitly allow automated reading. Keep the scanner gentle. Its city filter is browser-only, so Port Harcourt requests must be picked by reading each page's location.
-- Firecrawl results from `firecrawl_job_create` come back as files the AI chat cannot open; `firecrawl_agent` with a schema returns readable data. Use the agent in chat, plain API calls in code.
+- Firecrawl `firecrawl_job_create` output comes back as files the chat cannot open; `firecrawl_agent` with a schema returns readable data. Use plain API calls in code.
 - The home page has no sample leads on purpose. Never add invented leads or stats.
+- Duplicate feature numbers: 012 (twice), 019 (twice), 022 (twice), and 023 repeats the chunks of the first 022 note.
 
 ## 8. OWNER DECISIONS: removed things and changed rules (read before building)
 
