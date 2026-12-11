@@ -2,7 +2,7 @@
 
 Entry point for any AI agent or developer taking over. Read this, then the files in `docs/`. If two documents disagree, **this file wins**.
 
-_Last updated: 2026-12-11. Latest code: feature 031 (X post batch: Alexandria search, parser, query list, social handler), feature 028 (queue consumer `runQueue`), on top of feature 027 (job queue tables, Market Square slice runner, owner control page `/admin`), chunk 19 (lead feed), feature 021 (cold leads), 022 (onboarding Finish on the server), chunks 24 and 25 (engine library), 025, 026. Latest feature notes: `031-x-post-batch.md`, `030-search-method-from-skill.md` (search method taken from the owner's generate-leads skill; read it before any search work), `028-queue-consumer.md`, `027-job-queue-and-owner-control.md`, `026-parser-real-page-check.md`, `025-lead-engine-repair.md`, `022-lead-engine-parse-score.md` (023 is out of date), `021-cold-leads-visible-28-days.md`._
+_Last updated: 2026-12-11. Latest code: feature 032 (query generator: 96,000 short X queries, 12,000 per niche, plus the same for public web search; lazy seeding), feature 031 (X post batch: Alexandria search, parser, social handler), feature 028 (queue consumer `runQueue`), on top of feature 027 (job queue tables, Market Square slice runner, owner control page `/admin`), chunk 19 (lead feed), feature 021 (cold leads), 022 (onboarding Finish on the server), chunks 24 and 25 (engine library), 025, 026. Latest feature notes: `032-query-generator.md`, `031-x-post-batch.md`, `030-search-method-from-skill.md` (search method taken from the owner's generate-leads skill; read it before any search work), `028-queue-consumer.md`, `027-job-queue-and-owner-control.md`, `026-parser-real-page-check.md`, `025-lead-engine-repair.md`, `022-lead-engine-parse-score.md` (023 is out of date), `021-cold-leads-visible-28-days.md`._
 
 ## 1. One-minute summary
 
@@ -22,7 +22,7 @@ Owner: **Clyde**, iPhone only, dictates messages, builds one small chunk at a ti
 ## 3. The routine after EVERY feature (owner requirement)
 
 1. Build one chunk and **push to `main` immediately**.
-2. Create a NEW file `docs/features/NNN-short-name.md` (template in section 10). The next free number is **032**.
+2. Create a NEW file `docs/features/NNN-short-name.md` (template in section 10). The next free number is **033**.
 3. Update this file: status table, latest commit, latest feature note, next step, owner tasks, known issues.
 4. Update `docs/DESIGN_SYSTEM.md` if the look or copy changed, and `docs/BUILD_PLAN.md` statuses.
 5. **Give the owner a downloadable handoff file in the chat.** He cannot see GitHub files in the chat. Create a `.md` file in the outputs folder containing the current full handoff and present it with the file tool. Do this after every feature, without being asked. Reuse the previous file's content and change only what changed, keeping it one file.
@@ -46,6 +46,7 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 - Firecrawl agent runs cost credits: set `maxCredits`, and do not rerun a search that already ran. A plain scrape costs 1 credit.
 - The lead engine uses plain code, not AI, for parsing, filtering, scoring and dedupe.
 - **Exception (owner, 2026-12-11): for the lead engine, lead quantity and quality beat saving Firecrawl credits.** No daily credit cap. Skip only what is certainly useless.
+- **Firecrawl limit (owner, 2026-12-11): the limit resets every 12 hours.** If a run hits the limit, run again after 12 hours. If it still shows the limit, wait 1 more hour and try again. It will work after that.
 
 ## 5. Status snapshot
 
@@ -59,11 +60,11 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 | Dashboard shell and navigation | Done (016, 017) |
 | Lead feed (chunk 19, feature 021) | Done. Chips All, Hot, Warm, Cold. Cold needs score 50 or more |
 | Lead detail, saved leads, editable settings | Not started (chunks 20 to 22) |
-| Lead engine | Library in `lib/engine/` (024 to 026). Feature 027: tables `engine_control`, `scrape_jobs`, `sources`, `rejected_items`, `engine_events`; `runMarketSquareSlice(jobId?)` (20 pages per call); `/admin` owner page with Pause, Resume, Stop everything, Stop this job, alerts; auto-pause on 100 credits in a slice or 5 scrape failures in a row. **Feature 031 (`47182d4`): the `social` batch runs X. `searchXPosts` (Firecrawl Alexandria `x-com/posts/search` over `POST /v2/scrape`), `parseXPost` (`social.ts`), 102 short queries (`queries.ts`), `runXSlice` (`social-run.ts`): 8 due queries per call, productive first, stored in `sources`. Verified: `tsc` clean, 23 tests pass (one with a real X post); not run live. Feature 028 (`e136afc`): `lib/engine/queue.ts` `runQueue()`: skips while paused, fails jobs stuck running over 15 minutes, keeps one job per batch waiting, claims up to 3 waiting jobs that have a handler and runs them together; `app/api/engine/run` (needs `CRON_SECRET`) calls it.** NOT scheduled (no `vercel.json`), NOT tested live. Not built: Facebook excerpt parser, Instagram and TikTok, source discovery and per niche website batches, per-job Restart |
+| Lead engine | Library in `lib/engine/` (024 to 026). Feature 027: tables `engine_control`, `scrape_jobs`, `sources`, `rejected_items`, `engine_events`; `runMarketSquareSlice(jobId?)` (20 pages per call); `/admin` owner page with Pause, Resume, Stop everything, Stop this job, alerts; auto-pause on 100 credits in a slice or 5 scrape failures in a row. **Feature 032 (`238e159`): query generator. `query-gen.ts` makes 12,000 short queries per niche for social and 12,000 for public web (96,000 each; verified by tests: 3 to 8 words, unique). `query-places.ts` holds Port Harcourt (44 areas); a new state is one new entry. `seed.ts` adds 1,000 queries per slice to `sources` (cursor row `x:seed:cursor`). Web queries exist but no handler uses them yet. Not run live.** **Feature 031 (`47182d4`): the `social` batch runs X. `searchXPosts` (Firecrawl Alexandria `x-com/posts/search` over `POST /v2/scrape`), `parseXPost` (`social.ts`), `runXSlice` (`social-run.ts`): 8 due queries per call, productive first, stored in `sources`. Verified: `tsc` clean, 23 tests pass (one with a real X post); not run live. Feature 028 (`e136afc`): `lib/engine/queue.ts` `runQueue()`: skips while paused, fails jobs stuck running over 15 minutes, keeps one job per batch waiting, claims up to 3 waiting jobs that have a handler and runs them together; `app/api/engine/run` (needs `CRON_SECRET`) calls it.** NOT scheduled (no `vercel.json`), NOT tested live. Not built: Facebook excerpt parser, Instagram and TikTok, source discovery and per niche website batches, per-job Restart |
 | Social connect and notifications | Not started |
 | Production launch | Not started |
 
-**Next step:** (1) owner sets `ADMIN_USER_IDS` and checks `/admin`. (2) Facebook excerpt parser (note 030, item 4), then source discovery and website batches per niche with a `sources` map. (3) Per-job Restart on `/admin`. (4) `vercel.json` cron (chunk 27): a full cycle of 102 X queries needs about 13 calls, so call the route every 30 to 60 minutes, not daily. Then relabel by age (chunk 28). (5) Owner message by email or phone when the engine pauses (needs the owner to choose a channel).
+**Next step:** (1) owner sets `ADMIN_USER_IDS` and checks `/admin`. (2) Chunk 27: `vercel.json` cron plus limit aware auto-resume (when Firecrawl says the limit is hit, pause with the reason, resume by itself after 13 hours). With 8 queries per slice a full pass of 96,000 takes months, so also raise the slices per hour or run searches in parallel (see feature 032, honest numbers). (3) Facebook excerpt parser (note 030, item 4), then source discovery and website batches per niche using `plan('web')`. (4) Per-job Restart on `/admin`. (5) Relabel by age (chunk 28). (6) Owner message by email or phone when the engine pauses (needs the owner to choose a channel).
 
 ## 6. Owner-only open tasks
 
@@ -84,11 +85,11 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 - Still unverified on real pages: the BUDGET format, the exact way a Port Harcourt page writes its city, and whether the sitemap has `lastmod`. Verified in 026: URL pattern `/requests/x-<id>/<slug>`, `Category · City` line, `LOCATION **x**`, `POSTED **ISO**`, the X link, and `HR & recruitment` for job posts.
 - Market Square is nationwide. The 12 newest requests on the home page included none from Port Harcourt, so most scraped pages will be rejected. The runner does not pre-filter by slug yet.
 - Firecrawl may return cached copies; `firecrawl.ts` sends a 1 hour `maxAge`.
-- X search cost per call is unknown: Firecrawl docs say 30 credits, the tool showed 3. `scrape_jobs.credits_used` of the first live run shows the truth. The X slice alarm is 300 credits.
+- X search cost per call is unknown: Firecrawl docs say 30 credits, the tool showed 3. `scrape_jobs.credits_used` of the first live run shows the truth. The X slice alarm is 300 credits. **96,000 queries x 3 credits = about 288,000 credits per full pass (about 2.9 million at 30). At 8 queries per slice and one slice every 30 minutes (about 384 a day) one pass takes months; productive queries run first so the best ones repeat daily.**
 - `app/api/engine/run` has `maxDuration` 60 seconds; a slice of 20 sequential scrapes may run longer on a Hobby plan. Watch the first live run (feature 028).
 - Chunks 24 and 25 were built by two agents and the second overwrote the first. Fixed in 025. Note `023-lead-engine-library.md` is out of date; follow 022 (engine) and 025, 026.
 - Clerk dev secret key is in `.env.production` in a public repo (6.1).
-- The AI sandbox CAN clone the public repo and run `npm install`, `npx tsc --noEmit` and `npm test` (checked 2026-12-11: tsc clean, 23 tests pass). `next build` cannot run there (Google Fonts is blocked); Vercel builds it. Do the clone, `tsc` and tests before every push.
+- The AI sandbox CAN clone the public repo and run `npm install`, `npx tsc --noEmit` and `npm test` (checked 2026-12-11: tsc clean, 23 tests pass). `next build` cannot run there (Google Fonts is blocked); Vercel builds it. Do the clone, `tsc` and tests before every push. (In some chats the sandbox has no network; then check new plain files with `tsc` and Node type stripping and say what was not run.)
 - If saving fails, suspect the Clerk to Supabase link first. The dashboard gate fails open.
 - Stored `temperature` is a snapshot at load time. The feed label follows the lead's age. Chunk 28 should relabel stored rows daily.
 - The SQL window is exactly 28 days (hidden and deleted at 28 days old). The owner described day 29.
@@ -101,6 +102,8 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 - Firecrawl `firecrawl_job_create` output comes back as files the chat cannot open; `firecrawl_agent` with a schema returns readable data; `firecrawl_scrape` on one URL returns readable markdown. Use plain API calls in code.
 - The home page has no sample leads on purpose. Never add invented leads or stats.
 - Duplicate feature numbers: 012 (twice), 019 (twice), 022 (twice).
+- `lead.ts` `AREAS` has 15 areas, `query-places.ts` has 44. The lead's `area` is only filled from the 15; unify them when next touching `lead.ts`.
+- `sources` holds one non query row (`x:seed:cursor`, kind `cursor`); skip it when counting sources.
 
 ## 8. OWNER DECISIONS: removed things and changed rules (read before building)
 
@@ -114,7 +117,8 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 5. **CONTACT RULE (updated 2026-12-11).** Facebook, Instagram, TikTok and X: the poster's profile link is enough (contact field); also list a phone number written in the post. Reddit and similar social or forum sites, and all public websites: list ONLY if the post has a direct contact (phone, WhatsApp or email); otherwise do not list. Market Square requests marked 'From X' count as social (contact = `https://x.com/<handle>`). Never look up or borrow a contact from elsewhere.
 6. **Owner brief for searches (2026-12-11):** search social media (posts, comments, reels, X) and public websites; list post content, intent, date and profile; Port Harcourt only; the owner's skill file is a guide, his instructions win; ask him when unclear.
 7. **BATCH ENGINE (owner, 2026-12-11).** Port Harcourt only for now. Work in batches per niche: social media first (all platforms: Facebook, Instagram, TikTok, X, Reddit and any other where people post), then public websites (1,000+ sources per niche), then the next niche; 2 or 3 jobs at once. Quality over credits: search to discover, scrape to read, scan comments (also under posts not about the niche); skip only what is certainly useless (already seen, clearly another city, job post) and keep a reason for every rejection; no daily credit cap. The `sources` list grows with every run; EVERY source is searched every cycle, sources with more leads first and quiet ones last. **PUBLIC content only: never log in, never read private pages or groups, never auto-join groups.** Owner control: the engine pauses itself on an alarm and alerts the owner; the owner chooses Pause, Resume or Stop on `/admin`; nothing is deleted. Later (Phase 8): users connect their OWN pages through an official connector; leads from a user's own page are shown only to that user.
-Details: features `011`, `012`, `013`, `014`, `018`, `019`, `020`, `021`, `027`, `028`, `030`, `031`.
+8. **QUERY VOLUME (owner, 2026-12-11).** Short queries: 10,000+ per niche, for social search, public page search and every other search; more are generated for each new state added later (feature 032: add a `PLACES` entry). Firecrawl's limit resets every 12 hours (see section 4).
+Details: features `011`, `012`, `013`, `014`, `018`, `019`, `020`, `021`, `027`, `028`, `030`, `031`, `032`.
 
 ## 9. (reserved)
 
