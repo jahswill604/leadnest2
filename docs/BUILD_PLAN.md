@@ -22,7 +22,7 @@ Status key: DONE, PARTIAL, TODO. Update this file after every feature.
 
 ### Phase 4: Onboarding (NEXT)
 11. Step 1: niche and lead type. **DONE (feature 006)**
-12. Step 2: location and neighborhoods. **TODO**
+12. Step 2: location and neighborhoods. **DONE (feature 007)**
 13. Step 3: budget, what they sell, business name. **TODO**
 14. Step 4: temperature, 14-day window, notification channels. **TODO**
 15. Save everything to Supabase. **TODO**
@@ -73,7 +73,7 @@ Migration file: `supabase/migrations/20261210000000_leadnest_initial_schema.sql`
 Route: `/onboarding` (protected). Use a client component with step state; save with Supabase through `useSupabase()` (client) or a server action using `createServerSupabase()`. Create or upsert the `profiles` row keyed by the Clerk user id on step 1, then update on each step. Set `onboarding_completed = true` at the end and redirect to `/dashboard`. If a signed-in user with `onboarding_completed = false` opens `/dashboard`, redirect them to `/onboarding`.
 
 - Step 1: niche (multi-select chips: Real estate, Cars, Phones and electronics, Fashion, Home services, Events, Jobs and hiring, Business services, Food and catering, Other) and lead type (Looking to buy or rent, Wanting an agent or seller help, Both) -> `niches`, `lead_type`.
-- Step 2: location. City fixed to Port Harcourt for now; optional neighborhoods (free text chips) -> `city`, `neighborhoods`.
+- Step 2: location. City fixed to Port Harcourt for now; optional neighborhoods (preset chips from `AREAS` in `lib/site.ts`; built this way so names match lead areas later) -> `city`, `neighborhoods`.
 - Step 3: optional budget range, what they sell, business name -> `budget_min`, `budget_max`, `sells`, `business_name`.
 - Step 4: temperature (HOT only default, HOT and WARM, All), freshness window (7 or 14 days, never more than 14), notification channels (email now; WhatsApp, Telegram marked coming soon) -> `temperature`, `window_days`, rows in `alert_preferences`.
 - Needs the owner to have connected Clerk to Supabase (HANDOFF section 6) or the writes will be rejected by RLS.

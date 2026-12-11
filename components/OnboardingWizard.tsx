@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Icon from "./Icon";
-import { NICHES } from "@/lib/site";
+import { NICHES, AREAS, SITE } from "@/lib/site";
 
-// Onboarding wizard. Step 1 (niche and lead type) is built. Steps 2 to 4 come in chunks 12 to 14,
-// and saving to Supabase comes in chunk 15. Until then the answers live in this browser session only.
+// Onboarding wizard. Steps 1 (niche and lead type) and 2 (location) are built. Steps 3 and 4 come in
+// chunks 13 and 14, and saving to Supabase comes in chunk 15. Until then the answers live in this browser session only.
 type LeadType = "looking" | "agent" | "both";
 
 const LEAD_TYPES: { value: LeadType; title: string; text: string }[] = [
@@ -21,6 +21,7 @@ export default function OnboardingWizard() {
   const [step, setStep] = useState(1);
   const [niches, setNiches] = useState<string[]>([]);
   const [leadType, setLeadType] = useState<LeadType>("looking");
+  const [areas, setAreas] = useState<string[]>([]);
   const [error, setError] = useState("");
 
   // Restore a draft so a refresh does not lose the answers.
@@ -31,19 +32,24 @@ export default function OnboardingWizard() {
         const d = JSON.parse(raw);
         if (Array.isArray(d.niches)) setNiches(d.niches);
         if (d.leadType) setLeadType(d.leadType);
+        if (Array.isArray(d.areas)) setAreas(d.areas.filter((a: string) => AREAS.includes(a)));
       }
     } catch {}
   }, []);
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(KEY, JSON.stringify({ niches, leadType }));
+      sessionStorage.setItem(KEY, JSON.stringify({ niches, leadType, areas }));
     } catch {}
-  }, [niches, leadType]);
+  }, [niches, leadType, areas]);
 
   const toggle = (name: string) => {
     setError("");
     setNiches((cur) => (cur.includes(name) ? cur.filter((n) => n !== name) : [...cur, name]));
+  };
+
+  const toggleArea = (name: string) => {
+    setAreas((cur) => (cur.includes(name) ? cur.filter((a) => a !== name) : [...cur, name]));
   };
 
   const next = () => {
@@ -126,11 +132,55 @@ export default function OnboardingWizard() {
             </div>
           </section>
         </>
+      ) : step === 2 ? (
+        <>
+          <section aria-labelledby="q-city">
+            <h1 id="q-city" className="wizard-q">Where do you want leads from?</h1>
+            <p className="app-sub">LeadNest covers one city for now. More cities will follow.</p>
+            <div className="choice-list">
+              <div className="choice choice-on">
+                <span className="radio" aria-hidden="true" />
+                <span>
+                  <strong>{SITE.city}, Nigeria</strong>
+                  <span className="choice-text">Every lead is checked to be in this city.</span>
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <section aria-labelledby="q-area" style={{ marginTop: 36 }}>
+            <h2 id="q-area" className="wizard-q2">Pick neighborhoods (optional)</h2>
+            <p className="app-sub">Skip this to see leads from all of {SITE.city}.</p>
+            <div className="pick-grid" role="group" aria-labelledby="q-area">
+              {AREAS.map((a) => {
+                const on = areas.includes(a);
+                return (
+                  <button
+                    type="button"
+                    key={a}
+                    className={`pick${on ? " pick-on" : ""}`}
+                    aria-pressed={on}
+                    onClick={() => toggleArea(a)}
+                  >
+                    <span className="pick-ico">{on ? <Icon name="check" size={20} /> : null}</span>
+                    <span>{a}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="app-sub" style={{ marginTop: 16 }} aria-live="polite">
+              {areas.length === 0
+                ? `All of ${SITE.city}`
+                : `${areas.length} ${areas.length === 1 ? "neighborhood" : "neighborhoods"} selected`}
+            </p>
+          </section>
+        </>
       ) : (
         <section>
           <h1 className="wizard-q">Step {step} is coming next</h1>
           <p className="app-sub">
-            Your choices so far: {niches.join(", ") || "none"}. Location, budget and alerts are built in the next chunks.
+            Your choices so far: {niches.join(", ") || "none"}; {areas.length ? areas.join(", ") : `all of ${SITE.city}`}.
+            Budget and alerts are built in the next chunks.
           </p>
         </section>
       )}
