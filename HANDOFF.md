@@ -2,11 +2,11 @@
 
 Entry point for any AI agent or developer taking over. Read this, then the files in `docs/`. If two documents disagree, **this file wins**.
 
-_Last updated: 2026-12-11. Latest code: chunk 19 (lead feed) and the first 35 leads loaded. Latest feature notes: `docs/features/019-lead-feed.md`, `020-first-leads-and-new-lead-rules.md`. Earlier: `016`, `017`, `018`._
+_Last updated: 2026-12-11. Latest code: chunk 19 (lead feed), the first 35 leads loaded, and feature 021 (cold leads shown for 28 days, deleted daily). Latest feature notes: `docs/features/021-cold-leads-visible-28-days.md`, `019-lead-feed.md`, `020-first-leads-and-new-lead-rules.md`. Earlier: `016`, `017`, `018`._
 
 ## 1. One-minute summary
 
-LeadNest finds fresh requests from real people in **Port Harcourt, Nigeria** and alerts signed-in users when one matches their niche. Version one reads public posts on https://marketsquare.africa/ and public social posts with Firecrawl every 24 hours, keeps only leads from the last **28 days** that pass the contact rule (section 8), scores them, shows only hot and warm ones, stores them in Supabase and shows them in a dashboard filtered by each user's niches. Alerts go to the user's preferred place AND inside the app. Later: notifications, and a one-click connect for the user's OWN social pages (never other people's private pages).
+LeadNest finds fresh requests from real people in **Port Harcourt, Nigeria** and alerts signed-in users when one matches their niche. Version one reads public posts on https://marketsquare.africa/ and public social posts with Firecrawl every 24 hours, keeps only leads from the last **28 days** that pass the contact rule (section 8), scores them, shows hot, warm and quality cold ones, stores them in Supabase and shows them in a dashboard filtered by each user's niches. Alerts (hot and warm only) go to the user's preferred place AND inside the app. Later: notifications, and a one-click connect for the user's OWN social pages (never other people's private pages).
 
 Owner: **Clyde**, iPhone only, dictates messages, builds one small chunk at a time.
 
@@ -51,13 +51,13 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 |---|---|
 | Foundation (Next.js 15, TypeScript, CSS tokens, fonts) | Done |
 | Clerk Core 3 auth | Done. Clerk is connected to Supabase (session token has `role = authenticated`) |
-| Supabase project and schema with RLS | Done. 28-day migration applied and verified (feature 014) |
-| Public site | Done. Copy updated for the new freshness and scoring rules (feature 019) |
+| Supabase project and schema with RLS | Done. 28-day migration applied and verified (feature 014). Cold leads policy and daily delete job added in feature 021 |
+| Public site | Done. Copy says cold leads are shown and removed after 28 days (feature 021) |
 | Onboarding | Done, 3 steps, saves to Supabase (feature 015). Not tested end to end on a phone |
 | Dashboard shell and navigation | Done (016, 017) |
-| **Lead feed (chunk 19)** | **Done (feature 019).** Filtered by the user's niches, neighborhoods and Hot only setting; chips All, Hot, Warm. Not run through `next build` |
+| **Lead feed (chunk 19, feature 021)** | **Done.** Filtered by the user's niches, neighborhoods and Hot only setting; chips All, Hot, Warm, Cold. Cold leads need score 50 or more. Not run through `next build` |
 | Lead detail, saved leads, editable settings | Not started (chunks 20 to 22) |
-| Lead engine | Chunk 23 done (018). **First 35 leads found and loaded by hand (feature 020).** Chunks 24 to 28 (automatic reader, scoring in code, save, daily cron, delete after 28 days) not built |
+| Lead engine | Chunk 23 done (018). **First 35 leads found and loaded by hand (feature 020).** Deletion at 28 days is done by a pg_cron job in the database (feature 021). Chunks 24 to 27 (automatic reader, scoring in code, save, daily cron) and the relabel part of 28 not built |
 | Social connect and notifications | Not started |
 | Production launch | Not started |
 
@@ -73,16 +73,18 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 6. Give a real support email for `lib/site.ts` (`contactEmail`).
 7. Decide real pricing. Have a lawyer review Privacy and Terms.
 8. Optional: courtesy email to support@shopeen.com saying LeadNest reads its public request pages once a day.
-9. Open `/dashboard` on the phone after the deploy and report what you see.
+9. Open `/dashboard` on the phone after the deploy and report what you see, including whether cold leads appear.
 10. Decide on the leads with niche `Other` (add niches such as Beauty and wellness, Pets, Gifts, or leave them out) and whether the 2 held health posts may be added (feature 020).
+11. Confirm the cold quality line (score 50 or more) and whether a lead exactly 28 days old should still show (feature 021, open difference).
 
 ## 7. Known issues and risks
 
 - Clerk dev secret key is in `.env.production` in a public repo (see 6.1).
-- The AI sandbox has no network and no browser: it cannot run `npm install` or `next build`. Chunks 15, 18, 19, the tab bar fix, redesign v3 and 14b were not run through `next build`; Vercel builds them.
+- The AI sandbox has no network and no browser: it cannot run `npm install` or `next build`. Chunks 15, 18, 19, 021, the tab bar fix, redesign v3 and 14b were not run through `next build`; Vercel builds them.
 - Chunks 15, 18 and 19 are not tested end to end. If saving fails, suspect the Clerk to Supabase link first.
 - The dashboard gate fails open: if reading the profile errors, the dashboard still shows.
-- Stored `temperature` is only a snapshot at load time. The feed computes the shown label from the lead's age. Chunk 25 or 28 should also relabel stored rows daily, otherwise RLS (which hides only stored cold) will keep showing old rows until they are deleted at 28 days (the feed itself already hides anything older than 14 days).
+- Stored `temperature` is only a snapshot at load time. The feed computes the shown label from the lead's age, and RLS shows stored hot, warm, and cold with score 50 or more. Chunk 25 or 28 should relabel stored rows daily so the stored label matches the age.
+- The SQL window is exactly 28 days (hidden and deleted at 28 days old). The owner described day 29. See feature 021.
 - Leads with niche `Other` are invisible to every user until niches are added.
 - The 35 leads were loaded by hand with SQL; there is no automatic run yet. Contacts are X or Facebook profile links; none has a verified phone number.
 - `globals.css` still holds old `.bottom-nav` rules (overridden by `components/app-nav.css`).
@@ -95,13 +97,13 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 **REMOVED, DO NOT BUILD:** the onboarding step "Tell us about your business" (budget range, what they sell, business name). Never add it back, never save `budget_min`, `budget_max`, `sells` or `business_name`.
 
 **CHANGED RULES (owner), these replace anything older:**
-1. **Storage window is 28 days.** Leads are deleted after 28 days. No freshness choice anywhere (no 14 or 7 day options in onboarding, settings or filters).
-2. **NEW 2026-12-11: freshness decides the label.** Age up to 7 days is hot, 8 to 14 days is warm, over 14 days is cold. Cold is never shown or alerted. The old 'HOT 80 to 100, WARM 50 to 79' rule is replaced. Score = intent plus freshness (formula in feature 020). Users choose Hot only or Hot and warm, default Hot and warm. No 'All leads' option.
+1. **Storage window is 28 days.** Leads are deleted after 28 days (a daily database job does this). No freshness choice anywhere (no 14 or 7 day options in onboarding, settings or filters).
+2. **Freshness decides the label.** Age up to 7 days is hot, 8 to 14 days is warm, 15 to 28 days is cold. **Cold leads ARE shown (owner, 2026-12-11), labelled Cold, as long as they are quality leads (score 50 or more). Cold leads are never alerted.** The old 'HOT 80 to 100, WARM 50 to 79' rule is replaced. Score = intent plus freshness (formula in feature 020). Users choose Hot only or Hot and warm, default Hot and warm; Hot only users see hot only. No 'All leads' option.
 3. **Every alert goes to two places:** inside the app (always on) and the user's preferred channel (email now; WhatsApp and Telegram later).
 4. **Step 2 neighborhoods** are a collapsible dropdown, closed by default, optional. City is fixed to Port Harcourt.
 5. **CONTACT RULE.** Social media: the poster's profile link is enough (contact field); also list a phone number written in the post, plus the profile page. Public pages (normal websites): list only if the poster wrote a direct phone number; otherwise do not list. Market Square requests marked 'From X' count as social (contact = `https://x.com/<handle>`). Never look up or borrow a contact from elsewhere.
 6. **Owner brief for searches (2026-12-11):** search social media (posts, comments, reels, X) and public websites; list post content, intent, date and profile; Port Harcourt only; the owner's skill file is a guide, his instructions win; ask him when unclear.
-Details: features `011`, `012`, `013`, `014`, `018`, `019`, `020`.
+Details: features `011`, `012`, `013`, `014`, `018`, `019`, `020`, `021`.
 
 ## 9. (reserved)
 

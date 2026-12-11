@@ -33,7 +33,7 @@ export const STEPS = [
     title: "Get alerted and reach out",
     text: "When a lead matches your niche you are notified, with the contact from the post.",
     detail:
-      "Each lead is scored from 0 to 100 on intent and freshness, and labelled hot or warm. You see the original request, how fresh it is, and the contact. Save it, mark it contacted, and follow up.",
+      "Each lead is scored from 0 to 100 on intent and freshness, and labelled hot, warm or cold. You see the original request, how fresh it is, and the contact. Save it, mark it contacted, and follow up.",
   },
 ];
 
@@ -62,7 +62,7 @@ export const SCORE_PARTS = [
 export const TEMPS = [
   { name: "Hot", tone: "hot", range: "Up to 7 days old", text: "Fresh and clear. Reply today." },
   { name: "Warm", tone: "warm", range: "8 to 14 days old", text: "Still worth a message." },
-  { name: "Cold", tone: "cold", range: "Over 14 days old", text: "Hidden. Removed after 28 days." },
+  { name: "Cold", tone: "cold", range: "15 to 28 days old", text: "Shown if it is a quality lead. Removed after 28 days." },
 ];
 
 // Neighborhoods people can target during onboarding (optional step).
@@ -78,7 +78,7 @@ export const FAQS = [
   },
   {
     q: "How fresh are the leads?",
-    a: "Posts up to 7 days old are hot and 8 to 14 days old are warm. Older ones are hidden and everything is removed after 28 days. The list refreshes every 24 hours.",
+    a: "Posts up to 7 days old are hot, 8 to 14 days old are warm, and 15 to 28 days old are cold. Good cold leads still show, marked cold. Everything is removed after 28 days. The list refreshes every 24 hours.",
   },
   {
     q: "Which cities do you cover?",
