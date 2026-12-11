@@ -8,6 +8,7 @@
 .lf-badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
 .lf-badge.hot{background:#ffedd5;color:#c2410c}
 .lf-badge.warm{background:#fef3c7;color:#8a5a00}
+.lf-badge.cold{background:#eef2f7;color:#475569}
 .lf-tag{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.75rem;font-weight:600;background:var(--brand-soft);color:var(--brand-strong)}
 .lf-age{margin-left:auto;font-size:.85rem;color:var(--muted)}
 .lf-text{margin:0 0 12px;line-height:1.5;overflow-wrap:anywhere}

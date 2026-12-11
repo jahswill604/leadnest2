@@ -33,11 +33,11 @@ export default function Engine() {
         ))}
       </ol>
       <div className="scale">
-        <p className="scale-label">Every lead is scored</p>
+        <p className="scale-label">Every lead is labelled by freshness</p>
         <div className="scale-bar">
-          <div className="scale-seg scale-seg--hot"><strong>Hot</strong>80 to 100</div>
-          <div className="scale-seg scale-seg--warm"><strong>Warm</strong>50 to 79</div>
-          <div className="scale-seg scale-seg--cold"><strong>Cold</strong>Never shown</div>
+          <div className="scale-seg scale-seg--hot"><strong>Hot</strong>Up to 7 days</div>
+          <div className="scale-seg scale-seg--warm"><strong>Warm</strong>8 to 14 days</div>
+          <div className="scale-seg scale-seg--cold"><strong>Cold</strong>15 to 28 days</div>
         </div>
       </div>
     </div>

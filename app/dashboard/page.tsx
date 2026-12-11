@@ -30,6 +30,9 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 const ageDays = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
 
+// Owner rule (2026-12-11, feature 021): a cold lead is shown only if it is a quality lead (score 50 or more).
+const MIN_COLD_SCORE = 50;
+
 function ago(iso: string) {
   const days = ageDays(iso);
   if (days <= 0) return "Today";
@@ -37,7 +40,7 @@ function ago(iso: string) {
   return `${days} days ago`;
 }
 
-// Owner rule (2026-12-11): up to 7 days hot, 8 to 14 days warm, older is cold and hidden.
+// Owner rule (2026-12-11): up to 7 days hot, 8 to 14 days warm, 15 to 28 days cold (still shown if quality).
 // The stored label is only a snapshot, so the label shown always follows the age.
 function effective(l: Lead): Temp {
   const d = ageDays(l.posted_at);
@@ -70,7 +73,7 @@ export default async function DashboardPage({
   searchParams: Promise<{ temp?: string }>;
 }) {
   const { temp } = await searchParams;
-  const filter = temp === "hot" || temp === "warm" ? temp : "all";
+  const filter = temp === "hot" || temp === "warm" || temp === "cold" ? temp : "all";
   const { userId } = await auth();
   const supabase = await createServerSupabase();
 
@@ -84,11 +87,10 @@ export default async function DashboardPage({
   const hoods: string[] = profile?.neighborhoods ?? [];
   const hotOnly = profile?.temperature === "hot";
 
-  // Row level security already hides anything older than 28 days and stored cold leads.
+  // Row level security already hides anything 28 days old or older, and stored cold leads that score below 50.
   const { data, error } = await supabase
     .from("leads")
     .select("id, source, source_url, post_text, poster, contact, niche, area, budget, urgency, posted_at, score, temperature")
-    .in("temperature", ["hot", "warm"])
     .order("posted_at", { ascending: false })
     .limit(300);
 
@@ -97,11 +99,11 @@ export default async function DashboardPage({
 
   const leads = ((data ?? []) as Lead[])
     .map((l) => ({ ...l, temperature: effective(l) }))
-    // Cold (older than 14 days) is never shown.
-    .filter((l) => l.temperature !== "cold")
+    // Cold leads (15 to 28 days old) are shown only when they are quality leads.
+    .filter((l) => l.temperature !== "cold" || l.score >= MIN_COLD_SCORE)
     // Only the user's own niches. A real estate user never sees other niches.
     .filter((l) => l.niche && wanted.has(norm(l.niche)))
-    // Hot only users never see warm leads.
+    // Hot only users see hot leads only (no warm, no cold).
     .filter((l) => (hotOnly ? l.temperature === "hot" : true))
     // Chosen neighborhoods: keep leads in those areas, or leads for the whole city.
     .filter((l) => {
@@ -115,14 +117,19 @@ export default async function DashboardPage({
   const chips: { key: string; label: string; href: string }[] = [
     { key: "all", label: "All", href: "/dashboard" },
     { key: "hot", label: "Hot", href: "/dashboard?temp=hot" },
-    ...(hotOnly ? [] : [{ key: "warm", label: "Warm", href: "/dashboard?temp=warm" }]),
+    ...(hotOnly
+      ? []
+      : [
+          { key: "warm", label: "Warm", href: "/dashboard?temp=warm" },
+          { key: "cold", label: "Cold", href: "/dashboard?temp=cold" },
+        ]),
   ];
 
   return (
     <>
       <h1 className="app-title">Your lead feed</h1>
       <p className="app-sub">
-        Fresh Port Harcourt requests that match your niche{niches.length ? `: ${niches.join(", ")}` : ""}.
+        Port Harcourt requests that match your niche{niches.length ? `: ${niches.join(", ")}` : ""}.
       </p>
 
       <div className="lf-bar" role="navigation" aria-label="Filter leads">
@@ -172,7 +179,7 @@ export default async function DashboardPage({
           })}
         </div>
       )}
-      <p className="lf-note">Leads older than 14 days are treated as cold and hidden. Everything is removed after 28 days.</p>
+      <p className="lf-note">Leads 15 to 28 days old are marked cold. Good ones stay visible, and every lead is deleted once it is 28 days old.</p>
     </>
   );
 }
