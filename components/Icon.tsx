@@ -22,6 +22,9 @@ const PATHS = {
   user: <><circle cx="12" cy="8" r="4" /><path d="M4 20c1-4 4-6 8-6s7 2 8 6" /></>,
   zap: <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />,
   inbox: <><path d="M3 13h5l1.5 3h5L16 13h5" /><path d="M5 5h14l2 8v6H3v-6l2-8Z" /></>,
+  bookmark: <path d="M6 4h12v17l-6-4-6 4V4Z" />,
+  sliders: <><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></>,
+  help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01" /></>,
 } as const;
 
 export type IconName = keyof typeof PATHS;

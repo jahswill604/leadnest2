@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import "./app-nav.css";
 import { APP_NAV, isActive } from "@/lib/app-nav";
 
 // Desktop header links for signed-in pages, with the current page marked.
+// The current-page style (blue, bold, underline) comes from `.nav-links a[aria-current]` in globals.css.
 export default function AppNav() {
   const pathname = usePathname();
   return (

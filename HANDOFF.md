@@ -2,7 +2,7 @@
 
 Entry point for any AI agent or developer taking over. Read this, then the files in `docs/`. If two documents disagree, **this file wins**.
 
-_Last updated: 2026-12-11. Latest code: chunk 18 done (dashboard layout and navigation). Latest feature note: `docs/features/016-dashboard-layout-nav.md`._
+_Last updated: 2026-12-11. Latest code: chunk 18 done (dashboard layout and navigation) plus the phone tab bar fix. Latest feature notes: `docs/features/016-dashboard-layout-nav.md` and `017-tab-bar-fix.md`._
 
 ## 1. One-minute summary
 
@@ -54,13 +54,13 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 | Public site: Home, How it works, Niches, Pricing, FAQ, About, Contact, Privacy, Terms | Done. Copy says 28 days everywhere |
 | Navbar, footer, mobile menu (client, closes on tap) | Done |
 | Onboarding | Done, 3 steps, saves to Supabase (feature 015). Not yet tested end to end on a phone |
-| Dashboard shell and navigation | **Done (feature 016):** `app/dashboard/layout.tsx` holds the header, phone tab bar and the onboarding gate for all `/dashboard/*`. Nav: Leads, Saved, Settings, Help (`lib/app-nav.ts`). Saved is a placeholder; Settings shows the saved answers read-only |
+| Dashboard shell and navigation | Done (features 016, 017): `app/dashboard/layout.tsx` holds the header, tab bar and the onboarding gate for all `/dashboard/*`. Nav: Leads, Saved, Settings, Help (`lib/app-nav.ts`, max 5 items). Tab bar styles are in `components/app-nav.css` (one row of equal tabs, shown at 900px and below). Saved is a placeholder; Settings shows the saved answers read-only |
 | Lead feed with filters, lead detail, saved leads, editable settings | Not started (chunks 19 to 22) |
 | Lead engine (Firecrawl, scoring, daily cron) | Not started |
 | Social connect and notifications | Not started |
 | Production launch | Not started |
 
-**Next step:** chunk 19 (lead feed with filters). The `leads` table is empty until the lead engine runs, so the owner should decide: build the feed UI first against the empty state, or build the lead engine (Phase 7) first so the feed has real data. The owner should also test onboarding and the new navigation on his phone.
+**Next step:** chunk 19 (lead feed with filters). The `leads` table is empty until the lead engine runs, so the owner should decide: build the feed UI first against the empty state, or build the lead engine (Phase 7) first so the feed has real data (needs `FIRECRAWL_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` in Vercel). The owner should also test onboarding and the tab bar on his phone.
 
 ## 6. Owner-only open tasks
 
@@ -75,10 +75,10 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 ## 7. Known issues and risks
 
 - Clerk dev secret key is in `.env.production` in a public repo (see 6.1).
-- The AI sandbox has no network: it cannot run `npm install` or `next build`. Read the Vercel log when a build fails. Chunks 15 and 18, redesign v3 and 14b were not run through `next build`; Vercel builds them.
+- The AI sandbox has no network and no browser: it cannot run `npm install`, `next build` or look at the site. Read the Vercel log when a build fails and ask the owner for a screenshot when something looks wrong. Chunks 15, 18, the tab bar fix, redesign v3 and 14b were not run through `next build`; Vercel builds them.
 - Chunks 15 and 18 have not been tested end to end. If saving fails, suspect the Clerk to Supabase link first (see `docs/WORKFLOW.md` troubleshooting) and ask for the exact error.
 - The dashboard gate fails open: if reading the profile errors, the dashboard still shows.
-- The Saved and Help tab icons reuse existing icons (`check`, `search`); swap them if the owner wants better ones.
+- `globals.css` still holds old `.bottom-nav` rules (inside the 700px block). They are overridden by `components/app-nav.css` and can be deleted in a later cleanup.
 - Marketsquare.africa robots.txt and terms are not checked yet. Do that first in Phase 7 and stop if scraping is disallowed.
 - The home page has no sample leads on purpose. Never add invented leads or stats.
 
