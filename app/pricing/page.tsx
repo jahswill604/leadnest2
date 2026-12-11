@@ -1,0 +1,49 @@
+import Link from "next/link";
+import SiteShell from "@/components/SiteShell";
+import PageHero from "@/components/PageHero";
+import { SITE } from "@/lib/site";
+
+export const metadata = {
+  title: "Pricing",
+  description: "LeadNest is free while in beta. Paid plans come later.",
+};
+
+export default function PricingPage() {
+  return (
+    <SiteShell>
+      <PageHero
+        title="Free while we are in beta"
+        text="Start free. We will tell you well before any paid plan begins."
+      />
+      <section className="container section-tight">
+        <div className="plans">
+          <div className="plan plan-featured">
+            <h3>Starter</h3>
+            <p className="price">Free</p>
+            <ul className="plain-list">
+              <li>Daily fresh leads for {SITE.city}</li>
+              <li>Choose your niches and areas</li>
+              <li>Lead dashboard and saved leads</li>
+              <li>Email alerts</li>
+            </ul>
+            <Link className="btn btn-lg" href="/sign-up">
+              Create free account
+            </Link>
+          </div>
+          <div className="plan">
+            <h3>Pro</h3>
+            <p className="price">Coming soon</p>
+            <ul className="plain-list">
+              <li>More cities and sources</li>
+              <li>WhatsApp and Telegram alerts</li>
+              <li>Connect your own social pages</li>
+            </ul>
+            <span className="btn btn-outline btn-lg" aria-disabled="true">
+              Coming soon
+            </span>
+          </div>
+        </div>
+      </section>
+    </SiteShell>
+  );
+}

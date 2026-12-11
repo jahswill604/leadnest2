@@ -1,16 +1,13 @@
-import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
-import { SITE } from "@/lib/site";
+import Logo from "./Logo";
 
-// Header for signed-in pages (onboarding, dashboard).
-// The profile button already has Sign out inside its menu, so there is no second Sign out button.
+// Header for signed-in app pages (onboarding, dashboard).
+// Sign out lives inside the profile button menu: one place only.
 export default function AppHeader() {
   return (
     <header className="site-header">
       <div className="container nav">
-        <Link href="/" className="logo">
-          {SITE.name}
-        </Link>
+        <Logo />
         <div className="nav-actions">
           <UserButton />
         </div>
