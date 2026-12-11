@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LeadNest</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #f6f7f4; color: #17261f; line-height: 1.6; }
+    header, main, footer { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+    header { font-weight: 700; font-size: 1.3rem; }
+    h1 { font-size: clamp(2rem, 6vw, 3.2rem); line-height: 1.15; margin: 32px 0 16px; }
+    .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 40px 0; }
+    .card, form { background: #fff; border: 1px solid #dfe5dd; border-radius: 12px; padding: 20px; }
+    form { max-width: 460px; }
+    label { display: block; margin-bottom: 12px; font-weight: 600; }
+    input { width: 100%; margin-top: 4px; padding: 12px; border: 1px solid #c5cfc3; border-radius: 8px; font-size: 1rem; }
+    button { width: 100%; padding: 14px; border: 0; border-radius: 8px; background: #1f6b48; color: #fff; font-size: 1rem; font-weight: 700; cursor: pointer; }
+    #status { margin-top: 12px; }
+    footer { color: #5c6b62; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <header>LeadNest</header>
+  <main>
+    <h1>Keep your leads in one place</h1>
+    <p>LeadNest helps you collect, organise and follow up with potential customers.</p>
+
+    <section class="features">
+      <div class="card"><h2>Collect</h2><p>Capture enquiries with a simple form.</p></div>
+      <div class="card"><h2>Organise</h2><p>Keep contact details together.</p></div>
+      <div class="card"><h2>Follow up</h2><p>Know who to contact next.</p></div>
+    </section>
+
+    <form id="lead-form">
+      <h2>Get early access</h2>
+      <label>Name <input name="name" required autocomplete="name"></label>
+      <label>Email <input name="email" type="email" required autocomplete="email"></label>
+      <button type="submit">Join the list</button>
+      <p id="status" role="status"></p>
+    </form>
+  </main>
+  <footer>&copy; LeadNest</footer>
+
+  <script>
+    // Paste your form service or API URL here so sign-ups are saved.
+    const FORM_ENDPOINT = "";
+
+    const form = document.getElementById("lead-form");
+    const status = document.getElementById("status");
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!FORM_ENDPOINT) {
+        status.textContent = "Sign-ups are not open yet. Your details were not saved.";
+        return;
+      }
+      status.textContent = "Sending...";
+      try {
+        const response = await fetch(FORM_ENDPOINT, {
+          method: "POST",
+          headers: { Accept: "application/json" },
+          body: new FormData(form)
+        });
+        if (!response.ok) throw new Error("Request failed");
+        form.reset();
+        status.textContent = "Thanks, you are on the list.";
+      } catch (error) {
+        status.textContent = "Something went wrong. Please try again.";
+      }
+    });
+  </script>
+</body>
+</html>
