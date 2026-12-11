@@ -1,45 +1,35 @@
-export type Temp = "hot" | "warm" | "cold";
+export type Label = 'hot' | 'warm' | 'cold';
+export type ContactKind = 'profile' | 'phone';
 
-/** Fields read from one Market Square request page. */
-export interface ParsedRequest {
+export interface ParsedLead {
   sourceUrl: string;
   category: string;
+  city: string;
   title: string;
+  text: string;
   location: string;
+  budget: string; // 'Not found' when missing
   postedAt: string; // ISO UTC
-  budget: string | null;
-  originalUrl: string | null;
-  handle: string | null; // X handle without @
-  phone: string | null; // only if written in the post text
+  contact: string; // https://x.com/<handle> or a phone number
+  contactKind: ContactKind;
 }
 
 export type ParseResult =
-  | { ok: true; req: ParsedRequest }
-  | { ok: false; reason: Reject };
+  | { ok: true; lead: ParsedLead }
+  | { ok: false; reason: string };
 
-export type Reject =
-  | "missing_fields"
-  | "not_port_harcourt"
-  | "job_post"
-  | "advert"
-  | "too_old"
-  | "bad_date"
-  | "no_contact";
+export interface ScoreInput {
+  clearAction: boolean;
+  urgent: boolean;
+  specific: boolean;
+  hasBudget: boolean;
+  contact: ContactKind | 'none';
+  ageDays: number;
+}
 
-/** A row ready for public.leads (server inserts it with the service role). */
-export interface LeadRow {
-  source: string;
-  source_url: string;
-  post_text: string;
-  poster: string | null;
-  contact: string;
-  niche: string;
-  area: string;
-  city: string;
-  budget: string | null;
-  urgency: string | null;
-  posted_at: string;
+export interface Decision {
+  store: boolean;
+  label: Label;
   score: number;
-  temperature: Temp;
-  fingerprint: string;
+  reason?: string;
 }

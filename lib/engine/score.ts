@@ -1,47 +1,56 @@
-import type { Temp } from "./types";
+import type { Decision, Label, ScoreInput } from './types';
 
-/** Cold leads below this score are not stored (matches the Supabase read policy). */
-export const COLD_MIN_SCORE = 50;
-export const HOT_MIN_SCORE = 50;
-export const WARM_MIN_SCORE = 45;
+// Rules: LeadNest handoff section 8, rules 1 to 3. Pure code, no AI.
+export const MAX_AGE_DAYS = 28; // older leads are deleted
+export const HOT_LINE = 50; // age 0 to 7 days and score >= 50 is hot
+export const WARM_LINE = 45; // below this a lead is cold
+export const MIN_COLD_SCORE = 50; // feature 021: cold leads need this to be stored
 
-const CLEAR = /\b(looking for|need(ed)?|want|wanted|searching|where (can|do|to)|who (sells|does|can|has)|anyone (who|that|selling|know|with)|recommend|hire|hiring a|buy|rent|any good|please help|suggest)/i;
-export const URGENT = /\b(urgent(ly)?|asap|today|tonight|immediately|right now|quickly|this (week|weekend)|tomorrow|as soon as)\b/i;
+const ACTION =
+  /\b(looking for|need|needs|wanted?|searching for|where (can|do) i|who (sells|can|does)|anyone (selling|who|know)|recommend|help me|please help|to buy|buy|hire|rent|repair|fix|price of|how much)\b/i;
+const URGENT =
+  /\b(urgent|urgently|asap|immediately|today|tonight|right now|as soon as possible|this week|tomorrow)\b/i;
 
-export function ageDays(postedAt: string, now: Date): number {
-  return (now.getTime() - Date.parse(postedAt)) / 86_400_000;
+export const detectAction = (text: string) => ACTION.test(text);
+export const detectUrgency = (text: string) => URGENT.test(text);
+// "Specific" = enough words to name an item or place. Tunable.
+export const detectSpecific = (text: string) =>
+  text.trim().split(/\s+/).filter(Boolean).length >= 8;
+
+export function ageInDays(postedAt: string, now: Date): number {
+  const ms = now.getTime() - new Date(postedAt).getTime();
+  return Math.max(0, Math.floor(ms / 86_400_000));
 }
 
 export function freshnessPoints(age: number): number {
-  return age <= 3 ? 20 : age <= 7 ? 15 : age <= 14 ? 8 : 0;
+  if (age <= 3) return 20;
+  if (age <= 7) return 15;
+  if (age <= 14) return 8;
+  return 0;
 }
 
-export interface ScoreInput {
-  title: string;
-  budget: string | null;
-  contact: "phone" | "profile";
-  hasArea: boolean;
-  age: number;
-}
-
-/** Score 0 to 100 (handoff rule 8.3). Plain code, no AI. */
 export function scoreLead(i: ScoreInput): number {
-  const action = CLEAR.test(i.title) ? 30 : /\?|\bany\b|someone/i.test(i.title) ? 10 : 0;
-  const urgency = URGENT.test(i.title) ? 20 : 0;
-  const specific = i.hasArea || i.title.split(/\s+/).length >= 6 ? 15 : 5;
-  const budget = i.budget ? 10 : 0;
-  const contact = i.contact === "phone" ? 15 : 5;
-  return Math.min(100, action + urgency + specific + budget + contact + freshnessPoints(i.age));
+  const total =
+    (i.clearAction ? 30 : 10) +
+    (i.urgent ? 20 : 0) +
+    (i.specific ? 15 : 5) +
+    (i.hasBudget ? 10 : 0) +
+    (i.contact === 'phone' ? 15 : i.contact === 'profile' ? 5 : 0) +
+    freshnessPoints(i.ageDays);
+  return Math.min(100, total);
 }
 
-/** Label by age and score (rule 8.2). */
-export function temperature(age: number, score: number): Temp {
-  if (age <= 7) return score >= HOT_MIN_SCORE ? "hot" : "warm";
-  if (age <= 14) return score >= WARM_MIN_SCORE ? "warm" : "cold";
-  return "cold";
+export function labelFor(score: number, age: number): Label {
+  if (age > 14 || score < WARM_LINE) return 'cold';
+  if (age <= 7 && score >= HOT_LINE) return 'hot';
+  return 'warm';
 }
 
-/** Cold leads need a quality score to be stored. */
-export function shouldStore(t: Temp, score: number): boolean {
-  return t !== "cold" || score >= COLD_MIN_SCORE;
+export function decide(score: number, age: number): Decision {
+  const label = labelFor(score, age);
+  if (age > MAX_AGE_DAYS)
+    return { store: false, label, score, reason: 'older than 28 days' };
+  if (label === 'cold' && score < MIN_COLD_SCORE)
+    return { store: false, label, score, reason: 'low quality cold lead' };
+  return { store: true, label, score };
 }

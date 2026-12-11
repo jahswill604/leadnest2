@@ -1,45 +1,80 @@
-import type { ParseResult } from "./types";
-import { MAX_AGE_DAYS } from "./sitemap";
+import { ageInDays, MAX_AGE_DAYS } from './score';
+import type { ParseResult } from './types';
 
-const JOB = /opportunit|recruit|\bhr\b|hiring|vacanc|jobs?\b/i;
-const ADVERT =
-  /^(we (offer|sell|provide|deliver|are)|i (offer|sell|provide)|available|for (sale|rent)|now (open|available)|our (services?|products?))|\b(hiring|vacancy|apply now|dm (me )?to order|we deliver)\b/i;
-const PHONE = /(?:\+?234|0)[789][01]\d{8}/;
+// ASSUMPTION: labelled lines such as "LOCATION: x", "POSTED: x", "BUDGET: x"
+// (feature 018 notes). Verify with a real page in chunk 26.
+const JOB = /opportunit|\bhr\b|human resource|recruit|\bjobs?\b|vacanc/i;
+const MISSING = /^(-+|n\/?a|not (found|stated|specified)|none)?$/i;
+const PHONE = /(?:\+?234[\s-]?|0)[789][01]\d[\s-]?\d{3}[\s-]?\d{4}/;
+const X_LINK = /https?:\/\/(?:www\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})(?![A-Za-z0-9_])/i;
 
-const field = (md: string, name: string) =>
-  new RegExp(`${name}\\s*\\*\\*(.+?)\\*\\*`).exec(md)?.[1]?.trim() ?? null;
+export function field(text: string, label: string): string {
+  const lines = text.split(/\r?\n/);
+  const re = new RegExp(`^\\W*${label}\\b\\s*(:?)\\s*(.*)$`, 'i');
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(re);
+    if (!m) continue;
+    const val = m[2].replace(/[*_]+/g, '').trim();
+    if (m[1] || !val) {
+      if (val) return val;
+      const next = lines.slice(i + 1).find((l) => l.trim());
+      return next ? next.replace(/[*_#]+/g, '').trim() : '';
+    }
+  }
+  return '';
+}
 
-/** Turn one request page (markdown) into fields, or say why it is rejected. */
-export function parseRequestPage(md: string, sourceUrl: string, now = new Date()): ParseResult {
-  const header = /^(.+?) · (.+)$/m.exec(md);
-  const title = /^# (.+)$/m.exec(md)?.[1]?.trim();
-  const location = field(md, "LOCATION");
-  const postedAt = field(md, "POSTED");
-  if (!header || !title || !location || !postedAt) return { ok: false, reason: "missing_fields" };
+export function parsePosted(raw: string, now: Date): string | null {
+  const rel = raw.match(/(\d+)\s*(minute|hour|day|week)s?\s+ago/i);
+  if (rel) {
+    const unit = { minute: 60e3, hour: 3600e3, day: 86400e3, week: 604800e3 }[
+      rel[2].toLowerCase() as 'minute' | 'hour' | 'day' | 'week'
+    ];
+    return new Date(now.getTime() - Number(rel[1]) * unit).toISOString();
+  }
+  if (/^(today|just now)$/i.test(raw.trim())) return now.toISOString();
+  const t = Date.parse(raw);
+  return Number.isNaN(t) ? null : new Date(t).toISOString();
+}
 
-  const category = header[1].trim();
-  if (JOB.test(category)) return { ok: false, reason: "job_post" };
-  if (!/port\s*harcourt/i.test(location) && !/port\s*harcourt/i.test(header[2]))
-    return { ok: false, reason: "not_port_harcourt" };
-  if (ADVERT.test(title)) return { ok: false, reason: "advert" };
+export function normalizePhone(raw: string): string {
+  const d = raw.replace(/[\s-]/g, '');
+  return d.startsWith('+234') ? '0' + d.slice(4) : d.startsWith('234') ? '0' + d.slice(3) : d;
+}
 
-  const t = Date.parse(postedAt);
-  if (Number.isNaN(t) || t > now.getTime() + 3_600_000) return { ok: false, reason: "bad_date" };
-  if (now.getTime() - t > MAX_AGE_DAYS * 86_400_000) return { ok: false, reason: "too_old" };
+export function parseRequestPage(url: string, page: string, now: Date): ParseResult {
+  const no = (reason: string): ParseResult => ({ ok: false, reason });
+  const category = field(page, 'category');
+  if (JOB.test(category)) return no('job post');
 
-  const x = /\((https:\/\/x\.com\/([A-Za-z0-9_]{1,15})\/status\/\d+)\)/.exec(md);
-  const phone = PHONE.exec(title.replace(/[\s-]/g, ""))?.[0] ?? null;
-  if (!x && !phone) return { ok: false, reason: "no_contact" };
+  const location = field(page, 'location');
+  const city =
+    field(page, 'city') || (/port\s*harcourt/i.test(location) ? 'Port Harcourt' : '');
+  if (!/port\s*harcourt/i.test(`${city} ${location}`)) return no('not Port Harcourt');
 
+  const postedRaw = field(page, 'posted');
+  const postedAt = postedRaw ? parsePosted(postedRaw, now) : null;
+  if (!postedAt) return no('no posted date');
+  if (ageInDays(postedAt, now) > MAX_AGE_DAYS) return no('older than 28 days');
+
+  const title = field(page, 'title') || (page.match(/^#\s+(.+)$/m)?.[1] ?? '').trim();
+  const detail = field(page, 'description') || field(page, 'details');
+  const text = [title, detail].filter(Boolean).join('. ');
+  if (!text) return no('no request text');
+
+  const fromX = /from\s+x\b/i.test(page);
+  const handle = page.match(X_LINK)?.[1];
+  const phone = page.match(PHONE)?.[0];
+  let contact: string;
+  let contactKind: 'profile' | 'phone';
+  if (fromX && handle) [contact, contactKind] = [`https://x.com/${handle}`, 'profile'];
+  else if (phone) [contact, contactKind] = [normalizePhone(phone), 'phone'];
+  else return no(fromX ? 'from X but no handle' : 'no contact');
+
+  const budgetRaw = field(page, 'budget');
+  const budget = MISSING.test(budgetRaw) ? 'Not found' : budgetRaw;
   return {
     ok: true,
-    req: {
-      sourceUrl, category, title, location,
-      postedAt: new Date(t).toISOString(),
-      budget: field(md, "BUDGET"),
-      originalUrl: x?.[1] ?? null,
-      handle: x?.[2] ?? null,
-      phone,
-    },
+    lead: { sourceUrl: url, category, city: city || 'Port Harcourt', title, text, location, budget, postedAt, contact, contactKind },
   };
 }
