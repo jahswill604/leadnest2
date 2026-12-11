@@ -9,6 +9,7 @@ import { NICHES, AREAS, SITE } from "@/lib/site";
 // and where alerts go. There is no business, budget or "what you sell" step: the owner removed it on purpose.
 // Do not add it back. Owner rules for step 3 (2026-12-11): cold leads are never shown (only hot, or hot and warm),
 // the freshness window can go up to 28 days, and every alert also appears inside the app (always on).
+// Step 2: the city is fixed to Port Harcourt; neighborhoods sit in a collapsible dropdown (closed by default).
 // Saving to Supabase comes in chunk 15; until then answers live in this browser session only.
 type LeadType = "looking" | "agent" | "both";
 type Temperature = "hot" | "hot_warm";
@@ -39,6 +40,7 @@ export default function OnboardingWizard() {
   const [niches, setNiches] = useState<string[]>([]);
   const [leadType, setLeadType] = useState<LeadType>("looking");
   const [areas, setAreas] = useState<string[]>([]);
+  const [areasOpen, setAreasOpen] = useState(false);
   const [temperature, setTemperature] = useState<Temperature>("hot_warm");
   const [windowDays, setWindowDays] = useState<WindowDays>(28);
   const [emailOn, setEmailOn] = useState(true);
@@ -52,7 +54,11 @@ export default function OnboardingWizard() {
         const d = JSON.parse(raw);
         if (Array.isArray(d.niches)) setNiches(d.niches);
         if (d.leadType) setLeadType(d.leadType);
-        if (Array.isArray(d.areas)) setAreas(d.areas.filter((a: string) => AREAS.includes(a)));
+        if (Array.isArray(d.areas)) {
+          const kept = d.areas.filter((a: string) => AREAS.includes(a));
+          setAreas(kept);
+          if (kept.length > 0) setAreasOpen(true);
+        }
         if (TEMPERATURES.some((t) => t.value === d.temperature)) setTemperature(d.temperature);
         if (WINDOWS.some((w) => w.value === d.windowDays)) setWindowDays(d.windowDays);
         if (typeof d.emailOn === "boolean") setEmailOn(d.emailOn);
@@ -175,32 +181,41 @@ export default function OnboardingWizard() {
             </div>
           </section>
 
-          <section aria-labelledby="q-area" style={{ marginTop: 36 }}>
-            <h2 id="q-area" className="wizard-q2">Pick neighborhoods (optional)</h2>
-            <p className="app-sub">Skip this to see leads from all of {SITE.city}.</p>
-            <div className="pick-grid" role="group" aria-labelledby="q-area">
-              {AREAS.map((a) => {
-                const on = areas.includes(a);
-                return (
-                  <button
-                    type="button"
-                    key={a}
-                    className={`pick${on ? " pick-on" : ""}`}
-                    aria-pressed={on}
-                    onClick={() => toggleArea(a)}
-                  >
-                    <span className="pick-ico">{on ? <Icon name="check" size={20} /> : null}</span>
-                    <span>{a}</span>
-                  </button>
-                );
-              })}
+          <details
+            className="fold"
+            open={areasOpen}
+            onToggle={(e) => setAreasOpen(e.currentTarget.open)}
+          >
+            <summary>
+              <span>
+                <span className="fold-title">Narrow it to neighborhoods (optional)</span>
+                <span className="fold-sub" aria-live="polite">
+                  {areas.length === 0
+                    ? `Showing all of ${SITE.city}. Tap to add neighborhoods.`
+                    : `${areas.length} ${areas.length === 1 ? "neighborhood" : "neighborhoods"} selected`}
+                </span>
+              </span>
+            </summary>
+            <div className="fold-body">
+              <div className="pick-grid" role="group" aria-label="Neighborhoods">
+                {AREAS.map((a) => {
+                  const on = areas.includes(a);
+                  return (
+                    <button
+                      type="button"
+                      key={a}
+                      className={`pick${on ? " pick-on" : ""}`}
+                      aria-pressed={on}
+                      onClick={() => toggleArea(a)}
+                    >
+                      <span className="pick-ico">{on ? <Icon name="check" size={20} /> : null}</span>
+                      <span>{a}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <p className="app-sub" style={{ marginTop: 16 }} aria-live="polite">
-              {areas.length === 0
-                ? `All of ${SITE.city}`
-                : `${areas.length} ${areas.length === 1 ? "neighborhood" : "neighborhoods"} selected`}
-            </p>
-          </section>
+          </details>
         </>
       ) : (
         <>
