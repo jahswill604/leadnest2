@@ -2,7 +2,7 @@ import { createAdminSupabase } from '@/lib/supabase/admin';
 import { buildLead } from './lead';
 import { parseXPost } from './social';
 import { searchXPosts } from './firecrawl';
-import { xQueries } from './queries';
+import { seedMoreQueries } from './seed';
 import { isPaused, setPaused, haltReason } from './control';
 import { logEvent, type EventKind } from './events';
 
@@ -12,7 +12,6 @@ const ERROR_STREAK = 3; // this many failed searches in a row pauses the engine 
 const STALE_HOURS = 20; // a query is searched again after this long, so every query runs once a day
 const DAY = 86_400_000;
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
-const keyOf = (q: string) => `x:query:${q}`;
 
 /** One slice of the X batch (rule 9: all sources every cycle, productive ones first, quiet ones last). */
 export async function runXSlice(jobId: string) {
@@ -28,12 +27,8 @@ export async function runXSlice(jobId: string) {
     await logEvent(kind, msg, jobId);
   };
   try {
-    // Make sure every query exists in `sources` (existing rows keep their counts).
-    const plan = xQueries();
-    await db.from('sources').upsert(
-      plan.map((q) => ({ url: keyOf(q.query), platform: 'x', kind: 'query', niche: q.niche })),
-      { onConflict: 'url', ignoreDuplicates: true },
-    );
+    // Add the next batch of planned queries to `sources` (existing rows keep their counts).
+    await seedMoreQueries(db);
     const cutoff = new Date(now.getTime() - STALE_HOURS * 3_600_000).toISOString();
     const { data: due } = await db
       .from('sources')
