@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { runMarketSquareSlice } from '@/lib/engine/runner';
+import { runQueue } from '@/lib/engine/queue';
 
 export const maxDuration = 60;
 
@@ -9,5 +9,5 @@ export async function GET(req: Request) {
   if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
-  return NextResponse.json(await runMarketSquareSlice());
+  return NextResponse.json(await runQueue());
 }

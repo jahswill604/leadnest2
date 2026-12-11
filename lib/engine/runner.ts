@@ -24,17 +24,19 @@ async function allValues(table: 'leads' | 'rejected_items', col: 'source_url' | 
   return out;
 }
 
-/** One slice of the Market Square website batch. Returns a one-line summary. */
-export async function runMarketSquareSlice() {
+/** One slice of the Market Square website batch. Pass a job id when the queue already made the job. Returns a one-line summary. */
+export async function runMarketSquareSlice(existingJobId?: string) {
   if (await isPaused()) return { ran: false, why: 'paused' };
   const db = createAdminSupabase();
   const now = new Date();
-  const { data: job } = await db
-    .from('scrape_jobs')
-    .insert({ niche: 'all', batch: 'websites', status: 'running', started_at: now.toISOString() })
-    .select('id')
-    .single();
-  const jobId = job?.id as string;
+  const jobId = (existingJobId ??
+    (
+      await db
+        .from('scrape_jobs')
+        .insert({ niche: 'all', batch: 'websites', status: 'running', started_at: now.toISOString() })
+        .select('id')
+        .single()
+    ).data?.id) as string;
   let checked = 0, saved = 0, rejected = 0, credits = 0, failRun = 0;
   let tripped = false as boolean; // set inside trip(), so TypeScript must not narrow it
   let halt: 'paused' | 'stopped' | null = null;
