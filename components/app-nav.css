@@ -1,0 +1,4 @@
+.nav-links a[aria-current="page"] {
+  color: var(--brand-strong);
+  font-weight: 700;
+}

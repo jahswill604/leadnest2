@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
 import Logo from "./Logo";
+import AppNav from "./AppNav";
 import BottomNav from "./BottomNav";
 
-// Header for signed-in app pages (onboarding, dashboard).
+// Header for signed-in app pages (onboarding and everything under /dashboard).
 // Desktop: links in the header. Phone: tab bar at the bottom (thumb reach).
 // Sign out lives inside the profile button menu: one place only.
 export default function AppHeader() {
@@ -12,10 +12,7 @@ export default function AppHeader() {
       <header className="site-header">
         <div className="container nav">
           <Logo />
-          <nav className="nav-links" aria-label="App">
-            <Link href="/dashboard">Dashboard</Link>
-            <Link href="/onboarding">Preferences</Link>
-          </nav>
+          <AppNav />
           <div className="nav-actions">
             <UserButton />
           </div>
