@@ -7,6 +7,8 @@ import "@/components/lead-feed.css";
 export const metadata = { title: "Dashboard" };
 export const dynamic = "force-dynamic";
 
+type Temp = "hot" | "warm" | "cold";
+
 type Lead = {
   id: string;
   source: string;
@@ -20,17 +22,28 @@ type Lead = {
   urgency: string | null;
   posted_at: string;
   score: number;
-  temperature: "hot" | "warm" | "cold";
+  temperature: Temp;
 };
 
 // "Real estate", "real-estate" and "Real_Estate" all become "realestate".
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
+const ageDays = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+
 function ago(iso: string) {
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  const days = ageDays(iso);
   if (days <= 0) return "Today";
   if (days === 1) return "1 day ago";
   return `${days} days ago`;
+}
+
+// Owner rule (2026-12-11): up to 7 days hot, 8 to 14 days warm, older is cold and hidden.
+// The stored label is only a snapshot, so the label shown always follows the age.
+function effective(l: Lead): Temp {
+  const d = ageDays(l.posted_at);
+  if (d > 14) return "cold";
+  if (d > 7) return "warm";
+  return l.temperature === "hot" ? "hot" : "warm";
 }
 
 // The contact field can hold a phone number and a profile link, joined by " | ".
@@ -71,7 +84,7 @@ export default async function DashboardPage({
   const hoods: string[] = profile?.neighborhoods ?? [];
   const hotOnly = profile?.temperature === "hot";
 
-  // Row level security already hides anything older than 28 days and cold leads.
+  // Row level security already hides anything older than 28 days and stored cold leads.
   const { data, error } = await supabase
     .from("leads")
     .select("id, source, source_url, post_text, poster, contact, niche, area, budget, urgency, posted_at, score, temperature")
@@ -83,6 +96,9 @@ export default async function DashboardPage({
   const wantedHoods = hoods.map(norm);
 
   const leads = ((data ?? []) as Lead[])
+    .map((l) => ({ ...l, temperature: effective(l) }))
+    // Cold (older than 14 days) is never shown.
+    .filter((l) => l.temperature !== "cold")
     // Only the user's own niches. A real estate user never sees other niches.
     .filter((l) => l.niche && wanted.has(norm(l.niche)))
     // Hot only users never see warm leads.
