@@ -1,34 +1,64 @@
-import { createHash } from "node:crypto";
-import type { LeadRow, ParsedRequest } from "./types";
-import { niche } from "./niche";
-import { URGENT, ageDays, scoreLead, shouldStore, temperature } from "./score";
+import { ageInDays, decide, detectAction, detectSpecific, detectUrgency, scoreLead } from './score';
+import { fingerprint } from './fingerprint';
+import { niche } from './niche';
+import type { Label, ParsedLead } from './types';
 
-const AREAS = ["Old GRA", "GRA", "Rumuokoro", "Rumuola", "Rumuomoi", "Trans Amadi", "Eliozu", "Woji", "Diobu", "Peter Odili", "Ada George", "Rukpokwu", "Choba", "Elelenwo", "D-Line"];
+// Row shape of public.leads (columns the engine fills). id and scraped_at are set by the database.
+export interface LeadRow {
+  source: string;
+  source_url: string;
+  post_text: string;
+  poster: string | null;
+  contact: string;
+  niche: string;
+  area: string;
+  city: string;
+  budget: string;
+  urgency: string | null;
+  posted_at: string;
+  score: number;
+  temperature: Label;
+  fingerprint: string;
+}
 
-export const fingerprint = (url: string) => createHash("sha256").update(url).digest("hex").slice(0, 32);
+const AREAS = [
+  'Old GRA', 'GRA', 'Rumuokoro', 'Rumuola', 'Rumuomoi', 'Trans Amadi', 'Eliozu', 'Woji',
+  'Diobu', 'Peter Odili', 'Ada George', 'Rukpokwu', 'Choba', 'Elelenwo', 'D-Line',
+];
 
-/** Parsed request to a leads row, or null when it is too weak to store. */
-export function buildLead(r: ParsedRequest, now = new Date()): LeadRow | null {
-  const age = ageDays(r.postedAt, now);
-  const area = AREAS.find((a) => new RegExp(`\\b${a}\\b`, "i").test(`${r.title} ${r.location}`));
+const findArea = (text: string) =>
+  AREAS.find((a) => new RegExp(`\\b${a}\\b`, 'i').test(text));
+
+/** A parsed request page to a `leads` row, or null when it is too weak or too old to store. */
+export function buildLead(p: ParsedLead, now = new Date()): LeadRow | null {
+  const age = ageInDays(p.postedAt, now);
+  const area = findArea(`${p.title} ${p.location}`);
+  const urgent = detectUrgency(p.text);
   const score = scoreLead({
-    title: r.title, budget: r.budget, contact: r.phone ? "phone" : "profile", hasArea: !!area, age,
+    clearAction: detectAction(p.text),
+    urgent,
+    specific: detectSpecific(p.text) || !!area,
+    hasBudget: p.budget !== 'Not found',
+    contact: p.contactKind,
+    ageDays: age,
   });
-  const temp = temperature(age, score);
-  if (!shouldStore(temp, score)) return null;
+  const d = decide(score, age);
+  if (!d.store) return null;
+  const handle = p.contactKind === 'profile' ? p.contact.match(/\/([A-Za-z0-9_]+)\/?$/)?.[1] : undefined;
   return {
-    source: "marketsquare.africa (from X)",
-    source_url: r.sourceUrl,
-    post_text: r.title,
-    poster: r.handle ? `@${r.handle}` : null,
-    contact: r.phone ?? `https://x.com/${r.handle}`,
-    niche: niche(r.category, r.title),
-    area: area ?? "Port Harcourt",
-    city: "Port Harcourt",
-    budget: r.budget,
-    urgency: URGENT.test(r.title) ? "Urgent" : null,
-    posted_at: r.postedAt,
-    score, temperature: temp,
-    fingerprint: fingerprint(r.sourceUrl),
+    source: p.contactKind === 'profile' ? 'marketsquare.africa (from X)' : 'marketsquare.africa',
+    source_url: p.sourceUrl,
+    post_text: p.text,
+    poster: handle ? `@${handle}` : null,
+    contact: p.contact,
+    niche: niche(p.category, p.text),
+    area: area ?? 'Port Harcourt',
+    city: 'Port Harcourt',
+    budget: p.budget,
+    urgency: urgent ? 'Urgent' : null,
+    posted_at: p.postedAt,
+    score: d.score,
+    temperature: d.label,
+    fingerprint: fingerprint(p.sourceUrl),
   };
 }
