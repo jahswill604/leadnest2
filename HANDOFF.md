@@ -2,7 +2,7 @@
 
 Entry point for any AI agent or developer taking over. Read this, then the files in `docs/`. If two documents disagree, **this file wins**.
 
-_Last updated: 2026-12-11. Latest code: onboarding freshness fixed at 28 days, commit `b4ffb62`. Latest feature note: `docs/features/012-freshness-fixed-28-days.md`._
+_Last updated: 2026-12-11. Latest code: chunk 14b, 28 days in public copy and a database migration (commit `b8d0058`). Latest feature note: `docs/features/013-28-days-copy-and-migration.md`._
 
 ## 1. One-minute summary
 
@@ -49,8 +49,8 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 |---|---|
 | Foundation (Next.js 15, TypeScript, CSS tokens, fonts) | Done |
 | Clerk Core 3 auth (provider, middleware, sign-in, sign-up) | Done; owner must finish connections (section 6) |
-| Supabase project and schema with RLS | Done (still says 14 days; see 14b) |
-| Public site: Home, How it works, Niches, Pricing, FAQ, About, Contact, Privacy, Terms | Done (UI redesign v3). **Still says 14 days in places; 14b changes it to 28** |
+| Supabase project and schema with RLS | Done. **Migration `20261211000000_window_28_days.sql` is written but NOT applied yet (owner runs it, section 6)** |
+| Public site: Home, How it works, Niches, Pricing, FAQ, About, Contact, Privacy, Terms | Done. Copy now says 28 days everywhere (14b) |
 | Navbar, footer, mobile menu (client, closes on tap) | Done |
 | Signed-in shell (`AppHeader`, placeholder dashboard and onboarding) | Done, placeholders only |
 | Onboarding | **3 steps** built: 1 niche and lead type, 2 location (Port Harcourt fixed, neighborhoods in a collapsible dropdown, optional), 3 lead strength (hot, or hot and warm), freshness (fixed 28 days, no choice), alert places (in-app always on, email). Answers kept in the browser session only; saving to Supabase is next |
@@ -59,7 +59,7 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 | Social connect and notifications | Not started |
 | Production launch | Not started |
 
-**Next step:** chunk 14b (change 14 days to 28 days in the database, RLS and public copy; this session's AI had no Supabase tool, so the owner may need to run one SQL snippet), then chunk 15 (save onboarding to Supabase).
+**Next step:** chunk 15 (save onboarding to Supabase and add the Finish button). It needs owner tasks 2 and 8 in section 6 first.
 
 ## 6. Owner-only open tasks
 
@@ -70,13 +70,14 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 5. Choose the **social connector** (Ayrshare or Nango) before Phase 8.
 6. Give a real support email for `lib/site.ts` (`contactEmail`).
 7. Decide real pricing. Have a lawyer review Privacy and Terms.
+8. **Run the SQL in `supabase/migrations/20261211000000_window_28_days.sql`** in the Supabase SQL editor (Supabase, project `leadnest`, SQL Editor, New query, paste, Run). **Needed before chunk 15.**
 
 ## 7. Known issues and risks
 
 - Clerk dev secret key is in `.env.production` in a public repo (see 6.1).
-- The AI sandbox has no network: it cannot run `npm install` or `next build`. Read the Vercel log when a build fails. Onboarding and redesign v3 were not run through `next build`; Vercel builds them.
+- The AI sandbox has no network: it cannot run `npm install` or `next build`. Read the Vercel log when a build fails. Onboarding, redesign v3 and 14b were not run through `next build`; Vercel builds them.
 - Onboarding has no Finish button yet (added in chunk 15), so a tester reaches step 3 and stops.
-- **The product now means 28 days, but the database check (`window_days` 1 to 14), the `leads` RLS policy (14 days) and public copy still say 14.** Fix in chunk 14b before chunk 15.
+- **Until the owner runs the SQL (6.8), the database still has the old 14-day check and policy.** Do not start chunk 15 before it is applied.
 - Marketsquare.africa robots.txt and terms are not checked yet. Do that first in Phase 7 and stop if scraping is disallowed.
 - The home page has no sample leads on purpose. Never add invented leads or stats.
 
@@ -89,7 +90,7 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 2. **Cold leads (score below 50) are never shown or alerted.** Users choose Hot only (80 to 100) or Hot and warm (50 to 100), default Hot and warm. There is no "All leads" option.
 3. **Every alert goes to two places:** inside the app (dashboard notification, always on, cannot be turned off) and the user's preferred channel (email now; WhatsApp and Telegram later).
 4. **Step 2 neighborhoods** are a collapsible dropdown, closed by default, optional. City is fixed to Port Harcourt.
-Details: `docs/features/011-alert-places-and-28-days.md` and `docs/features/012-freshness-fixed-28-days.md`.
+Details: `docs/features/011-alert-places-and-28-days.md`, `012-freshness-fixed-28-days.md`, `013-28-days-copy-and-migration.md`.
 
 ## 9. (reserved)
 
