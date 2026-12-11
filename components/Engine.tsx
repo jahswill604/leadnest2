@@ -4,7 +4,7 @@ import Icon, { type IconName } from "./Icon";
 // It shows how LeadNest works, with the true rules, and no invented leads.
 const STAGES: { icon: IconName; title: string; text: string }[] = [
   { icon: "search", title: "Scan public requests", text: "Fresh posts from people in Port Harcourt asking to buy, rent or hire." },
-  { icon: "shield", title: "Verify every post", text: "Real person, posted in the last 14 days, contact written in the post." },
+  { icon: "shield", title: "Verify every post", text: "Real person, posted in the last 28 days, contact written in the post." },
   { icon: "gauge", title: "Score from 0 to 100", text: "Action, urgency, budget, area and freshness decide the score." },
   { icon: "bell", title: "Alert you on a match", text: "Only leads that fit your niche and your area reach you." },
 ];
@@ -33,11 +33,11 @@ export default function Engine() {
         ))}
       </ol>
       <div className="scale">
-        <p className="scale-label">Every lead gets a label</p>
+        <p className="scale-label">Every lead is scored</p>
         <div className="scale-bar">
           <div className="scale-seg scale-seg--hot"><strong>Hot</strong>80 to 100</div>
           <div className="scale-seg scale-seg--warm"><strong>Warm</strong>50 to 79</div>
-          <div className="scale-seg scale-seg--cold"><strong>Cold</strong>Below 50</div>
+          <div className="scale-seg scale-seg--cold"><strong>Cold</strong>Never shown</div>
         </div>
       </div>
     </div>

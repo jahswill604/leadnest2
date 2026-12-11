@@ -22,7 +22,7 @@ export default function PrivacyPage() {
         <p>
           Leads come from public posts. A lead can include a name and a contact that the person
           chose to publish. We show lead contacts only to signed-in users, and we hide leads older
-          than 14 days.
+          than 28 days.
         </p>
 
         <h2>How we use data</h2>

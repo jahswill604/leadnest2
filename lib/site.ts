@@ -27,13 +27,13 @@ export const STEPS = [
     title: "We check public posts every day",
     text: "LeadNest reads public requests and keeps only fresh ones with a real contact.",
     detail:
-      "Every 24 hours we scan public posts. A post is kept only if it is from the last 14 days, comes from a real person, and shows a phone number, WhatsApp or email written in the post itself.",
+      "Every 24 hours we scan public posts. A post is kept only if it is from the last 28 days, comes from a real person, and shows a phone number, WhatsApp or email written in the post itself.",
   },
   {
     title: "Get alerted and reach out",
     text: "When a lead matches your niche you are notified, with the contact from the post.",
     detail:
-      "Each lead is scored from 0 to 100 and labelled hot, warm or cold. You see the original request, how fresh it is, and the contact. Save it, mark it contacted, and follow up.",
+      "Each lead is scored from 0 to 100 and labelled hot or warm. Weak leads below 50 are never shown. You see the original request, how fresh it is, and the contact. Save it, mark it contacted, and follow up.",
   },
 ];
 
@@ -62,7 +62,7 @@ export const SCORE_PARTS = [
 export const TEMPS = [
   { name: "Hot", tone: "hot", range: "80 to 100", text: "Strong intent and fresh. Reply today." },
   { name: "Warm", tone: "warm", range: "50 to 79", text: "Real interest, fewer details." },
-  { name: "Cold", tone: "cold", range: "Below 50", text: "Weak signal. Hidden by default." },
+  { name: "Cold", tone: "cold", range: "Below 50", text: "Weak signal. Never shown." },
 ];
 
 // Neighborhoods people can target during onboarding (optional step).
@@ -78,7 +78,7 @@ export const FAQS = [
   },
   {
     q: "How fresh are the leads?",
-    a: "Only leads posted in the last 14 days are shown. The list refreshes every 24 hours.",
+    a: "Only leads posted in the last 28 days are shown. The list refreshes every 24 hours.",
   },
   {
     q: "Which cities do you cover?",

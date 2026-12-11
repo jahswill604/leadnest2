@@ -2,7 +2,7 @@ import Icon from "./Icon";
 
 const KEPT = [
   "Requests from real people",
-  "Posts from the last 14 days",
+  "Posts from the last 28 days",
   "Posts that show a phone, WhatsApp or email written by the poster",
   "Requests that match a niche you picked",
 ];
@@ -10,6 +10,7 @@ const OUT = [
   "Agent, developer and brand adverts",
   "Listings that are selling, not asking",
   "Posts with no contact or no date",
+  "Weak leads that score below 50",
   "Anything private, or behind a login",
 ];
 

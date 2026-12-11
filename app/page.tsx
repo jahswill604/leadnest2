@@ -9,7 +9,7 @@ import { STEPS, NICHES, SCORE_PARTS, TEMPS, AREAS } from "@/lib/site";
 
 const METRICS: { icon: IconName; value: string; label: string }[] = [
   { icon: "pin", value: "Port Harcourt", label: "One city, done properly" },
-  { icon: "clock", value: "Last 14 days", label: "Older posts are hidden" },
+  { icon: "clock", value: "Last 28 days", label: "Older posts are hidden" },
   { icon: "zap", value: "Every 24 hours", label: "A fresh scan, daily" },
   { icon: "phone", value: "Contact in the post", label: "No contact, no lead" },
 ];
