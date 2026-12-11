@@ -2,25 +2,26 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useUser } from "@clerk/nextjs";
 import Icon from "./Icon";
 import "./onboarding-fields.css";
 import { NICHES, AREAS, SITE } from "@/lib/site";
-import { useSupabase } from "@/lib/supabase/client";
+import { saveOnboarding } from "@/app/onboarding/actions";
 
 // Onboarding wizard: THREE steps. 1 niche and lead type, 2 location, 3 lead strength, freshness window
 // and where alerts go. There is no business, budget or "what you sell" step: the owner removed it on purpose.
-// Do not add it back. Owner rules for step 3 (2026-12-11): cold leads are never shown (only hot, or hot and warm),
+// Do not add it back. Owner rules for step 3 (2026-12-11): users choose only hot, or hot and warm;
+// cold leads are shown in the feed but never alerted (feature 021),
 // the freshness window is fixed at 28 days (the owner removed the 14 and 7 day options; do not add them back),
 // and every alert also appears inside the app (always on).
 // Step 2: the city is fixed to Port Harcourt; neighborhoods sit in a collapsible dropdown (closed by default).
-// Chunk 15: the Finish button saves to Supabase (profiles, then the email row in alert_preferences, then
-// onboarding_completed = true) and opens the dashboard. The unused columns budget_min, budget_max, sells and
-// business_name are never written.
+// Finish saves through the server action in app/onboarding/actions.ts (feature 022): profiles, then the email row
+// in alert_preferences, then onboarding_completed = true, and opens the dashboard. It no longer waits for
+// Clerk's browser side user, which could stay unloaded on phones. The unused columns budget_min, budget_max,
+// sells and business_name are never written.
 type LeadType = "looking" | "agent" | "both";
 type Temperature = "hot" | "hot_warm";
 
-// Fixed freshness window. Saved as profiles.window_days = 28.
+// Fixed freshness window. Saved as profiles.window_days = 28 (by the server action).
 const WINDOW_DAYS = 28;
 
 const LEAD_TYPES: { value: LeadType; title: string; text: string }[] = [
@@ -39,8 +40,6 @@ const KEY = "leadnest-onboarding-draft";
 
 export default function OnboardingWizard() {
   const router = useRouter();
-  const { user, isLoaded } = useUser();
-  const supabase = useSupabase();
 
   const [step, setStep] = useState(1);
   const [niches, setNiches] = useState<string[]>([]);
@@ -112,64 +111,17 @@ export default function OnboardingWizard() {
       window.scrollTo({ top: 0 });
       return;
     }
-    if (!isLoaded || !user) {
-      setError("We are still loading your account. Wait a moment and tap Finish again.");
-      return;
-    }
 
     setSaving(true);
     setError("");
-    const userId = user.id;
-    const email = user.primaryEmailAddress?.emailAddress ?? null;
 
     try {
-      // 1. Profile first: alert_preferences points to it.
-      const profile = await supabase.from("profiles").upsert(
-        {
-          user_id: userId,
-          email,
-          niches,
-          city: SITE.city,
-          neighborhoods: areas,
-          lead_type: leadType,
-          temperature,
-          window_days: WINDOW_DAYS,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "user_id" }
-      );
-      if (profile.error) throw profile.error;
-
-      // 2. Email alerts. The in-app alert has no row: it is always on.
-      if (emailOn && email) {
-        const alert = await supabase.from("alert_preferences").upsert(
-          {
-            user_id: userId,
-            channel: "email",
-            destination: email,
-            enabled: true,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: "user_id,channel" }
-        );
-        if (alert.error) throw alert.error;
-      } else {
-        // Email turned off (for example on a second run): switch an old row off.
-        const off = await supabase
-          .from("alert_preferences")
-          .update({ enabled: false, updated_at: new Date().toISOString() })
-          .eq("user_id", userId)
-          .eq("channel", "email");
-        if (off.error) throw off.error;
+      const result = await saveOnboarding({ niches, leadType, areas, temperature, emailOn });
+      if (!result.ok) {
+        setError(result.error);
+        setSaving(false);
+        return;
       }
-
-      // 3. Only now mark onboarding as done, so a failed save never leaves a half-finished profile marked complete.
-      const done = await supabase
-        .from("profiles")
-        .update({ onboarding_completed: true, updated_at: new Date().toISOString() })
-        .eq("user_id", userId);
-      if (done.error) throw done.error;
-
       try {
         sessionStorage.removeItem(KEY);
       } catch {}
