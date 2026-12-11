@@ -2,7 +2,7 @@
 
 Entry point for any AI agent or developer taking over. Read this, then the files in `docs/`. If two documents disagree, **this file wins**.
 
-_Last updated: 2026-12-11. Latest code: onboarding step 3 updated with owner decisions (see git log). Latest feature note: `docs/features/011-alert-places-and-28-days.md`._
+_Last updated: 2026-12-11. Latest code: onboarding freshness fixed at 28 days, commit `b4ffb62`. Latest feature note: `docs/features/012-freshness-fixed-28-days.md`._
 
 ## 1. One-minute summary
 
@@ -27,6 +27,7 @@ Owner: **Clyde**, iPhone only, dictates messages, builds one small chunk at a ti
 4. Update `docs/DESIGN_SYSTEM.md` if the look or copy changed, and `docs/BUILD_PLAN.md` statuses.
 5. **Give the owner a downloadable handoff file in the chat.** He cannot see GitHub files in the chat and wants to download them. Create a `.md` file (for example `LeadNest_Handoff.md`) in the outputs folder containing the current full handoff (summary, rules, status, owner tasks, history, design, plan, lead rules, database, troubleshooting, latest feature note) and present it with the file tool. Do this after every feature, without being asked. Reuse the previous file's content and change only what changed, keeping it one file.
 6. Tell the owner in plain short words: what changed, what only he can do, what is next, and the commit hash to look for in Vercel.
+7. **When the owner removes a feature, remove it from the build plan and docs too** so no later agent builds it. Keep at most one short "removed, never build" line.
 
 ## 4. TOKEN AND CREDIT MANAGEMENT (owner requirement, follow strictly)
 
@@ -52,7 +53,7 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 | Public site: Home, How it works, Niches, Pricing, FAQ, About, Contact, Privacy, Terms | Done (UI redesign v3). **Still says 14 days in places; 14b changes it to 28** |
 | Navbar, footer, mobile menu (client, closes on tap) | Done |
 | Signed-in shell (`AppHeader`, placeholder dashboard and onboarding) | Done, placeholders only |
-| Onboarding | **3 steps** built: 1 niche and lead type, 2 location, 3 lead strength (hot, or hot and warm), freshness (28, 14 or 7 days), alert places (in-app always on, email). Answers kept in the browser session only; saving to Supabase is next |
+| Onboarding | **3 steps** built: 1 niche and lead type, 2 location (Port Harcourt fixed, neighborhoods in a collapsible dropdown, optional), 3 lead strength (hot, or hot and warm), freshness (fixed 28 days, no choice), alert places (in-app always on, email). Answers kept in the browser session only; saving to Supabase is next |
 | Dashboard | Not started |
 | Lead engine (Firecrawl, scoring, daily cron) | Not started |
 | Social connect and notifications | Not started |
@@ -81,13 +82,14 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 
 ## 8. OWNER DECISIONS: removed things and changed rules (read before building)
 
-**REMOVED, DO NOT BUILD:** the onboarding step "Tell us about your business" (budget range, what they sell, business name). The owner deleted it on 2026-12-11. Never add it back, never add those questions to onboarding or settings, never save `budget_min`, `budget_max`, `sells` or `business_name` (columns exist but are unused; do not drop them without the owner). Older docs that mention chunk 13 or feature 008 are out of date. See `docs/features/010-remove-business-step.md`.
+**REMOVED, DO NOT BUILD:** the onboarding step "Tell us about your business" (budget range, what they sell, business name). Never add it back, never add those questions to onboarding or settings, never save `budget_min`, `budget_max`, `sells` or `business_name` (columns exist but are unused; do not drop them without the owner).
 
 **CHANGED RULES (owner, 2026-12-11), these replace anything older:**
-1. **Freshness is 28 days, not 14.** Leads older than 28 days are hidden or removed. Users may narrow to 14 or 7 days in onboarding and settings, never longer than 28.
+1. **Freshness is fixed at 28 days.** Leads older than 28 days are hidden or removed. There is NO freshness choice anywhere: the 14 and 7 day options were removed from onboarding (feature 012) and must not be added to onboarding, settings or filters.
 2. **Cold leads (score below 50) are never shown or alerted.** Users choose Hot only (80 to 100) or Hot and warm (50 to 100), default Hot and warm. There is no "All leads" option.
 3. **Every alert goes to two places:** inside the app (dashboard notification, always on, cannot be turned off) and the user's preferred channel (email now; WhatsApp and Telegram later).
-Details and open follow-ups: `docs/features/011-alert-places-and-28-days.md`.
+4. **Step 2 neighborhoods** are a collapsible dropdown, closed by default, optional. City is fixed to Port Harcourt.
+Details: `docs/features/011-alert-places-and-28-days.md` and `docs/features/012-freshness-fixed-28-days.md`.
 
 ## 9. (reserved)
 
