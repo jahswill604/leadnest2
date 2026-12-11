@@ -1,0 +1,120 @@
+# Build plan: 34 chunks in 9 phases, with specs
+
+Status key: DONE, PARTIAL, TODO. Update this file after every feature.
+
+## 1. The plan
+
+### Phase 1: Foundation
+1. Clean up Next.js project: structure and shared style. **DONE** (`1f47ebc`)
+2. Clerk: install, middleware, route protection. **DONE** (`ac5da3a`, upgraded to Core 3 in `a386858`)
+3. Supabase connection and environment variables. **DONE** (`39376c2`)
+
+### Phase 2: Public website
+4. Navbar and footer. **DONE** (`7859637`, hamburger in `e6b7b83`)
+5. Home page: hero, how it works, niches. **DONE**
+6. Pricing, FAQ, contact sections. **DONE** (pricing and contact are placeholders)
+7. About, Privacy, Terms. **DONE** (drafts)
+
+### Phase 3: Auth
+8. Sign-up and log-in pages. **DONE** (Clerk components)
+9. Forgot password, reset, email verification. **PARTIAL**: Clerk's components include these flows, but they have not been tested end to end
+10. Redirects: signed-out users to log-in, new users to onboarding. **DONE** (middleware plus env redirects)
+
+### Phase 4: Onboarding (NEXT)
+11. Step 1: niche and lead type. **TODO**
+12. Step 2: location and neighborhoods. **TODO**
+13. Step 3: budget, what they sell, business name. **TODO**
+14. Step 4: temperature, 14-day window, notification channels. **TODO**
+15. Save everything to Supabase. **TODO**
+
+### Phase 5: Database
+16. Tables: profiles, leads, saved_leads, alert_preferences, scrape_runs. **DONE**
+17. Row level security. **DONE**
+
+### Phase 6: Dashboard
+18. Dashboard layout and navigation. **TODO** (placeholder page exists)
+19. Lead feed with filters (niche, freshness, score). **TODO**
+20. Lead detail page with Save and Contact buttons. **TODO**
+21. Saved leads page. **TODO**
+22. Settings: edit onboarding choices and notification channels. **TODO**
+
+### Phase 7: Lead engine
+23. Check Market Square Africa robots.txt and terms, test one Firecrawl scrape. **TODO**
+24. Parse posts and apply filters: Port Harcourt, last 14 days, contact in the post. **TODO**
+25. Scoring, labels, duplicate checks. **TODO**
+26. Save leads to Supabase and log each run. **TODO**
+27. Daily 24-hour schedule with Vercel Cron. **TODO**
+28. Delete or hide leads older than 14 days. **TODO**
+
+### Phase 8: Social connect and alerts
+29. Pick connector (Ayrshare or Nango) and add the Connect button. **TODO**
+30. Read comments, DMs, mentions from the user's own pages and turn them into leads. **TODO**
+31. Matching rule: new lead vs each user's niche, location, settings. **TODO**
+32. Send alerts: email first, then WhatsApp or Telegram. **TODO**
+
+### Phase 9: Finish
+33. Test the whole flow on a phone. **TODO**
+34. Deploy to Vercel with all secret keys, production Clerk instance, own domain. **TODO**
+
+Suggested order: 4, 6, 7, 8, 9 (site looks real first, lead engine arrives once a dashboard can show leads).
+
+## 2. Database reference (already applied)
+
+Migration file: `supabase/migrations/20261210000000_leadnest_initial_schema.sql`. User ids are Clerk ids stored as text (for example `user_abc`). RLS policies read the Clerk id from `auth.jwt() ->> 'sub'`.
+
+- `profiles`: `user_id` (pk), `email`, `niches text[]`, `city` (default Port Harcourt), `neighborhoods text[]`, `lead_type` (looking, agent, both), `budget_min`, `budget_max`, `sells`, `business_name`, `temperature` (hot, hot_warm, all), `window_days` (1 to 14), `onboarding_completed`, timestamps.
+- `alert_preferences`: `user_id`, `channel` (email, whatsapp, telegram, push), `destination`, `enabled`, `min_score` (default 80), unique per user and channel.
+- `leads`: `source`, `source_url` (unique), `post_text`, `poster`, `contact`, `niche`, `area`, `city`, `budget`, `urgency`, `posted_at`, `score` (0 to 100), `temperature` (hot, warm, cold), `fingerprint` (unique), `scraped_at`. Read policy: signed-in users see only rows with `posted_at` in the last 14 days. No write policies (server only, service role).
+- `saved_leads`: `user_id`, `lead_id`, `status` (saved, contacted, won, lost), `note`, unique per user and lead.
+- `scrape_runs`: `source`, `started_at`, `finished_at`, `checked`, `saved`, `rejected`, `duplicates`, `error`. RLS on, no policies, server only.
+
+## 3. Spec: onboarding (Phase 4)
+
+Route: `/onboarding` (protected). Use a client component with step state; save with Supabase through `useSupabase()` (client) or a server action using `createServerSupabase()`. Create or upsert the `profiles` row keyed by the Clerk user id on step 1, then update on each step. Set `onboarding_completed = true` at the end and redirect to `/dashboard`. If a signed-in user with `onboarding_completed = false` opens `/dashboard`, redirect them to `/onboarding`.
+
+- Step 1: niche (multi-select chips: Real estate, Cars, Phones and electronics, Fashion, Home services, Events, Jobs and hiring, Business services, Food and catering, Other) and lead type (Looking to buy or rent, Wanting an agent or seller help, Both) -> `niches`, `lead_type`.
+- Step 2: location. City fixed to Port Harcourt for now; optional neighborhoods (free text chips) -> `city`, `neighborhoods`.
+- Step 3: optional budget range, what they sell, business name -> `budget_min`, `budget_max`, `sells`, `business_name`.
+- Step 4: temperature (HOT only default, HOT and WARM, All), freshness window (7 or 14 days, never more than 14), notification channels (email now; WhatsApp, Telegram marked coming soon) -> `temperature`, `window_days`, rows in `alert_preferences`.
+- Needs the owner to have connected Clerk to Supabase (HANDOFF section 6) or the writes will be rejected by RLS.
+
+## 4. Spec: dashboard (Phase 6)
+
+- Lead feed: query `leads` (RLS already hides older than 14 days), filter by the user's niches and neighborhoods by default, order by `posted_at` desc or `score` desc, paginate. Chips for filters.
+- Lead detail: full data, contact shown only to signed-in users, Save button creates a `saved_leads` row, status buttons update it.
+- Saved leads: list from `saved_leads` joined to `leads`.
+- Settings: edit the onboarding fields and alert channels.
+
+## 5. Spec: lead engine (Phase 7)
+
+1. **First**: fetch and read https://marketsquare.africa/robots.txt and its terms. If scraping is disallowed, stop and tell the owner. If it offers an API or feed, use that instead.
+2. Use the Firecrawl API (key in `FIRECRAWL_API_KEY`) to scrape the site's request or wanted style pages and search results. Study the page structure first with one test scrape.
+3. Route: `app/api/cron/leads/route.ts` (GET). Require header `Authorization: Bearer ${CRON_SECRET}` (Vercel Cron sends it when `CRON_SECRET` is set). Add `vercel.json` with a daily cron (Vercel Hobby allows once per day).
+4. Use `createAdminSupabase()` (service role) to write `leads` and `scrape_runs`. Upsert with unique `source_url` and `fingerprint` to avoid duplicates.
+5. Apply the rules in section 7 below. Delete or hide leads older than 14 days.
+6. Log counts honestly in `scrape_runs`.
+
+## 6. Spec: social connect and alerts (Phase 8)
+
+- Connector: Ayrshare (simplest) or Nango (more flexible), owner decides. The Connect button links the user's OWN Facebook, Instagram or X pages. The app reads their comments, DMs and mentions as inbound leads. It must never read other people's private pages or groups.
+- Matching: when new leads are saved, find profiles whose `niches` and `neighborhoods` match, whose `temperature` setting allows the lead's label, and whose `alert_preferences.min_score` is met; notify once per lead per user.
+- Channels: email first (use a transactional email provider, owner to choose), then WhatsApp or Telegram.
+
+## 7. Lead rules (from the owner's generate-leads skill)
+
+The skill file is `Master_lead_improved__generate-leads_.skill` (a zip with `SKILL.md`, `references/*.md`, `scripts/build_queries.py`). Ask the owner to upload it if you need the full text. Rules to enforce in code:
+
+1. Public pages only. No logins, private groups, DMs or bypassing blocks or paywalls.
+2. Never invent or guess any field. Missing means `Not found`.
+3. Reach rule. On normal (non-social) websites a lead counts only if the post itself shows a direct contact (phone, WhatsApp or email) written by the poster. No contact means reject. Never look up, enrich or borrow a contact from anywhere else. For social sources a profile link or handle to message is enough.
+4. Date must be verifiable and inside the window (14 days in this app). Unverifiable date means it cannot be HOT.
+5. Real individuals only. Reject agent adverts, developer or brand posts, listings, bots, job posts, news, and agents posting 'my client needs X'. Third-party seekers ('my cousin is looking for...') are allowed if the post is a direct request and the reach rule passes.
+6. No duplicates: dedupe by URL, phone number and near-identical text.
+7. Score 0 to 100: clear action ('I need or want to buy, rent or sell') +30; urgency or timeline +20; budget or price +15; specific area and property type +15; contact given or asks for DM or WhatsApp +10; posted within the last 7 days +10. **HOT 80 to 100, WARM 50 to 79, COLD below 50.**
+8. Be honest about counts. Report what was really checked, saved, rejected and duplicated.
+9. Rejection reasons to track: wrong city, agent or brand or listing, not reachable, no date or too old, duplicate, not a real intent, bot.
+10. Do not store personal lead data anywhere except the `leads` table. Show lead contacts only to signed-in users. Honour removal requests.
+
+## 8. Features to add after the plan (ideas, not yet requested)
+
+More cities and sources, paid plans and billing, email digests, lead status pipeline, CSV export, admin view of `scrape_runs`, closing the mobile menu on tap.
