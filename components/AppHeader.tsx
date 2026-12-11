@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { SignOutButton, UserButton } from "@clerk/nextjs";
+import { UserButton } from "@clerk/nextjs";
 import { SITE } from "@/lib/site";
 
-// Header for signed-in pages (onboarding, dashboard). Always shows a way to sign out.
+// Header for signed-in pages (onboarding, dashboard).
+// The profile button already has Sign out inside its menu, so there is no second Sign out button.
 export default function AppHeader() {
   return (
     <header className="site-header">
@@ -11,11 +12,6 @@ export default function AppHeader() {
           {SITE.name}
         </Link>
         <div className="nav-actions">
-          <SignOutButton redirectUrl="/">
-            <button type="button" className="btn btn-outline">
-              Sign out
-            </button>
-          </SignOutButton>
           <UserButton />
         </div>
       </div>
