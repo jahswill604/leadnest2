@@ -5,9 +5,9 @@ import Icon from "./Icon";
 import "./onboarding-fields.css";
 import { NICHES, AREAS, SITE } from "@/lib/site";
 
-// Onboarding wizard. All four steps are built: 1 niche and lead type, 2 location, 3 budget and business,
-// 4 lead temperature, freshness window and alert channels. Saving to Supabase comes in chunk 15.
-// Until then the answers live in this browser session only.
+// Onboarding wizard: THREE steps. 1 niche and lead type, 2 location, 3 lead temperature, freshness window
+// and alert channels. There is no business, budget or "what you sell" step: the owner removed it on purpose.
+// Do not add it back. Saving to Supabase comes in chunk 15; until then answers live in this browser session only.
 type LeadType = "looking" | "agent" | "both";
 type Temperature = "hot" | "hot_warm" | "all";
 type WindowDays = 7 | 14;
@@ -29,30 +29,20 @@ const WINDOWS: { value: WindowDays; title: string; text: string }[] = [
   { value: 14, title: "Last 14 days", text: "Everything we keep. This is the longest window." },
 ];
 
-const TOTAL = 4;
+const TOTAL = 3;
 const KEY = "leadnest-onboarding-draft";
-const SELLS_MAX = 200;
-const NAME_MAX = 80;
-
-// Keep digits only, no leading zeros, at most 12 digits. Stored as a string, shown with commas.
-const digits = (v: string) => v.replace(/\D/g, "").replace(/^0+/, "").slice(0, 12);
-const money = (v: string) => (v ? Number(v).toLocaleString("en-NG") : "");
 
 export default function OnboardingWizard() {
   const [step, setStep] = useState(1);
   const [niches, setNiches] = useState<string[]>([]);
   const [leadType, setLeadType] = useState<LeadType>("looking");
   const [areas, setAreas] = useState<string[]>([]);
-  const [budgetMin, setBudgetMin] = useState("");
-  const [budgetMax, setBudgetMax] = useState("");
-  const [sells, setSells] = useState("");
-  const [businessName, setBusinessName] = useState("");
   const [temperature, setTemperature] = useState<Temperature>("hot");
   const [windowDays, setWindowDays] = useState<WindowDays>(14);
   const [emailOn, setEmailOn] = useState(true);
   const [error, setError] = useState("");
 
-  // Restore a draft so a refresh does not lose the answers.
+  // Restore a draft so a refresh does not lose the answers. Unknown old keys (from the removed step) are ignored.
   useEffect(() => {
     try {
       const raw = sessionStorage.getItem(KEY);
@@ -61,10 +51,6 @@ export default function OnboardingWizard() {
         if (Array.isArray(d.niches)) setNiches(d.niches);
         if (d.leadType) setLeadType(d.leadType);
         if (Array.isArray(d.areas)) setAreas(d.areas.filter((a: string) => AREAS.includes(a)));
-        if (typeof d.budgetMin === "string") setBudgetMin(digits(d.budgetMin));
-        if (typeof d.budgetMax === "string") setBudgetMax(digits(d.budgetMax));
-        if (typeof d.sells === "string") setSells(d.sells.slice(0, SELLS_MAX));
-        if (typeof d.businessName === "string") setBusinessName(d.businessName.slice(0, NAME_MAX));
         if (TEMPERATURES.some((t) => t.value === d.temperature)) setTemperature(d.temperature);
         if (d.windowDays === 7 || d.windowDays === 14) setWindowDays(d.windowDays);
         if (typeof d.emailOn === "boolean") setEmailOn(d.emailOn);
@@ -76,13 +62,10 @@ export default function OnboardingWizard() {
     try {
       sessionStorage.setItem(
         KEY,
-        JSON.stringify({
-          niches, leadType, areas, budgetMin, budgetMax, sells, businessName,
-          temperature, windowDays, emailOn,
-        })
+        JSON.stringify({ niches, leadType, areas, temperature, windowDays, emailOn })
       );
     } catch {}
-  }, [niches, leadType, areas, budgetMin, budgetMax, sells, businessName, temperature, windowDays, emailOn]);
+  }, [niches, leadType, areas, temperature, windowDays, emailOn]);
 
   const toggle = (name: string) => {
     setError("");
@@ -96,10 +79,6 @@ export default function OnboardingWizard() {
   const next = () => {
     if (step === 1 && niches.length === 0) {
       setError("Pick at least one niche to continue.");
-      return;
-    }
-    if (step === 3 && budgetMin && budgetMax && Number(budgetMin) > Number(budgetMax)) {
-      setError("The lowest budget cannot be higher than the highest budget.");
       return;
     }
     setError("");
@@ -221,80 +200,6 @@ export default function OnboardingWizard() {
             </p>
           </section>
         </>
-      ) : step === 3 ? (
-        <section aria-labelledby="q-biz">
-          <h1 id="q-biz" className="wizard-q">Tell us about your business</h1>
-          <p className="app-sub">Everything on this step is optional. You can skip it and edit it later in settings.</p>
-
-          <div className="field" role="group" aria-labelledby="l-budget" aria-describedby="h-budget">
-            <span id="l-budget" className="field-label">Budget range of the leads you want <span className="field-opt">(optional)</span></span>
-            <span id="h-budget" className="field-hint">In naira. We use it to rank leads that state a budget. Leave it empty for any budget.</span>
-            <div className="range-row">
-              <div>
-                <label htmlFor="budget-min" className="field-hint">Lowest</label>
-                <div className="money">
-                  <span className="money-sign" aria-hidden="true">₦</span>
-                  <input
-                    id="budget-min"
-                    className="input"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    placeholder="0"
-                    value={money(budgetMin)}
-                    onChange={(e) => { setError(""); setBudgetMin(digits(e.target.value)); }}
-                    aria-invalid={error ? true : undefined}
-                  />
-                </div>
-              </div>
-              <div>
-                <label htmlFor="budget-max" className="field-hint">Highest</label>
-                <div className="money">
-                  <span className="money-sign" aria-hidden="true">₦</span>
-                  <input
-                    id="budget-max"
-                    className="input"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    placeholder="No limit"
-                    value={money(budgetMax)}
-                    onChange={(e) => { setError(""); setBudgetMax(digits(e.target.value)); }}
-                    aria-invalid={error ? true : undefined}
-                  />
-                </div>
-              </div>
-            </div>
-            {error ? <p className="form-error" role="alert">{error}</p> : null}
-          </div>
-
-          <div className="field">
-            <label htmlFor="sells" className="field-label">What do you sell or offer? <span className="field-opt">(optional)</span></label>
-            <span id="h-sells" className="field-hint">One or two lines. For example: 2 bedroom flats in GRA, or phone screen repairs.</span>
-            <textarea
-              id="sells"
-              className="input"
-              maxLength={SELLS_MAX}
-              value={sells}
-              onChange={(e) => setSells(e.target.value)}
-              aria-describedby="h-sells"
-            />
-            <span className="field-count" aria-hidden="true">{sells.length}/{SELLS_MAX}</span>
-          </div>
-
-          <div className="field">
-            <label htmlFor="biz-name" className="field-label">Business name <span className="field-opt">(optional)</span></label>
-            <input
-              id="biz-name"
-              className="input"
-              type="text"
-              autoComplete="organization"
-              maxLength={NAME_MAX}
-              value={businessName}
-              onChange={(e) => setBusinessName(e.target.value)}
-            />
-          </div>
-        </section>
       ) : (
         <>
           <section aria-labelledby="q-temp">

@@ -2,7 +2,7 @@
 
 Entry point for any AI agent or developer taking over. Read this, then the files in `docs/`. If two documents disagree, **this file wins**.
 
-_Last updated: 2026-12-11. Latest code: onboarding step 4 (see git log). Latest feature note: `docs/features/009-onboarding-step-4.md`._
+_Last updated: 2026-12-11. Latest code: business step removed from onboarding (see git log). Latest feature note: `docs/features/010-remove-business-step.md`._
 
 ## 1. One-minute summary
 
@@ -15,14 +15,14 @@ Owner: **Clyde**, iPhone only, dictates messages, builds one small chunk at a ti
 1. `HANDOFF.md` (this file)
 2. `docs/PROJECT_HISTORY.md` (how it started, decisions, problems; events up to commit `e6b7b83`)
 3. `docs/DESIGN_SYSTEM.md` (the complete current look, layout and copy)
-4. `docs/BUILD_PLAN.md` (34 chunks, specs, lead rules, database reference)
+4. `docs/BUILD_PLAN.md` (chunks, specs, lead rules, database reference)
 5. `docs/WORKFLOW.md` (tools, push routine, communication, troubleshooting)
 6. `docs/features/` (one file per finished feature, newest last; read the latest one)
 
 ## 3. The routine after EVERY feature (owner requirement)
 
 1. Build one chunk and **push to `main` immediately**.
-2. Create a NEW file `docs/features/NNN-short-name.md` (template in section 8).
+2. Create a NEW file `docs/features/NNN-short-name.md` (template in section 9).
 3. Update this file: status table, latest commit, latest feature note, next step, owner tasks, known issues.
 4. Update `docs/DESIGN_SYSTEM.md` if the look or copy changed, and `docs/BUILD_PLAN.md` statuses.
 5. **Give the owner a downloadable handoff file in the chat.** He cannot see GitHub files in the chat and wants to download them. Create a `.md` file (for example `LeadNest_Handoff.md`) in the outputs folder containing the current full handoff (summary, rules, status, owner tasks, history, design, plan, lead rules, database, troubleshooting, latest feature note) and present it with the file tool. Do this after every feature, without being asked. Reuse the previous file's content and change only what changed, keeping it one file.
@@ -52,7 +52,7 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 | Public site: Home, How it works, Niches, Pricing, FAQ, About, Contact, Privacy, Terms | Done (UI redesign v3, blue and navy, signed-in aware buttons) |
 | Navbar, footer, mobile menu (client, closes on tap) | Done |
 | Signed-in shell (`AppHeader`, placeholder dashboard and onboarding) | Done, placeholders only |
-| Onboarding | All 4 steps built (niche and lead type, location, budget and business, temperature, window and alerts); answers kept in the browser session only; saving to Supabase is next |
+| Onboarding | **3 steps** built: 1 niche and lead type, 2 location, 3 temperature, window and alerts. Answers kept in the browser session only; saving to Supabase is next |
 | Dashboard | Not started |
 | Lead engine (Firecrawl, scoring, daily cron) | Not started |
 | Social connect and notifications | Not started |
@@ -73,12 +73,16 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 ## 7. Known issues and risks
 
 - Clerk dev secret key is in `.env.production` in a public repo (see 6.1).
-- The AI sandbox has no network: it cannot run `npm install` or `next build`. Read the Vercel log when a build fails. Onboarding steps 2 to 4 and redesign v3 were not run through `next build`; Vercel builds them.
-- Onboarding has no Finish button yet (added in chunk 15), so a tester reaches step 4 and stops.
+- The AI sandbox has no network: it cannot run `npm install` or `next build`. Read the Vercel log when a build fails. Onboarding and redesign v3 were not run through `next build`; Vercel builds them.
+- Onboarding has no Finish button yet (added in chunk 15), so a tester reaches step 3 and stops.
 - Marketsquare.africa robots.txt and terms are not checked yet. Do that first in Phase 7 and stop if scraping is disallowed.
 - The home page has no sample leads on purpose. Never add invented leads or stats.
 
-## 8. Feature note template (`docs/features/NNN-name.md`)
+## 8. REMOVED ON PURPOSE: DO NOT BUILD (owner decisions)
+
+- **The "Tell us about your business" onboarding step is removed.** It asked for budget range, what the user sells, and business name. The owner (Clyde) deleted it on 2026-12-11. **Never add it back**, never add those questions to onboarding or settings, and never save `budget_min`, `budget_max`, `sells` or `business_name` from the app. The four columns still exist in the `profiles` table but are unused; leave them alone unless the owner asks. Old docs, chats or handoff copies that mention chunk 13 or feature 008 are out of date: ignore them. Details: `docs/features/010-remove-business-step.md`.
+
+## 9. Feature note template (`docs/features/NNN-name.md`)
 
 ```
 # NNN Feature name
@@ -91,7 +95,7 @@ Owner must do: ...
 Next: ...
 ```
 
-## 9. Accounts
+## 10. Accounts
 
 | Thing | Value |
 |---|---|

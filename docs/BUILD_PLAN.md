@@ -1,6 +1,8 @@
-# Build plan: 34 chunks in 9 phases, with specs
+# Build plan: chunks in 9 phases, with specs
 
-Status key: DONE, PARTIAL, TODO. Update this file after every feature.
+Status key: DONE, PARTIAL, TODO, REMOVED. Update this file after every feature.
+
+> **REMOVED ON PURPOSE (owner decision, 2026-12-11): the onboarding step "Tell us about your business" (budget range, what you sell, business name). Chunk 13 no longer exists. Do NOT build it, do not add those fields, do not save those profile columns. See `docs/features/010-remove-business-step.md`.**
 
 ## 1. The plan
 
@@ -20,11 +22,11 @@ Status key: DONE, PARTIAL, TODO. Update this file after every feature.
 9. Forgot password, reset, email verification. **PARTIAL**: Clerk's components include these flows, but they have not been tested end to end
 10. Redirects: signed-out users to log-in, new users to onboarding. **DONE** (middleware plus env redirects)
 
-### Phase 4: Onboarding (NEXT)
+### Phase 4: Onboarding (3 steps, NEXT)
 11. Step 1: niche and lead type. **DONE (feature 006)**
 12. Step 2: location and neighborhoods. **DONE (feature 007)**
-13. Step 3: budget, what they sell, business name. **DONE (feature 008)**
-14. Step 4: temperature, 14-day window, notification channels. **DONE (feature 009)**
+13. ~~Step: budget, what they sell, business name.~~ **REMOVED by the owner. Do not build.** (number kept so other numbers do not change)
+14. Step 3 of 3: temperature, 7 or 14 day window, notification channels. **DONE (feature 009)**
 15. Save everything to Supabase. **TODO** (adds the Finish button)
 
 ### Phase 5: Database
@@ -62,20 +64,21 @@ Suggested order: 4, 6, 7, 8, 9 (site looks real first, lead engine arrives once 
 
 Migration file: `supabase/migrations/20261210000000_leadnest_initial_schema.sql`. User ids are Clerk ids stored as text (for example `user_abc`). RLS policies read the Clerk id from `auth.jwt() ->> 'sub'`.
 
-- `profiles`: `user_id` (pk), `email`, `niches text[]`, `city` (default Port Harcourt), `neighborhoods text[]`, `lead_type` (looking, agent, both), `budget_min`, `budget_max`, `sells`, `business_name`, `temperature` (hot, hot_warm, all), `window_days` (1 to 14), `onboarding_completed`, timestamps.
+- `profiles`: `user_id` (pk), `email`, `niches text[]`, `city` (default Port Harcourt), `neighborhoods text[]`, `lead_type` (looking, agent, both), `temperature` (hot, hot_warm, all), `window_days` (1 to 14), `onboarding_completed`, timestamps. **UNUSED, do not write:** `budget_min`, `budget_max`, `sells`, `business_name` (their onboarding step was removed; leave the columns in place, do not drop them without the owner's say).
 - `alert_preferences`: `user_id`, `channel` (email, whatsapp, telegram, push), `destination`, `enabled`, `min_score` (default 80), unique per user and channel.
-- `leads`: `source`, `source_url` (unique), `post_text`, `poster`, `contact`, `niche`, `area`, `city`, `budget`, `urgency`, `posted_at`, `score` (0 to 100), `temperature` (hot, warm, cold), `fingerprint` (unique), `scraped_at`. Read policy: signed-in users see only rows with `posted_at` in the last 14 days. No write policies (server only, service role).
+- `leads`: `source`, `source_url` (unique), `post_text`, `poster`, `contact`, `niche`, `area`, `city`, `budget`, `urgency`, `posted_at`, `score` (0 to 100), `temperature` (hot, warm, cold), `fingerprint` (unique), `scraped_at`. Read policy: signed-in users see only rows with `posted_at` in the last 14 days. No write policies (server only, service role). (`leads.budget` is what a lead's post says; it is not removed.)
 - `saved_leads`: `user_id`, `lead_id`, `status` (saved, contacted, won, lost), `note`, unique per user and lead.
 - `scrape_runs`: `source`, `started_at`, `finished_at`, `checked`, `saved`, `rejected`, `duplicates`, `error`. RLS on, no policies, server only.
 
 ## 3. Spec: onboarding (Phase 4)
 
-Route: `/onboarding` (protected). Use a client component with step state; save with Supabase through `useSupabase()` (client) or a server action using `createServerSupabase()`. Create or upsert the `profiles` row keyed by the Clerk user id on step 1, then update on each step. Set `onboarding_completed = true` at the end and redirect to `/dashboard`. If a signed-in user with `onboarding_completed = false` opens `/dashboard`, redirect them to `/onboarding`.
+Route: `/onboarding` (protected). Use a client component with step state; save with Supabase through `useSupabase()` (client) or a server action using `createServerSupabase()`. Create or upsert the `profiles` row keyed by the Clerk user id, then set `onboarding_completed = true` at the end and redirect to `/dashboard`. If a signed-in user with `onboarding_completed = false` opens `/dashboard`, redirect them to `/onboarding`.
 
-- Step 1: niche (multi-select chips: Real estate, Cars, Phones and electronics, Fashion, Home services, Events, Jobs and hiring, Business services, Food and catering, Other) and lead type (Looking to buy or rent, Wanting an agent or seller help, Both) -> `niches`, `lead_type`.
+**Onboarding has exactly 3 steps:**
+- Step 1: niche (multi-select chips: Real estate, Cars, Phones and electronics, Fashion, Home services, Events, Jobs and hiring, Business services, Food and catering) and lead type (Looking to buy or rent, Wanting an agent or seller help, Both) -> `niches`, `lead_type`.
 - Step 2: location. City fixed to Port Harcourt for now; optional neighborhoods (preset chips from `AREAS` in `lib/site.ts`; built this way so names match lead areas later) -> `city`, `neighborhoods`.
-- Step 3: optional budget range in naira (digits-only strings in the wizard; convert to numbers or null at save), what they sell (max 200 chars), business name (max 80) -> `budget_min`, `budget_max`, `sells`, `business_name`. Lowest must not exceed highest.
-- Step 4: temperature (Hot only default, Hot and warm, All -> `hot`, `hot_warm`, `all`), freshness window (7 or 14 days, default 14, never more than 14), notification channels (Email ticked by default; WhatsApp and Telegram shown as coming soon) -> `temperature`, `window_days`, one `alert_preferences` row for email (destination = Clerk account email) only if Email is on.
+- Step 3: temperature (Hot only default, Hot and warm, All -> `hot`, `hot_warm`, `all`), freshness window (7 or 14 days, default 14, never more than 14), notification channels (Email ticked by default; WhatsApp and Telegram shown as coming soon) -> `temperature`, `window_days`, one `alert_preferences` row for email (destination = Clerk account email) only if Email is on.
+- **No business, budget, "what you sell" or business name step. Removed by the owner. Never add it, never save those columns.**
 - Needs the owner to have connected Clerk to Supabase (HANDOFF section 6) or the writes will be rejected by RLS.
 
 ## 4. Spec: dashboard (Phase 6)
@@ -83,7 +86,7 @@ Route: `/onboarding` (protected). Use a client component with step state; save w
 - Lead feed: query `leads` (RLS already hides older than 14 days), filter by the user's niches and neighborhoods by default, order by `posted_at` desc or `score` desc, paginate. Chips for filters.
 - Lead detail: full data, contact shown only to signed-in users, Save button creates a `saved_leads` row, status buttons update it.
 - Saved leads: list from `saved_leads` joined to `leads`.
-- Settings: edit the onboarding fields and alert channels.
+- Settings: edit the onboarding choices (niches, lead type, neighborhoods, temperature, window) and alert channels. No business fields.
 
 ## 5. Spec: lead engine (Phase 7)
 
