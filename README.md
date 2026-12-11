@@ -2,6 +2,8 @@
 
 Next.js (App Router, TypeScript) app that finds fresh Port Harcourt leads and alerts users when one matches their niche.
 
+**Continuing this project? Read [HANDOFF.md](./HANDOFF.md) first.** It lists what is done, what is next, and how the owner likes to work.
+
 ## Run it
 
 ```bash
@@ -10,22 +12,14 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open http://localhost:3000
+Open http://localhost:3000. Needs Node 20.9 or newer.
 
 ## Structure
 
 - `app/` pages, layout and global styles (design tokens live in `app/globals.css`)
-- `.env.example` every environment variable the app will need
+- `components/` navbar, footer and shared page shell
+- `lib/` site settings and Supabase clients
+- `supabase/migrations/` database schema
+- `middleware.ts` Clerk route protection
+- `HANDOFF.md` project status and next steps
 - `index.html` the original static landing page
-
-## Build plan
-
-1. Foundation (this step), Clerk, Supabase
-2. Public website
-3. Auth pages
-4. Onboarding
-5. Database
-6. Dashboard
-7. Lead engine (daily Firecrawl job)
-8. Social connect and alerts
-9. Test and deploy

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SignedIn, SignedOut, UserButton } from "@clerk/nextjs";
+import { Show, UserButton } from "@clerk/nextjs";
 import { SITE } from "@/lib/site";
 
 const links = [
@@ -27,20 +27,20 @@ export default function Navbar() {
         </nav>
 
         <div className="nav-actions">
-          <SignedOut>
+          <Show when="signed-out">
             <Link href="/sign-in" className="btn btn-outline hide-sm">
               Log in
             </Link>
             <Link href="/sign-up" className="btn">
               Get started
             </Link>
-          </SignedOut>
-          <SignedIn>
+          </Show>
+          <Show when="signed-in">
             <Link href="/dashboard" className="btn">
               Dashboard
             </Link>
             <UserButton />
-          </SignedIn>
+          </Show>
 
           <details className="mobile-menu">
             <summary aria-label="Open menu">Menu</summary>
@@ -50,9 +50,9 @@ export default function Navbar() {
                   {l.label}
                 </Link>
               ))}
-              <SignedOut>
+              <Show when="signed-out">
                 <Link href="/sign-in">Log in</Link>
-              </SignedOut>
+              </Show>
             </div>
           </details>
         </div>
