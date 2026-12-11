@@ -1,8 +1,9 @@
-/* Extra classes for the onboarding wizard's last step (alert channels). Imported by OnboardingWizard.tsx.
+/* Extra classes for the onboarding wizard's last step (leads and alerts). Imported by OnboardingWizard.tsx.
    The old text-field styles (.field, .input, .money, .range-row) were removed together with the
    "Tell us about your business" step. Do not bring that step back (see HANDOFF.md section 8). */
 .checkbox { width: 22px; height: 22px; margin-top: 2px; display: grid; place-items: center; border-radius: 6px; border: 2px solid var(--line-strong); background: var(--surface); color: #fff; }
 .choice-on .checkbox { background: var(--brand); border-color: var(--brand); }
+.choice-fixed { cursor: default; }
 .choice-soon { cursor: not-allowed; opacity: 0.65; }
 .choice-soon:hover { border-color: var(--line); }
 .choice-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }

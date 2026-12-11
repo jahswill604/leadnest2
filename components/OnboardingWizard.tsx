@@ -5,12 +5,14 @@ import Icon from "./Icon";
 import "./onboarding-fields.css";
 import { NICHES, AREAS, SITE } from "@/lib/site";
 
-// Onboarding wizard: THREE steps. 1 niche and lead type, 2 location, 3 lead temperature, freshness window
-// and alert channels. There is no business, budget or "what you sell" step: the owner removed it on purpose.
-// Do not add it back. Saving to Supabase comes in chunk 15; until then answers live in this browser session only.
+// Onboarding wizard: THREE steps. 1 niche and lead type, 2 location, 3 lead strength, freshness window
+// and where alerts go. There is no business, budget or "what you sell" step: the owner removed it on purpose.
+// Do not add it back. Owner rules for step 3 (2026-12-11): cold leads are never shown (only hot, or hot and warm),
+// the freshness window can go up to 28 days, and every alert also appears inside the app (always on).
+// Saving to Supabase comes in chunk 15; until then answers live in this browser session only.
 type LeadType = "looking" | "agent" | "both";
-type Temperature = "hot" | "hot_warm" | "all";
-type WindowDays = 7 | 14;
+type Temperature = "hot" | "hot_warm";
+type WindowDays = 7 | 14 | 28;
 
 const LEAD_TYPES: { value: LeadType; title: string; text: string }[] = [
   { value: "looking", title: "People looking for something", text: "Buyers, renters and people who want to hire. Most users pick this." },
@@ -19,14 +21,14 @@ const LEAD_TYPES: { value: LeadType; title: string; text: string }[] = [
 ];
 
 const TEMPERATURES: { value: Temperature; title: string; text: string }[] = [
-  { value: "hot", title: "Hot only", text: "Score 80 to 100. The strongest and freshest requests, so the fewest alerts. Recommended." },
-  { value: "hot_warm", title: "Hot and warm", text: "Score 50 to 100. More leads, and some have fewer details." },
-  { value: "all", title: "All leads", text: "Everything, including weak signals below 50." },
+  { value: "hot_warm", title: "Hot and warm", text: "Score 50 to 100. Strong and promising requests. Recommended." },
+  { value: "hot", title: "Hot only", text: "Score 80 to 100. The strongest and freshest requests, so the fewest leads." },
 ];
 
 const WINDOWS: { value: WindowDays; title: string; text: string }[] = [
+  { value: 28, title: "Last 28 days", text: "Everything we keep. This is the longest window." },
+  { value: 14, title: "Last 14 days", text: "Two weeks of requests." },
   { value: 7, title: "Last 7 days", text: "Only the freshest requests." },
-  { value: 14, title: "Last 14 days", text: "Everything we keep. This is the longest window." },
 ];
 
 const TOTAL = 3;
@@ -37,12 +39,12 @@ export default function OnboardingWizard() {
   const [niches, setNiches] = useState<string[]>([]);
   const [leadType, setLeadType] = useState<LeadType>("looking");
   const [areas, setAreas] = useState<string[]>([]);
-  const [temperature, setTemperature] = useState<Temperature>("hot");
-  const [windowDays, setWindowDays] = useState<WindowDays>(14);
+  const [temperature, setTemperature] = useState<Temperature>("hot_warm");
+  const [windowDays, setWindowDays] = useState<WindowDays>(28);
   const [emailOn, setEmailOn] = useState(true);
   const [error, setError] = useState("");
 
-  // Restore a draft so a refresh does not lose the answers. Unknown old keys (from the removed step) are ignored.
+  // Restore a draft so a refresh does not lose the answers. Anything unknown or old is ignored.
   useEffect(() => {
     try {
       const raw = sessionStorage.getItem(KEY);
@@ -52,7 +54,7 @@ export default function OnboardingWizard() {
         if (d.leadType) setLeadType(d.leadType);
         if (Array.isArray(d.areas)) setAreas(d.areas.filter((a: string) => AREAS.includes(a)));
         if (TEMPERATURES.some((t) => t.value === d.temperature)) setTemperature(d.temperature);
-        if (d.windowDays === 7 || d.windowDays === 14) setWindowDays(d.windowDays);
+        if (WINDOWS.some((w) => w.value === d.windowDays)) setWindowDays(d.windowDays);
         if (typeof d.emailOn === "boolean") setEmailOn(d.emailOn);
       }
     } catch {}
@@ -163,7 +165,7 @@ export default function OnboardingWizard() {
             <h1 id="q-city" className="wizard-q">Where do you want leads from?</h1>
             <p className="app-sub">LeadNest covers one city for now. More cities will follow.</p>
             <div className="choice-list">
-              <div className="choice choice-on">
+              <div className="choice choice-on choice-fixed">
                 <span className="radio" aria-hidden="true" />
                 <span>
                   <strong>{SITE.city}, Nigeria</strong>
@@ -204,7 +206,7 @@ export default function OnboardingWizard() {
         <>
           <section aria-labelledby="q-temp">
             <h1 id="q-temp" className="wizard-q">Which leads should alert you?</h1>
-            <p className="app-sub">Every lead is scored from 0 to 100. Pick how strong a lead must be.</p>
+            <p className="app-sub">Every lead is scored from 0 to 100. Weak leads (below 50) are never shown.</p>
             <div className="choice-list" role="radiogroup" aria-labelledby="q-temp">
               {TEMPERATURES.map((t) => {
                 const on = temperature === t.value;
@@ -254,8 +256,19 @@ export default function OnboardingWizard() {
           </section>
 
           <section aria-labelledby="q-alerts" style={{ marginTop: 36 }}>
-            <h2 id="q-alerts" className="wizard-q2">How should we alert you?</h2>
+            <h2 id="q-alerts" className="wizard-q2">Where should alerts go?</h2>
+            <p className="app-sub">You are always notified inside LeadNest. You can also get each alert in your favorite place.</p>
             <div className="choice-list" role="group" aria-labelledby="q-alerts">
+              <div className="choice choice-on choice-fixed">
+                <span className="checkbox" aria-hidden="true"><Icon name="check" size={14} /></span>
+                <span>
+                  <span className="choice-title">
+                    <strong>In the LeadNest app</strong>
+                    <span className="badge badge-hot">Always on</span>
+                  </span>
+                  <span className="choice-text">Every matching lead shows in your dashboard with a notification.</span>
+                </span>
+              </div>
               <button
                 type="button"
                 role="checkbox"
@@ -282,11 +295,6 @@ export default function OnboardingWizard() {
                 </div>
               ))}
             </div>
-            {!emailOn ? (
-              <p className="app-sub" style={{ marginTop: 12 }} aria-live="polite">
-                No alerts selected. You will still see every matching lead in your dashboard.
-              </p>
-            ) : null}
           </section>
 
           <p className="wizard-note">

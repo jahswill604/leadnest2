@@ -2,11 +2,11 @@
 
 Entry point for any AI agent or developer taking over. Read this, then the files in `docs/`. If two documents disagree, **this file wins**.
 
-_Last updated: 2026-12-11. Latest code: business step removed from onboarding (see git log). Latest feature note: `docs/features/010-remove-business-step.md`._
+_Last updated: 2026-12-11. Latest code: onboarding step 3 updated with owner decisions (see git log). Latest feature note: `docs/features/011-alert-places-and-28-days.md`._
 
 ## 1. One-minute summary
 
-LeadNest finds fresh requests from real people in **Port Harcourt, Nigeria** and alerts signed-in users when one matches their niche. Version one reads public posts on https://marketsquare.africa/ with Firecrawl every 24 hours, keeps only leads from the last 14 days that show a real contact, scores them, stores them in Supabase and shows them in a dashboard. Later: onboarding-based matching, notifications, and a one-click connect for the user's OWN social pages (never other people's private pages).
+LeadNest finds fresh requests from real people in **Port Harcourt, Nigeria** and alerts signed-in users when one matches their niche. Version one reads public posts on https://marketsquare.africa/ with Firecrawl every 24 hours, keeps only leads from the last **28 days** that show a real contact, scores them, keeps only hot and warm ones, stores them in Supabase and shows them in a dashboard. Alerts go to the user's preferred place AND inside the app. Later: onboarding-based matching, notifications, and a one-click connect for the user's OWN social pages (never other people's private pages).
 
 Owner: **Clyde**, iPhone only, dictates messages, builds one small chunk at a time.
 
@@ -22,7 +22,7 @@ Owner: **Clyde**, iPhone only, dictates messages, builds one small chunk at a ti
 ## 3. The routine after EVERY feature (owner requirement)
 
 1. Build one chunk and **push to `main` immediately**.
-2. Create a NEW file `docs/features/NNN-short-name.md` (template in section 9).
+2. Create a NEW file `docs/features/NNN-short-name.md` (template in section 10).
 3. Update this file: status table, latest commit, latest feature note, next step, owner tasks, known issues.
 4. Update `docs/DESIGN_SYSTEM.md` if the look or copy changed, and `docs/BUILD_PLAN.md` statuses.
 5. **Give the owner a downloadable handoff file in the chat.** He cannot see GitHub files in the chat and wants to download them. Create a `.md` file (for example `LeadNest_Handoff.md`) in the outputs folder containing the current full handoff (summary, rules, status, owner tasks, history, design, plan, lead rules, database, troubleshooting, latest feature note) and present it with the file tool. Do this after every feature, without being asked. Reuse the previous file's content and change only what changed, keeping it one file.
@@ -48,22 +48,22 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 |---|---|
 | Foundation (Next.js 15, TypeScript, CSS tokens, fonts) | Done |
 | Clerk Core 3 auth (provider, middleware, sign-in, sign-up) | Done; owner must finish connections (section 6) |
-| Supabase project and schema with RLS | Done |
-| Public site: Home, How it works, Niches, Pricing, FAQ, About, Contact, Privacy, Terms | Done (UI redesign v3, blue and navy, signed-in aware buttons) |
+| Supabase project and schema with RLS | Done (still says 14 days; see 14b) |
+| Public site: Home, How it works, Niches, Pricing, FAQ, About, Contact, Privacy, Terms | Done (UI redesign v3). **Still says 14 days in places; 14b changes it to 28** |
 | Navbar, footer, mobile menu (client, closes on tap) | Done |
 | Signed-in shell (`AppHeader`, placeholder dashboard and onboarding) | Done, placeholders only |
-| Onboarding | **3 steps** built: 1 niche and lead type, 2 location, 3 temperature, window and alerts. Answers kept in the browser session only; saving to Supabase is next |
+| Onboarding | **3 steps** built: 1 niche and lead type, 2 location, 3 lead strength (hot, or hot and warm), freshness (28, 14 or 7 days), alert places (in-app always on, email). Answers kept in the browser session only; saving to Supabase is next |
 | Dashboard | Not started |
 | Lead engine (Firecrawl, scoring, daily cron) | Not started |
 | Social connect and notifications | Not started |
 | Production launch | Not started |
 
-**Next step:** chunk 15, save onboarding to Supabase (needs owner task 6.2 done first to test).
+**Next step:** chunk 14b (change 14 days to 28 days in the database, RLS and public copy; this session's AI had no Supabase tool, so the owner may need to run one SQL snippet), then chunk 15 (save onboarding to Supabase).
 
 ## 6. Owner-only open tasks
 
 1. **Roll the Clerk secret key** (a dev key was committed to this public repo at the owner's request), set the new one in Vercel as `CLERK_SECRET_KEY`; then the AI deletes the line from `.env.production`.
-2. **Connect Clerk to Supabase** (Supabase Authentication, Third-Party Auth, add Clerk, domain `trusting-catfish-3513.clerk.accounts.dev`; then activate the Supabase integration in Clerk). **Needed now: chunk 15 cannot save without it.**
+2. **Connect Clerk to Supabase** (Supabase Authentication, Third-Party Auth, add Clerk, domain `trusting-catfish-3513.clerk.accounts.dev`; then activate the Supabase integration in Clerk). **Needed before chunk 15 can save.**
 3. Add `SUPABASE_SERVICE_ROLE_KEY` in Vercel (never in chat).
 4. Give a **Firecrawl API key** (Vercel env `FIRECRAWL_API_KEY`) before Phase 7.
 5. Choose the **social connector** (Ayrshare or Nango) before Phase 8.
@@ -75,14 +75,23 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 - Clerk dev secret key is in `.env.production` in a public repo (see 6.1).
 - The AI sandbox has no network: it cannot run `npm install` or `next build`. Read the Vercel log when a build fails. Onboarding and redesign v3 were not run through `next build`; Vercel builds them.
 - Onboarding has no Finish button yet (added in chunk 15), so a tester reaches step 3 and stops.
+- **The product now means 28 days, but the database check (`window_days` 1 to 14), the `leads` RLS policy (14 days) and public copy still say 14.** Fix in chunk 14b before chunk 15.
 - Marketsquare.africa robots.txt and terms are not checked yet. Do that first in Phase 7 and stop if scraping is disallowed.
 - The home page has no sample leads on purpose. Never add invented leads or stats.
 
-## 8. REMOVED ON PURPOSE: DO NOT BUILD (owner decisions)
+## 8. OWNER DECISIONS: removed things and changed rules (read before building)
 
-- **The "Tell us about your business" onboarding step is removed.** It asked for budget range, what the user sells, and business name. The owner (Clyde) deleted it on 2026-12-11. **Never add it back**, never add those questions to onboarding or settings, and never save `budget_min`, `budget_max`, `sells` or `business_name` from the app. The four columns still exist in the `profiles` table but are unused; leave them alone unless the owner asks. Old docs, chats or handoff copies that mention chunk 13 or feature 008 are out of date: ignore them. Details: `docs/features/010-remove-business-step.md`.
+**REMOVED, DO NOT BUILD:** the onboarding step "Tell us about your business" (budget range, what they sell, business name). The owner deleted it on 2026-12-11. Never add it back, never add those questions to onboarding or settings, never save `budget_min`, `budget_max`, `sells` or `business_name` (columns exist but are unused; do not drop them without the owner). Older docs that mention chunk 13 or feature 008 are out of date. See `docs/features/010-remove-business-step.md`.
 
-## 9. Feature note template (`docs/features/NNN-name.md`)
+**CHANGED RULES (owner, 2026-12-11), these replace anything older:**
+1. **Freshness is 28 days, not 14.** Leads older than 28 days are hidden or removed. Users may narrow to 14 or 7 days in onboarding and settings, never longer than 28.
+2. **Cold leads (score below 50) are never shown or alerted.** Users choose Hot only (80 to 100) or Hot and warm (50 to 100), default Hot and warm. There is no "All leads" option.
+3. **Every alert goes to two places:** inside the app (dashboard notification, always on, cannot be turned off) and the user's preferred channel (email now; WhatsApp and Telegram later).
+Details and open follow-ups: `docs/features/011-alert-places-and-28-days.md`.
+
+## 9. (reserved)
+
+## 10. Feature note template (`docs/features/NNN-name.md`)
 
 ```
 # NNN Feature name
@@ -95,7 +104,7 @@ Owner must do: ...
 Next: ...
 ```
 
-## 10. Accounts
+## 11. Accounts
 
 | Thing | Value |
 |---|---|
