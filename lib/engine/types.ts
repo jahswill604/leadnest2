@@ -12,6 +12,7 @@ export interface ParsedLead {
   postedAt: string; // ISO UTC
   contact: string; // https://x.com/<handle> or a phone number
   contactKind: ContactKind;
+  platform?: string; // set for social posts, for example 'x.com'; Market Square leads leave it out
 }
 
 export type ParseResult =

@@ -1,0 +1,104 @@
+import { createAdminSupabase } from '@/lib/supabase/admin';
+import { buildLead } from './lead';
+import { parseXPost } from './social';
+import { searchXPosts } from './firecrawl';
+import { xQueries } from './queries';
+import { isPaused, setPaused, haltReason } from './control';
+import { logEvent, type EventKind } from './events';
+
+export const QUERIES_PER_SLICE = 8; // each call can take about 5 seconds; the route allows 60
+const CREDIT_ALARM = 300; // an X slice using more than this pauses the engine and alerts the owner
+const ERROR_STREAK = 3; // this many failed searches in a row pauses the engine and alerts the owner
+const STALE_HOURS = 20; // a query is searched again after this long, so every query runs once a day
+const DAY = 86_400_000;
+const ymd = (d: Date) => d.toISOString().slice(0, 10);
+const keyOf = (q: string) => `x:query:${q}`;
+
+/** One slice of the X batch (rule 9: all sources every cycle, productive ones first, quiet ones last). */
+export async function runXSlice(jobId: string) {
+  if (await isPaused()) return { ran: false, why: 'paused' };
+  const db = createAdminSupabase();
+  const now = new Date();
+  let checked = 0, saved = 0, rejected = 0, credits = 0, failRun = 0;
+  let tripped = false as boolean;
+  let halt: 'paused' | 'stopped' | null = null;
+  const trip = async (kind: EventKind, msg: string) => {
+    tripped = true;
+    await setPaused(true, msg);
+    await logEvent(kind, msg, jobId);
+  };
+  try {
+    // Make sure every query exists in `sources` (existing rows keep their counts).
+    const plan = xQueries();
+    await db.from('sources').upsert(
+      plan.map((q) => ({ url: keyOf(q.query), platform: 'x', kind: 'query', niche: q.niche })),
+      { onConflict: 'url', ignoreDuplicates: true },
+    );
+    const cutoff = new Date(now.getTime() - STALE_HOURS * 3_600_000).toISOString();
+    const { data: due } = await db
+      .from('sources')
+      .select('url, niche, leads_found')
+      .eq('platform', 'x').eq('kind', 'query')
+      .or(`last_checked_at.is.null,last_checked_at.lt.${cutoff}`)
+      .order('leads_found', { ascending: false })
+      .order('last_checked_at', { ascending: true, nullsFirst: true })
+      .limit(QUERIES_PER_SLICE);
+
+    for (const s of due ?? []) {
+      halt = await haltReason(jobId);
+      if (halt) break;
+      const query = String(s.url).slice('x:query:'.length);
+      let found = 0;
+      try {
+        const r = await searchXPosts(query, ymd(new Date(now.getTime() - 28 * DAY)), ymd(now));
+        failRun = 0;
+        credits += r.credits;
+        const urls = r.posts.map((p) => p.url);
+        const [a, b] = await Promise.all([
+          db.from('leads').select('source_url').in('source_url', urls),
+          db.from('rejected_items').select('url').in('url', urls),
+        ]);
+        const seen = new Set([...(a.data ?? []).map((x) => x.source_url as string), ...(b.data ?? []).map((x) => x.url as string)]);
+        for (const post of r.posts) {
+          if (seen.has(post.url)) continue;
+          seen.add(post.url);
+          checked += 1;
+          const parsed = parseXPost(post, now);
+          const lead = parsed.ok ? buildLead(parsed.lead, now) : null;
+          if (lead) {
+            const { error } = await db.from('leads').upsert(lead, { onConflict: 'source_url', ignoreDuplicates: true });
+            if (error) throw error;
+            saved += 1;
+            found += 1;
+          } else {
+            rejected += 1;
+            await db.from('rejected_items').insert({ url: post.url, reason: parsed.ok ? 'too weak or too old' : parsed.reason, job_id: jobId });
+          }
+        }
+        await db.from('sources').update({ leads_found: Number(s.leads_found ?? 0) + found, last_checked_at: now.toISOString() }).eq('url', s.url);
+      } catch (e) {
+        failRun += 1; // a failed query is not marked as checked, so it runs again next time
+        if (failRun >= ERROR_STREAK) {
+          await trip('error_streak', `${failRun} X searches failed in a row. Last: ${e instanceof Error ? e.message : String(e)}`);
+          break;
+        }
+        continue;
+      }
+      if (credits > CREDIT_ALARM) {
+        await trip('alarm', `One X slice used ${credits} credits (alarm is ${CREDIT_ALARM}).`);
+        break;
+      }
+    }
+    const status = halt === 'stopped' ? 'stopped' : tripped || halt === 'paused' ? 'paused' : 'done';
+    const end = new Date().toISOString();
+    await db.from('scrape_jobs').update({ status, checked, saved, rejected, credits_used: credits, finished_at: status === 'paused' ? null : end, updated_at: end }).eq('id', jobId);
+    await db.from('scrape_runs').insert({ source: 'x.com', finished_at: end, checked, saved, rejected });
+    return { ran: true, status, queries: due?.length ?? 0, checked, saved, rejected, credits };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    console.error('x slice failed', msg);
+    await db.from('scrape_jobs').update({ status: 'failed', error: msg, checked, saved, rejected, credits_used: credits, updated_at: new Date().toISOString() }).eq('id', jobId);
+    await logEvent('alarm', `An X slice failed: ${msg}`, jobId);
+    return { ran: true, error: msg };
+  }
+}

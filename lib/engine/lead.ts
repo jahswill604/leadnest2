@@ -46,7 +46,7 @@ export function buildLead(p: ParsedLead, now = new Date()): LeadRow | null {
   if (!d.store) return null;
   const handle = p.contactKind === 'profile' ? p.contact.match(/\/([A-Za-z0-9_]+)\/?$/)?.[1] : undefined;
   return {
-    source: p.contactKind === 'profile' ? 'marketsquare.africa (from X)' : 'marketsquare.africa',
+    source: p.platform ?? (p.contactKind === 'profile' ? 'marketsquare.africa (from X)' : 'marketsquare.africa'),
     source_url: p.sourceUrl,
     post_text: p.text,
     poster: handle ? `@${handle}` : null,

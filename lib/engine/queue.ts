@@ -1,6 +1,7 @@
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { isPaused } from './control';
 import { runMarketSquareSlice } from './runner';
+import { runXSlice } from './social-run';
 
 const MAX_AT_ONCE = 3; // owner rule 9: 2 or 3 jobs at once
 const STALE_MINUTES = 15; // a job still 'running' after this long was cut off (for example by a timeout)
@@ -8,8 +9,9 @@ const STALE_MINUTES = 15; // a job still 'running' after this long was cut off (
 type Batch = 'social' | 'websites';
 type Job = { id: string; niche: string; batch: Batch };
 
-// Only batches that have code appear here. The social batch is not built yet, so social jobs stay waiting.
+// Only batches that have code appear here. Social runs the X source for now (feature 031).
 const HANDLERS: Partial<Record<Batch, (jobId: string) => Promise<unknown>>> = {
+  social: (jobId) => runXSlice(jobId),
   websites: (jobId) => runMarketSquareSlice(jobId),
 };
 
@@ -26,15 +28,15 @@ async function failStale() {
     .lt('started_at', cutoff);
 }
 
-/** Keep one Market Square job waiting. Slices are stateless (they skip URLs already seen), so one at a time is enough. */
-async function seedWebsitesJob() {
+/** Keep one job per batch waiting. Slices are stateless (they skip posts and pages already seen), so one at a time is enough. */
+async function seedJob(batch: Batch) {
   const { count } = await db()
     .from('scrape_jobs')
     .select('id', { count: 'exact', head: true })
-    .eq('batch', 'websites')
+    .eq('batch', batch)
     .in('status', ['waiting', 'running']);
   if (count) return;
-  await db().from('scrape_jobs').insert({ niche: 'all', batch: 'websites', status: 'waiting' });
+  await db().from('scrape_jobs').insert({ niche: 'all', batch, status: 'waiting' });
 }
 
 /** Take up to `limit` waiting jobs that have a handler. The status check stops two runs taking the same job. */
@@ -63,7 +65,8 @@ async function claim(limit: number): Promise<Job[]> {
 export async function runQueue() {
   if (await isPaused()) return { ran: false, why: 'paused' };
   await failStale();
-  await seedWebsitesJob();
+  await seedJob('social');
+  await seedJob('websites');
   const jobs = await claim(MAX_AT_ONCE);
   const results = await Promise.all(jobs.map((j) => HANDLERS[j.batch]!(j.id)));
   return { ran: true, jobs: jobs.length, results };

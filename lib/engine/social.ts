@@ -1,0 +1,46 @@
+import { ageInDays, detectAction, MAX_AGE_DAYS } from './score';
+import type { ParseResult } from './types';
+import type { XPost } from './firecrawl';
+
+// X posts from Firecrawl's x-com posts/search (verified 2026-12-11, note 030): id, username, url, text, created_at.
+const PH = /port\s*harcourt|\bPH\b|\bphc\b|rumuokoro|rumuola|rumuomoi|trans[\s-]?amadi|eliozu|\bwoji\b|diobu|peter odili|odili road|ada george|rukpokwu|choba|elelenwo|d[\s-]?line|old\s*gra/i;
+// Agents, brands and job posts: not real individuals asking (rule 8.8).
+const PROMO = /\b(my|our) clients?\b|\bwe (offer|provide|sell|deliver|supply|are (a|an|into))\b|\bnow (available|open|selling)\b|\bavailable (for|at|in)\b|\bcontact us\b|\b(dm|whatsapp|call|message) us\b|\bpromo\b|\bdiscount\b|\bgiveaway\b/i;
+const JOB = /\b(hiring|vacanc(y|ies)|job opening|we are recruiting|apply now)\b/i;
+const BUDGET = /(?:₦|\bN)\s?\d[\d,.]*\s?(?:k|m|million)?(?:\s*(?:-|to)\s*(?:₦|N)?\s?\d[\d,.]*\s?(?:k|m|million)?)?|\bbudget(?: is| of)?\s*:?\s*[^\n.]{1,40}/i;
+const PHONE = /(?:\+?234[\s-]?|0)[789][01]\d[\s-]?\d{3}[\s-]?\d{4}/;
+
+/** One X post to a ParsedLead, or a reason it was rejected. Plain code, no AI (rule 21). */
+export function parseXPost(p: XPost, now: Date): ParseResult {
+  const no = (reason: string): ParseResult => ({ ok: false, reason });
+  const text = p.text.replace(/\s+/g, ' ').trim();
+  if (/^RT @/.test(text)) return no('repost');
+  if (JOB.test(text)) return no('job post');
+  if (PROMO.test(text)) return no('agent, brand or advert');
+  if (!PH.test(text)) return no('not Port Harcourt');
+  const t = Date.parse(p.created_at);
+  if (Number.isNaN(t)) return no('no posted date');
+  const postedAt = new Date(t).toISOString();
+  if (ageInDays(postedAt, now) > MAX_AGE_DAYS) return no('older than 28 days');
+  if (!detectAction(text)) return no('no clear request');
+  if (!/^[A-Za-z0-9_]{1,15}$/.test(p.username)) return no('no poster profile');
+  const budgetRaw = text.match(BUDGET)?.[0]?.trim();
+  return {
+    ok: true,
+    lead: {
+      sourceUrl: p.url,
+      category: '',
+      city: 'Port Harcourt',
+      title: text,
+      text,
+      location: 'Port Harcourt',
+      budget: budgetRaw ?? 'Not found',
+      postedAt,
+      contact: `https://x.com/${p.username}`, // profile link is enough on X (rule 8.9)
+      contactKind: 'profile',
+      platform: 'x.com',
+    },
+  };
+}
+
+export const phoneInText = (text: string) => text.match(PHONE)?.[0] ?? null;
