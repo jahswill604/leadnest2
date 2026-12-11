@@ -33,7 +33,7 @@ export const STEPS = [
     title: "Get alerted and reach out",
     text: "When a lead matches your niche you are notified, with the contact from the post.",
     detail:
-      "Each lead is scored from 0 to 100 and labelled hot or warm. Weak leads below 50 are never shown. You see the original request, how fresh it is, and the contact. Save it, mark it contacted, and follow up.",
+      "Each lead is scored from 0 to 100 on intent and freshness, and labelled hot or warm. You see the original request, how fresh it is, and the contact. Save it, mark it contacted, and follow up.",
   },
 ];
 
@@ -49,20 +49,20 @@ export const NICHES: { name: string; text: string; icon: IconName }[] = [
   { name: "Food and catering", text: "Orders for meals, small chops, cakes and party food.", icon: "utensils" },
 ];
 
-// How a lead is scored (0 to 100). Same rules as the lead engine spec.
+// How a lead is scored (0 to 100) on intent and freshness.
 export const SCORE_PARTS = [
   { label: "Clear action: wants to buy, rent or hire", pts: 30 },
   { label: "Urgency: needs it soon", pts: 20 },
-  { label: "Budget is stated", pts: 15 },
-  { label: "Specific area and type", pts: 15 },
-  { label: "Contact given, or asks for a DM or WhatsApp", pts: 10 },
-  { label: "Posted in the last 7 days", pts: 10 },
+  { label: "Budget is stated", pts: 10 },
+  { label: "Specific item, service or area", pts: 15 },
+  { label: "Contact given, or asks for a DM or WhatsApp", pts: 5 },
+  { label: "Freshness: newer posts score higher", pts: 20 },
 ];
 
 export const TEMPS = [
-  { name: "Hot", tone: "hot", range: "80 to 100", text: "Strong intent and fresh. Reply today." },
-  { name: "Warm", tone: "warm", range: "50 to 79", text: "Real interest, fewer details." },
-  { name: "Cold", tone: "cold", range: "Below 50", text: "Weak signal. Never shown." },
+  { name: "Hot", tone: "hot", range: "Up to 7 days old", text: "Fresh and clear. Reply today." },
+  { name: "Warm", tone: "warm", range: "8 to 14 days old", text: "Still worth a message." },
+  { name: "Cold", tone: "cold", range: "Over 14 days old", text: "Hidden. Removed after 28 days." },
 ];
 
 // Neighborhoods people can target during onboarding (optional step).
@@ -74,11 +74,11 @@ export const AREAS = [
 export const FAQS = [
   {
     q: "Where do the leads come from?",
-    a: "From public posts. We start with Market Square Africa and will add more public sources over time.",
+    a: "From public posts. We start with Market Square Africa and public posts on X and Facebook, and will add more public sources over time.",
   },
   {
     q: "How fresh are the leads?",
-    a: "Only leads posted in the last 28 days are shown. The list refreshes every 24 hours.",
+    a: "Posts up to 7 days old are hot and 8 to 14 days old are warm. Older ones are hidden and everything is removed after 28 days. The list refreshes every 24 hours.",
   },
   {
     q: "Which cities do you cover?",
