@@ -5,6 +5,7 @@ import { parseRequestPage } from './parse';
 import { readSitemapUrls, newRequestUrls } from './sitemap';
 import { scrapeMarkdown, PageGoneError } from './firecrawl';
 import { isPaused, setPaused, haltReason } from './control';
+import { creditsLeft } from './budget';
 import { logActivity } from './activity';
 import { logEvent, type EventKind } from './events';
 
@@ -45,7 +46,7 @@ async function knownUrls() {
   return out;
 }
 
-/** One slice of Market Square. Every page read is kept in market_listings; matches also become leads. No daily allowance: new pages are read once. */
+/** One slice of Market Square. Every page read is kept in market_listings; matches also become leads. New pages are read once. Feature 068a: it stops when its share of today's credits is used up (budget-calc WEBSITES_SHARE), so it cannot starve the X and other-platform searches. */
 export async function runMarketSquareSlice(existingJobId?: string) {
   if (await isPaused()) return { ran: false, why: 'paused' };
   const db = createAdminSupabase();
@@ -56,6 +57,7 @@ export async function runMarketSquareSlice(existingJobId?: string) {
   let checked = 0, saved = 0, rejected = 0, credits = 0, failRun = 0;
   let tripped = false as boolean;
   let halt: 'paused' | 'stopped' | null = null;
+  let outOfBudget = false; // Market Square's share of today's credits is used up: a quiet stop, not an alarm
 
   const trip = async (kind: EventKind, msg: string) => {
     tripped = true;
@@ -65,16 +67,28 @@ export async function runMarketSquareSlice(existingJobId?: string) {
   };
 
   try {
-    await say('Market Square: reading the list of all listings.');
-    const known = await knownUrls();
-    const all = newRequestUrls(await readSitemapUrls(SITEMAP, fetchText), known, 100000);
+    // Feature 068a: check the share BEFORE the sitemap is read, so a used-up day costs nothing.
+    if ((await creditsLeft('websites')) <= 0) {
+      outOfBudget = true;
+      await say("Market Square: its share of today's credits is used up. It carries on tomorrow.");
+    }
+    const known = outOfBudget ? new Set<string>() : await knownUrls();
+    const all = outOfBudget ? [] : newRequestUrls(await readSitemapUrls(SITEMAP, fetchText), known, 100000);
     const urls = all.slice(0, SLICE_PAGES);
-    await say(urls.length ? `Market Square: ${all.length} listings still to read, taking ${urls.length} now.` : 'Market Square: nothing new, every listing is already saved.');
+    if (!outOfBudget) {
+      await say('Market Square: reading the list of all listings.');
+      await say(urls.length ? `Market Square: ${all.length} listings still to read, taking ${urls.length} now.` : 'Market Square: nothing new, every listing is already saved.');
+    }
     for (const url of urls) {
       halt = await haltReason(jobId);
       if (halt) break;
       if (Date.now() - t0 > BUDGET_MS) {
         await say('Market Square: time budget for this step reached. The next step carries on.');
+        break;
+      }
+      if ((await creditsLeft('websites')) <= 0) {
+        outOfBudget = true;
+        await say("Market Square: its share of today's credits is used up. It carries on tomorrow.");
         break;
       }
       await pause(300);
@@ -126,7 +140,7 @@ export async function runMarketSquareSlice(existingJobId?: string) {
     await db.from('scrape_jobs').update({ status, checked, saved, rejected, credits_used: credits, finished_at: status === 'paused' ? null : end, updated_at: end }).eq('id', jobId);
     await db.from('scrape_runs').insert({ source: 'marketsquare.africa', finished_at: end, checked, saved, rejected });
     await say(`Market Square round ${status}: read ${checked}, leads ${saved}, deleted ${rejected}, credits ${credits}.`);
-    return { ran: true, status, checked, saved, rejected, credits, outOfBudget: false };
+    return { ran: true, status, checked, saved, rejected, credits, outOfBudget };
   } catch (e) {
     const msg = errText(e);
     console.error('engine slice failed', msg);
