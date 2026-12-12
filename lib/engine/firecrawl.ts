@@ -7,7 +7,8 @@ export class PageGoneError extends Error {}
 
 const REQUEST_TIMEOUT_MS = 25_000; // feature 053: a hung Firecrawl call must fail fast, not freeze the step until the 60 second cut-off
 
-async function post(path: '/v1/scrape' | '/v2/scrape' | '/v2/search', body: unknown): Promise<Response> {
+// Feature 063: exported so other platforms and AI-suggested sites use the same key pool.
+export async function post(path: '/v1/scrape' | '/v2/scrape' | '/v2/search', body: unknown): Promise<Response> {
   const ks = await import('./key-state'); // loaded here so the helpers below stay testable without a database
   const { pool, usable } = await ks.keysToTry();
   let busy = 0;
