@@ -4,8 +4,8 @@ import { xQueries } from './queries';
 type Db = ReturnType<typeof createAdminSupabase>;
 export const SEED_PER_SLICE = 1000; // rows written per database call, so one call never writes tens of thousands of rows
 // Feature 056: the old loose-keyword queries were deleted. Only quoted ask-phrase queries exist now.
-// Total quoted queries that should be in `sources`. The owner asked for 10,000 more on top of the first 1,000. Raise it to add more.
-export const SEED_TARGET = 11_000;
+// Total quoted queries that should be in `sources`. 6,000 were seeded when the owner asked for 10,000 more, so the target is 16,000. Raise it to add more.
+export const SEED_TARGET = 16_000;
 // Feature 053: new cursor for the new query list (the old list used 'x:seed:cursor'). Set it to 0 to reseed; existing rows are kept.
 export const SEED_KEY = 'x:seed2:cursor';
 
