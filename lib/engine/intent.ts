@@ -2,6 +2,7 @@
 // Plain code, no AI (rule 21). Adverts, replies, opinions, essays and memes are rejected with a reason.
 // Feature 049: fixed the trailing \b bug that made "Price:" and "Size:" never match, and added announcements,
 // testimonials, marketing questions and WhatsApp-link adverts (the Stevia, SATL and "trustworthy plug" posts).
+// Feature 068: more first-person asks ("can anyone recommend ...", "in search of ...", "looking to buy ...", "where to get ..."), see ASKS.
 export type Intent = { ok: true } | { ok: false; reason: string };
 
 const MAX_WORDS = 100;
@@ -38,6 +39,13 @@ const ASKS: RegExp[] = [
   /\b(please|pls|kindly)\b[^.?!]{0,20}\b(recommend|suggest|refer|link me|help me find|help me with|connect me)\b|\b(recommendations?|referrals?|suggestions?) (for|on|please|pls)\b|\b(recommend|suggest) (me )?(a|an|any|some|good)\b/i,
   /\bhow much (is|does|for|do)\b|\bwhat('| i)?s the (price|cost|rate) (of|for)\b/i,
   /^\W*(urgent(ly)?\W+)?(need|needed|looking for|wanted|searching for|in need of)\b/i,
+  // Feature 068: "Can anyone recommend a good electrician", "Does anybody sell ...", "Is there anyone who repairs ..."
+  /\b(can|does|do|is there)\s+(any ?one|anybody|someone|somebody)\b[^.?!]{0,50}\b(sell|supply|offer|recommend|suggest|fix|repair|make|know|have|get|link|rent|deliver|help)/i,
+  // Feature 068: "In search of a ...", "Looking to buy a ..." without "I".
+  /^\W*(urgent(ly)?\W+)?(in search of|looking to (buy|hire|rent|get|find|book))\b/i,
+  /^\W*(urgent(ly)?\W+)?where to (buy|get|find|rent|hire|book)\b/i,
+  // Feature 068: a short vendor question that starts the post, "Any good plumber in Port Harcourt?"
+  /^\W*any (good |reliable |trusted |affordable )?(vendors?|plugs?|suppliers?|dealers?|mechanics?|plumbers?|electricians?|caterers?|photographers?|designers?|tailors?|barbers?|technicians?|lawyers?|agents?)\b[^.!]{0,50}\?/i,
 ];
 
 const words = (t: string) => t.split(/\s+/).filter(Boolean).length;

@@ -17,8 +17,12 @@ const BOT = /^(grok|chatgpt|metaai|meta_ai|perplexity_ai|askperplexity|geminiapp
 const BUDGET = /(?:₦|\bN)\s?\d[\d,.]*\s?(?:k|m|million)?(?:\s*(?:-|to)\s*(?:₦|N)?\s?\d[\d,.]*\s?(?:k|m|million)?)?|\bbudget(?: is| of)?\s*:?\s*[^\n.]{1,40}/i;
 const PHONE = /(?:\+?234[\s-]?|0)[789][01]\d[\s-]?\d{3}[\s-]?\d{4}/;
 
-/** One X post to a ParsedLead, or a reason it was rejected. Plain code, no AI (rule 21). */
-export function parseXPost(p: XPost, now: Date): ParseResult {
+/**
+ * One X post to a ParsedLead, or a reason it was rejected. Plain code, no AI (rule 21).
+ * Feature 068: opts.cityKnown skips the "text names Port Harcourt" check, for a post whose city was already settled by where it was
+ * found (an Instagram comment under a Port Harcourt reel). Every other rule still applies.
+ */
+export function parseXPost(p: XPost, now: Date, opts: { cityKnown?: boolean } = {}): ParseResult {
   const no = (reason: string): ParseResult => ({ ok: false, reason });
   const text = p.text.replace(/\s+/g, ' ').trim();
   if (/^RT @/.test(text)) return no('repost');
@@ -26,7 +30,7 @@ export function parseXPost(p: XPost, now: Date): ParseResult {
   if (JOB.test(text)) return no('job post');
   if (PROMO.test(text)) return no('agent, brand or advert');
   if (p.description && SELLER_BIO.test(p.description)) return no('seller or agent account');
-  if (!PH.test(text)) return no('not Port Harcourt');
+  if (!opts.cityKnown && !PH.test(text)) return no('not Port Harcourt');
   const t = Date.parse(p.created_at);
   if (Number.isNaN(t)) return no('no posted date');
   const postedAt = new Date(t).toISOString();
