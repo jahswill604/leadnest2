@@ -12,7 +12,8 @@ export async function keysToTry(): Promise<{ pool: PoolKey[]; usable: PoolKey[] 
   const pool = buildPool(process.env);
   if (!pool.length) throw new Error('No Firecrawl key set. Add FIRECRAWL_API_KEYS (or FIRECRAWL_API_KEY) in Vercel.');
   const { data } = await db().from('firecrawl_keys').select('fp, exhausted_at').in('fp', pool.map((k) => k.fp));
-  const spent = new Map((data ?? []).map((r) => [r.fp as string, r.exhausted_at as string | null]));
+  const spent = new Map<string, string | null>();
+  for (const r of (data ?? []) as { fp: string; exhausted_at: string | null }[]) spent.set(r.fp, r.exhausted_at);
   return { pool, usable: usableKeys(pool, spent, Date.now(), RETRY_AFTER_MS) };
 }
 

@@ -20,7 +20,10 @@ async function keyInfo(key: string): Promise<KeyInfo | null> {
 /** Today's allowance. The first caller of the day computes and stores it; everyone else reads it. */
 export async function todaysAllowance(now = new Date()): Promise<number> {
   const day = dayOf(now);
-  const read = async () => (await db().from('credit_allowance').select('allowance').eq('day', day).maybeSingle()).data?.allowance as number | undefined;
+  const read = async (): Promise<number | undefined> => {
+    const { data } = await db().from('credit_allowance').select('allowance').eq('day', day).maybeSingle();
+    return typeof data?.allowance === 'number' ? data.allowance : undefined;
+  };
   const have = await read();
   if (have !== undefined) return have;
   const pool = buildPool(process.env);
@@ -37,7 +40,10 @@ export async function budgetLeft(now = new Date()) {
   const allowance = await todaysAllowance(now);
   const { data } = await db().from('credit_days').select('source, credits').eq('day', dayOf(now));
   const spent = { websites: 0, social: 0 };
-  for (const r of data ?? []) if (r.source === 'websites' || r.source === 'social') spent[r.source] += Number(r.credits);
+  for (const r of (data ?? []) as { source: string; credits: number }[]) {
+    if (r.source === 'websites') spent.websites += Number(r.credits);
+    else if (r.source === 'social') spent.social += Number(r.credits);
+  }
   return { allowance, spent, ...creditsLeftBySource(allowance, spent) };
 }
 
