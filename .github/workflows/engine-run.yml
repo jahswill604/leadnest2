@@ -1,0 +1,18 @@
+name: Engine heartbeat
+
+# A ping only. Manual mode (the default): the route does nothing.
+# Automatic mode: one research starts every 24 hours and each ping carries it one step.
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the engine route
+        run: |
+          curl --fail-with-body -sS -m 90 \
+            -H "Authorization: Bearer ${{ secrets.ENGINE_TRIGGER_SECRET }}" \
+            "${{ secrets.ENGINE_URL }}/api/engine/run"
