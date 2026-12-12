@@ -79,18 +79,21 @@ export default async function DashboardPage({
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("niches, neighborhoods, temperature")
+    .select("niches, neighborhoods, temperature, city")
     .eq("user_id", userId ?? "")
     .maybeSingle();
 
   const niches: string[] = profile?.niches ?? [];
   const hoods: string[] = profile?.neighborhoods ?? [];
   const hotOnly = profile?.temperature === "hot";
+  // Feature 038: the database holds leads from every city. A user only sees their own city (Port Harcourt for now).
+  const city: string = profile?.city || "Port Harcourt";
 
   // Row level security already hides anything 28 days old or older, and stored cold leads that score below 50.
   const { data, error } = await supabase
     .from("leads")
     .select("id, source, source_url, post_text, poster, contact, niche, area, budget, urgency, posted_at, score, temperature")
+    .eq("city", city)
     .order("posted_at", { ascending: false })
     .limit(300);
 
@@ -109,7 +112,7 @@ export default async function DashboardPage({
     .filter((l) => {
       if (wantedHoods.length === 0) return true;
       const a = norm(l.area ?? "");
-      if (!a || a === "portharcourt") return true;
+      if (!a || a === norm(city)) return true;
       return wantedHoods.some((h) => a.includes(h));
     })
     .filter((l) => (filter === "all" ? true : l.temperature === filter));
@@ -129,7 +132,7 @@ export default async function DashboardPage({
     <>
       <h1 className="app-title">Your lead feed</h1>
       <p className="app-sub">
-        Port Harcourt requests that match your niche{niches.length ? `: ${niches.join(", ")}` : ""}.
+        {city} requests that match your niche{niches.length ? `: ${niches.join(", ")}` : ""}.
       </p>
 
       <div className="lf-bar" role="navigation" aria-label="Filter leads">
