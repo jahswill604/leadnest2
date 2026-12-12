@@ -24,11 +24,15 @@ export function parseOtherPost(platform: Platform, p: OtherPost, now: Date): Par
   return { ok: true, lead: { ...withNote, platform: SITE[platform], contact: p.profile, contactKind: 'profile' } };
 }
 
-/** A text block from a public website page. Needs a phone number. The page date is unknown, so the day it was found is used. */
-export function parseSiteBlock(url: string, text: string, now: Date): ParseResult {
+/**
+ * A text block from a public website page. Needs a phone number. The page date is unknown, so the day it was found is used.
+ * Build fix: 069 had dropped the `domain` argument, but sites.ts and other-parse.test.ts still pass it (every Vercel build since 069 failed
+ * with "Expected 3 arguments, but got 4"). The four-argument form is restored; the phone is checked on the raw text first (069).
+ */
+export function parseSiteBlock(domain: string, url: string, text: string, now: Date): ParseResult {
   const phone = phoneInText(text);
   if (!phone) return { ok: false, reason: 'no phone number' };
   const r = parseXPost({ id: url, username: 'poster', url, text, created_at: now.toISOString() }, now);
   if (!r.ok) return r;
-  return { ok: true, lead: { ...r.lead, platform: new URL(url).hostname.replace(/^www\./, ''), contact: phone, contactKind: 'phone' } };
+  return { ok: true, lead: { ...r.lead, platform: domain, contact: phone, contactKind: 'phone' } };
 }
