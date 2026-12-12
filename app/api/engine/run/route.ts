@@ -1,16 +1,32 @@
-import { NextResponse } from 'next/server';
-import { autoTick } from '@/lib/engine/research';
+import { NextResponse, after } from 'next/server';
+import { autoTick, chainStep } from '@/lib/engine/research';
 
-export const maxDuration = 60;
+export const maxDuration = 60; // covers the background step that runs after the answer
 
-// A ping from the GitHub Actions schedule (.github/workflows/engine-run.yml), header: Authorization: Bearer <ENGINE_TRIGGER_SECRET>.
-// The older CRON_SECRET is accepted too. In Manual mode (the default) this does nothing; in Automatic mode it starts one
-// research every 24 hours and carries it on one step per ping. The daily credit budget (feature 034) limits every step.
+// Header: Authorization: Bearer <ENGINE_TRIGGER_SECRET> (the older CRON_SECRET is accepted too).
+// Two callers:
+//  - the GitHub Actions heartbeat (every 30 minutes, no query): in Manual mode it does nothing unless a research is open;
+//    in Automatic mode it also starts one research every 24 hours;
+//  - the research chain itself (?chain=1): runs the next step of the open research.
+// Both answer 202 at once and do the step in the background, so a caller never waits for a whole step.
 export async function GET(req: Request) {
   const secrets = [process.env.ENGINE_TRIGGER_SECRET, process.env.CRON_SECRET].filter((s): s is string => !!s);
   const sent = req.headers.get('authorization');
   if (!secrets.length || !sent || !secrets.some((s) => sent === `Bearer ${s}`)) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
-  return NextResponse.json(await autoTick());
+  const url = new URL(req.url);
+  const origin = url.origin;
+  if (url.searchParams.get('chain') === '1') {
+    after(async () => {
+      await chainStep(origin);
+    });
+    return NextResponse.json({ accepted: true }, { status: 202 });
+  }
+  const tick = await autoTick();
+  if (!tick.ran) return NextResponse.json(tick);
+  after(async () => {
+    await chainStep(origin);
+  });
+  return NextResponse.json({ ...tick, accepted: true }, { status: 202 });
 }

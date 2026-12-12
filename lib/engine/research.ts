@@ -2,8 +2,10 @@ import { createAdminSupabase } from '@/lib/supabase/admin';
 import { runQueue } from './queue';
 import { autoDecision, judgeStep, runIsStale, type QueueResult, type ResearchRow } from './research-calc';
 
-// Feature 036. One research = several queue steps spread over the day's credit allowance (feature 034).
-// Manual (default): only the admin button starts and drives it. Automatic: the schedule ping starts one every 24 hours.
+// Features 036 and 037. One research = several queue steps spread over the day's credit allowance (feature 034).
+// The steps run on the SERVER as a chain: each step, when done, pings the route for the next one. The phone is not needed.
+// Manual (default): only the admin button starts a research. Automatic: the schedule ping starts one every 24 hours.
+// The 30 minute heartbeat is the safety net: it carries on any open research whose chain broke.
 export type ResearchState = ResearchRow & {
   research_finished_at: string | null;
   research_steps: number;
@@ -11,7 +13,9 @@ export type ResearchState = ResearchRow & {
   research_note: string | null;
 };
 export type StepResult = { ran: true; state: 'running' | 'finished' | 'idle'; note: string | null; steps: number; credits: number };
+export type TickResult = { ran: false; why: string } | { ran: true; action: 'start' | 'step' };
 
+const LEASE_MS = 90_000; // one step may run at a time; a step is cut off at 60 seconds, so 90 seconds is safe
 const db = () => createAdminSupabase();
 const iso = () => new Date().toISOString();
 const COLS = 'auto_mode, research_active, research_started_at, research_finished_at, research_steps, research_credits, research_note';
@@ -45,6 +49,25 @@ export async function endResearch(note: string | null) {
   await db().from('engine_control').update({ research_active: false, research_finished_at: iso(), research_note: note, updated_at: iso() }).eq('id', 1);
 }
 
+/** Takes the one-step-at-a-time lease. False means another step is running now. */
+export async function takeLease(): Promise<boolean> {
+  const { data, error } = await db()
+    .from('engine_control')
+    .update({ research_lease_until: new Date(Date.now() + LEASE_MS).toISOString() })
+    .eq('id', 1)
+    .or(`research_lease_until.is.null,research_lease_until.lt.${iso()}`)
+    .select('id');
+  if (error) {
+    console.error('research lease failed', error.message);
+    return false;
+  }
+  return (data?.length ?? 0) > 0;
+}
+
+export async function dropLease() {
+  await db().from('engine_control').update({ research_lease_until: null }).eq('id', 1);
+}
+
 /** One step of an open research: one queue round (one Market Square slice and one X slice, inside today's credits). */
 export async function researchStep(): Promise<StepResult> {
   const row = await researchState();
@@ -60,16 +83,53 @@ export async function researchStep(): Promise<StepResult> {
   return { ran: true, state: j.finished ? 'finished' : 'running', note: j.note, steps, credits };
 }
 
-/** What the schedule ping does. In Manual mode, nothing at all. */
-export async function autoTick(now = new Date()): Promise<StepResult | { ran: false; why: string }> {
+/** Asks the route to run the next step. The route answers 202 at once and works in the background, so this returns fast. */
+export async function kickResearch(origin: string): Promise<boolean> {
+  const secret = process.env.ENGINE_TRIGGER_SECRET || process.env.CRON_SECRET;
+  if (!secret) return false;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const res = await fetch(`${origin}/api/engine/run?chain=1`, {
+        headers: { Authorization: `Bearer ${secret}` },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (res.status === 202) return true;
+    } catch (e) {
+      console.error('research kick failed', e instanceof Error ? e.message : e);
+    }
+  }
+  return false;
+}
+
+/** Runs one step under the lease, then asks for the next one while the research is still open. */
+export async function chainStep(origin: string): Promise<void> {
+  if (!(await takeLease())) return;
+  let again = false;
+  try {
+    const r = await researchStep();
+    again = r.state === 'running';
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : 'unknown error';
+    console.error('research step failed', msg);
+    await db().from('engine_control').update({ research_note: `A step failed: ${msg}. The next heartbeat tries again.`, updated_at: iso() }).eq('id', 1);
+  } finally {
+    await dropLease();
+  }
+  if (again) await kickResearch(origin);
+}
+
+/** What the schedule ping decides. It starts a research (Automatic only) but does not run the step: the route does that. */
+export async function autoTick(now = new Date()): Promise<TickResult> {
   const row = await researchState();
   if (runIsStale(row, now)) {
     await endResearch('Timed out after 20 hours.');
     row.research_active = false;
   }
   const d = autoDecision(row, now);
-  if (d.do === 'manual') return { ran: false, why: 'manual mode: nothing started' };
+  if (d.do === 'manual') return { ran: false, why: 'manual mode: no open research, nothing started' };
   if (d.do === 'wait') return { ran: false, why: `next research at ${d.nextAt}` };
-  if (d.do === 'start') await beginResearch();
-  return researchStep();
+  const action: 'start' | 'step' = d.do === 'start' ? 'start' : 'step';
+  if (action === 'start') await beginResearch();
+  return { ran: true, action };
 }

@@ -1,8 +1,8 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { setAutoAction, startResearchAction, stepResearchAction, stopResearchAction } from './actions';
+import { setAutoAction, startResearchAction, stopResearchAction } from './actions';
 
 type Props = {
   auto: boolean;
@@ -14,107 +14,91 @@ type Props = {
 };
 
 function firstLine(p: Props): string {
-  if (p.active) return `A research is open: ${p.steps} steps, ${p.credits} credits so far.`;
+  if (p.active) return `Research is running on the server: ${p.steps} steps, ${p.credits} credits so far.`;
   if (p.finishedAt) return `Last research finished ${new Date(p.finishedAt).toUTCString()}: ${p.steps} steps, ${p.credits} credits. ${p.note ?? ''}`;
   return 'No research has run yet.';
 }
 
 export function ResearchPanel(p: Props) {
   const router = useRouter();
-  const [auto, setAuto] = useState(p.auto);
-  const [active, setActive] = useState(p.active);
-  const [running, setRunning] = useState(false);
-  const [switching, setSwitching] = useState(false);
-  const [line, setLine] = useState(firstLine(p));
-  const stop = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
 
-  // Drives the research from this screen: one step after another until it finishes. Closing the page only pauses the watching.
-  async function loop() {
-    stop.current = false;
-    setRunning(true);
+  // While a research is open this page only WATCHES: it looks at the server every 5 seconds. The steps do not need this page.
+  useEffect(() => {
+    if (!p.active) return;
+    const t = setInterval(() => router.refresh(), 5000);
+    return () => clearInterval(t);
+  }, [p.active, router]);
+
+  async function start() {
+    setBusy(true);
+    setMsg(null);
     try {
-      for (;;) {
-        if (stop.current) {
-          setLine('Stopped watching. The research is still open; press Continue research to carry on.');
-          break;
-        }
-        const r = await stepResearchAction();
-        if (r.state === 'running') {
-          setLine(`Step ${r.steps} done: ${r.credits} credits used in this research.`);
-          continue;
-        }
-        setActive(false);
-        setLine(`Finished after ${r.steps} steps, ${r.credits} credits. ${r.note ?? ''}`);
-        break;
-      }
+      const r = await startResearchAction();
+      setMsg(
+        r.kicked
+          ? 'Started. The server is doing the work now, so you can lock your phone.'
+          : 'Started, but the first step could not be triggered. The 30 minute heartbeat will pick it up.',
+      );
     } catch (e) {
-      setLine(`A step failed: ${e instanceof Error ? e.message : 'unknown error'}. Press Continue research to try again.`);
+      setMsg(`Could not start: ${e instanceof Error ? e.message : 'unknown error'}`);
     }
-    setRunning(false);
+    setBusy(false);
     router.refresh();
   }
 
-  async function runNow() {
+  async function end() {
+    setBusy(true);
     try {
-      await startResearchAction();
-      setActive(true);
+      await stopResearchAction();
+      setMsg('Research ended by you.');
     } catch (e) {
-      setLine(`Could not start: ${e instanceof Error ? e.message : 'unknown error'}`);
-      return;
+      setMsg(`Could not end it: ${e instanceof Error ? e.message : 'unknown error'}`);
     }
-    await loop();
-  }
-
-  async function endNow() {
-    stop.current = true;
-    await stopResearchAction();
-    setActive(false);
-    setLine('Research ended by you.');
+    setBusy(false);
     router.refresh();
   }
 
   async function toggleMode() {
-    setSwitching(true);
+    setBusy(true);
     try {
-      const next = !auto;
-      await setAutoAction(next);
-      setAuto(next);
+      await setAutoAction(!p.auto);
     } catch (e) {
-      setLine(`Could not switch mode: ${e instanceof Error ? e.message : 'unknown error'}`);
+      setMsg(`Could not switch mode: ${e instanceof Error ? e.message : 'unknown error'}`);
     }
-    setSwitching(false);
+    setBusy(false);
+    router.refresh();
   }
 
   return (
     <>
       <div className="adm-card">
-        <p><strong>Mode: {auto ? 'Automatic' : 'Manual'}</strong></p>
+        <p><strong>Mode: {p.auto ? 'Automatic' : 'Manual'}</strong></p>
         <p className="adm-muted">
-          {auto
+          {p.auto
             ? 'One research starts by itself every 24 hours, and you can still press the button.'
-            : 'Nothing runs by itself. Research starts only when you press the button.'}
+            : 'Nothing starts by itself. A research starts only when you press the button.'}
         </p>
-        <button className="adm-btn" onClick={toggleMode} disabled={switching || running}>
-          {auto ? 'Switch to Manual' : 'Switch to Automatic'}
+        <button className="adm-btn" onClick={toggleMode} disabled={busy}>
+          {p.auto ? 'Switch to Manual' : 'Switch to Automatic'}
         </button>
       </div>
 
       <div className="adm-card">
-        <p>{line}</p>
-        {!running && (
-          <button className="adm-btn adm-primary" onClick={active ? loop : runNow}>
-            {active ? 'Continue research' : 'Run research now'}
+        <p>{firstLine(p)}</p>
+        {msg && <p className="adm-muted">{msg}</p>}
+        <div className="adm-row">
+          <button className="adm-btn adm-primary" onClick={start} disabled={busy}>
+            {p.active ? 'Continue research' : 'Run research now'}
           </button>
-        )}
-        {running && (
-          <div className="adm-row">
-            <button className="adm-btn" onClick={() => { stop.current = true; }}>Stop watching</button>
-            <button className="adm-btn adm-danger" onClick={endNow}>End this research</button>
-          </div>
-        )}
+          {p.active && (
+            <button className="adm-btn adm-danger" onClick={end} disabled={busy}>End this research</button>
+          )}
+        </div>
         <p className="adm-muted">
           A research works through Market Square and X searches until today's credits are used up or there is nothing new, then stops.
-          Keep this page open while it runs.
+          It runs on the server, so you can lock your phone or close this page. Open this page again any time to see progress.
         </p>
       </div>
     </>

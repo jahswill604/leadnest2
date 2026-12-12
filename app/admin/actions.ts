@@ -1,10 +1,11 @@
 'use server';
 
+import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/admin';
 import { setPaused, stopAll, stopJob } from '@/lib/engine/control';
 import { logEvent, resolveEvent } from '@/lib/engine/events';
-import { beginResearch, endResearch, researchState, researchStep, setAutoMode } from '@/lib/engine/research';
+import { beginResearch, endResearch, kickResearch, researchState, setAutoMode } from '@/lib/engine/research';
 
 // Every action checks the owner again. Nothing here deletes leads or history.
 async function done(message: string) {
@@ -42,9 +43,18 @@ export async function dismissAction(eventId: string) {
   revalidatePath('/admin');
 }
 
-// ---- Research (feature 036) ----
+// ---- Research (features 036 and 037) ----
 
-/** Starts a research if none is open. The panel then calls stepResearchAction until it says finished. */
+async function siteOrigin(): Promise<string | null> {
+  const h = await headers();
+  const host = h.get('x-forwarded-host') ?? h.get('host');
+  return host ? `https://${host}` : null;
+}
+
+/**
+ * Starts a research if none is open, then asks the server to run the first step. The steps then chain on the server,
+ * so the phone can lock. Also used by 'Continue research' to restart a chain that stopped.
+ */
 export async function startResearchAction() {
   await requireAdmin();
   const s = await researchState();
@@ -52,13 +62,10 @@ export async function startResearchAction() {
     await beginResearch();
     await logEvent('owner_action', 'Owner started a research.');
   }
-  return { ok: true };
-}
-
-/** One step of the open research (one Market Square slice and one X slice, inside today's credits). */
-export async function stepResearchAction() {
-  await requireAdmin();
-  return researchStep();
+  const origin = await siteOrigin();
+  const kicked = origin ? await kickResearch(origin) : false;
+  revalidatePath('/admin');
+  return { ok: true, kicked };
 }
 
 export async function stopResearchAction() {

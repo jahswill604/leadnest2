@@ -1,4 +1,4 @@
-// Pure rules for the research run (feature 036). No database, no network.
+// Pure rules for the research run (features 036 and 037). No database, no network.
 export const RUN_EVERY_MS = 24 * 3_600_000; // Automatic mode starts one research every 24 hours
 export const STALE_RUN_MS = 20 * 3_600_000; // an open research older than this is closed as timed out
 export const MAX_STEPS = 80; // safety stop for one research
@@ -12,11 +12,14 @@ export function runIsStale(row: ResearchRow, now: Date): boolean {
   return row.research_active && ageMs(row.research_started_at, now) >= STALE_RUN_MS;
 }
 
-/** What a ping from the schedule should do. Manual mode (the default) never starts or continues anything. */
+/**
+ * What a ping from the schedule should do. An open research (started by the button or by Automatic) is always carried on,
+ * so a research survives a broken chain. A NEW research starts by itself only in Automatic mode.
+ */
 export function autoDecision(row: ResearchRow, now: Date): { do: 'manual' | 'step' | 'start' | 'wait'; nextAt?: string } {
-  if (!row.auto_mode) return { do: 'manual' };
   const age = ageMs(row.research_started_at, now);
   if (row.research_active && Number.isFinite(age) && age < STALE_RUN_MS) return { do: 'step' };
+  if (!row.auto_mode) return { do: 'manual' };
   if (!Number.isFinite(age) || age >= RUN_EVERY_MS) return { do: 'start' };
   return { do: 'wait', nextAt: new Date(Date.parse(row.research_started_at as string) + RUN_EVERY_MS).toISOString() };
 }

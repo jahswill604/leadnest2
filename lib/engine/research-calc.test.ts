@@ -5,9 +5,11 @@ import { autoDecision, judgeStep, runIsStale, MAX_STEPS } from './research-calc'
 const now = new Date('2026-12-12T12:00:00Z');
 const row = (o: Partial<{ auto_mode: boolean; research_active: boolean; research_started_at: string | null }>) => ({ auto_mode: false, research_active: false, research_started_at: null, ...o });
 
-test('Manual mode never does anything on a ping', () => {
+test('Manual mode never starts a research by itself, but carries on one the owner started', () => {
   assert.equal(autoDecision(row({}), now).do, 'manual');
-  assert.equal(autoDecision(row({ research_active: true, research_started_at: '2026-12-12T11:00:00Z' }), now).do, 'manual');
+  assert.equal(autoDecision(row({ research_started_at: '2026-12-11T00:00:00Z' }), now).do, 'manual');
+  assert.equal(autoDecision(row({ research_active: true, research_started_at: '2026-12-12T11:00:00Z' }), now).do, 'step');
+  assert.equal(autoDecision(row({ research_active: true, research_started_at: '2026-12-11T15:00:00Z' }), now).do, 'manual');
 });
 
 test('Automatic: first run starts at once, then one run every 24 hours', () => {
