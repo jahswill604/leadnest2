@@ -36,3 +36,12 @@ export function creditsLeftBySource(allowance: number, spent: Spent, share = WEB
   const reserved = Math.max(0, Math.floor(allowance * share) - spent.websites);
   return { websites: Math.max(0, Math.min(reserved, left)), social: Math.max(0, left - reserved) };
 }
+
+/**
+ * Feature 055. Extra credits the owner added for one day. Spending uses the day's own allowance first, then the extra,
+ * so the extra that is still unused is whatever the spending did not reach. This is what may carry into the next day.
+ */
+export function unusedBonus(row: { allowance: number; bonus: number }, spentTotal: number): number {
+  const usedOfBonus = Math.max(0, spentTotal - Math.max(0, row.allowance));
+  return Math.max(0, Math.floor(row.bonus) - usedOfBonus);
+}
