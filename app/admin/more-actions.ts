@@ -32,6 +32,20 @@ export async function deleteLeadAction(id: string): Promise<RemoveResult> {
   return r;
 }
 
+/** Feature 050: the owner keeps a lead the quality check flagged. It stays in the feed and is never flagged again. */
+export async function approveLeadAction(id: string): Promise<void> {
+  await requireAdmin();
+  if (!/^[0-9a-f-]{36}$/.test(id)) return;
+  const { error } = await createAdminSupabase().from('leads').update({ owner_approved: true }).eq('id', id);
+  if (error) {
+    console.error('approve lead failed', error.message);
+    return;
+  }
+  await logEvent('owner_action', 'Owner approved one flagged lead.');
+  revalidatePath('/dashboard', 'layout');
+  revalidatePath('/admin', 'layout');
+}
+
 /** Feature 047: removes the stored social leads that fail the clear-intent check. Recomputed on the server, never taken from the page. */
 export async function removeLowIntentAction() {
   await requireAdmin();
