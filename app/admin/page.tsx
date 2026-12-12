@@ -7,6 +7,7 @@ import { researchState } from '@/lib/engine/research';
 import { stopAllAction, stopJobAction, dismissAction } from './actions';
 import { ResearchPanel } from './research-panel';
 import { LiveLog } from './live-log';
+import { LeadCounts } from './lead-counts';
 import './admin.css';
 
 export const dynamic = 'force-dynamic';
@@ -44,6 +45,9 @@ export default async function AdminPage() {
           Today's credit allowance: {budget.allowance}. Counted so far: {budget.spent.websites + budget.spent.social} (Market Square {budget.spent.websites}, X {budget.spent.social}).
         </p>
       )}
+
+      <h2>Leads by category</h2>
+      <LeadCounts />
 
       <h2>Research</h2>
       <ResearchPanel

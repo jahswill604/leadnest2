@@ -70,9 +70,9 @@ function ContactButton({ part, first }: { part: string; first: boolean }) {
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ temp?: string }>;
+  searchParams: Promise<{ temp?: string; cat?: string }>;
 }) {
-  const { temp } = await searchParams;
+  const { temp, cat } = await searchParams;
   const filter = temp === "hot" || temp === "warm" || temp === "cold" ? temp : "all";
   const { userId } = await auth();
   const supabase = await createServerSupabase();
@@ -95,12 +95,12 @@ export default async function DashboardPage({
     .select("id, source, source_url, post_text, poster, contact, niche, area, budget, urgency, posted_at, score, temperature")
     .eq("city", city)
     .order("posted_at", { ascending: false })
-    .limit(300);
+    .limit(1000);
 
   const wanted = new Set(niches.map(norm));
   const wantedHoods = hoods.map(norm);
 
-  const leads = ((data ?? []) as Lead[])
+  const base = ((data ?? []) as Lead[])
     .map((l) => ({ ...l, temperature: effective(l) }))
     // Cold leads (15 to 28 days old) are shown only when they are quality leads.
     .filter((l) => l.temperature !== "cold" || l.score >= MIN_COLD_SCORE)
@@ -114,18 +114,33 @@ export default async function DashboardPage({
       const a = norm(l.area ?? "");
       if (!a || a === norm(city)) return true;
       return wantedHoods.some((h) => a.includes(h));
-    })
-    .filter((l) => (filter === "all" ? true : l.temperature === filter));
+    });
 
-  const chips: { key: string; label: string; href: string }[] = [
-    { key: "all", label: "All", href: "/dashboard" },
-    { key: "hot", label: "Hot", href: "/dashboard?temp=hot" },
-    ...(hotOnly
-      ? []
-      : [
-          { key: "warm", label: "Warm", href: "/dashboard?temp=warm" },
-          { key: "cold", label: "Cold", href: "/dashboard?temp=cold" },
-        ]),
+  // Feature 045: counts per category. The chosen category must be one of the user's own niches.
+  const chosen = niches.find((n) => norm(n) === norm(cat ?? "")) ?? null;
+  const inCat = (l: Lead) => !chosen || norm(l.niche ?? "") === norm(chosen);
+  const inTemp = (l: Lead) => filter === "all" || l.temperature === filter;
+
+  const leads = base.filter(inCat).filter(inTemp);
+
+  const tempCount = (t: Temp | "all") => base.filter(inCat).filter((l) => t === "all" || l.temperature === t).length;
+  const href = (t: string, c: string | null) => {
+    const q = new URLSearchParams();
+    if (t !== "all") q.set("temp", t);
+    if (c) q.set("cat", c);
+    const s = q.toString();
+    return s ? `/dashboard?${s}` : "/dashboard";
+  };
+
+  const chips: { key: string; label: string }[] = [
+    { key: "all", label: "All" },
+    { key: "hot", label: "Hot" },
+    ...(hotOnly ? [] : [{ key: "warm", label: "Warm" }, { key: "cold", label: "Cold" }]),
+  ];
+
+  const tiles = [
+    { key: "", label: "All categories", count: base.filter(inTemp).length },
+    ...niches.map((n) => ({ key: n, label: n, count: base.filter(inTemp).filter((l) => norm(l.niche ?? "") === norm(n)).length })),
   ];
 
   return (
@@ -135,10 +150,27 @@ export default async function DashboardPage({
         {city} requests that match your niche{niches.length ? `: ${niches.join(", ")}` : ""}.
       </p>
 
-      <div className="lf-bar" role="navigation" aria-label="Filter leads">
+      {niches.length > 0 && (
+        <nav className="lf-cats" aria-label="Leads by category">
+          {tiles.map((t) => (
+            <Link
+              key={t.key || "all"}
+              className={`lf-cat${t.count === 0 ? " is-zero" : ""}`}
+              href={href(filter, t.key || null)}
+              aria-current={(chosen ?? "") === t.key ? "true" : undefined}
+            >
+              <span className="lf-cat-n">{t.count}</span>
+              <span className="lf-cat-l">{t.label}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
+
+      <div className="lf-bar" role="navigation" aria-label="Filter leads by freshness">
         {chips.map((c) => (
-          <Link key={c.key} className="lf-chip" href={c.href} aria-current={filter === c.key ? "true" : undefined}>
+          <Link key={c.key} className="lf-chip" href={href(c.key, chosen)} aria-current={filter === c.key ? "true" : undefined}>
             {c.label}
+            <span className="lf-count">{tempCount(c.key as Temp | "all")}</span>
           </Link>
         ))}
       </div>
