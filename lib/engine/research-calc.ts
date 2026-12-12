@@ -2,14 +2,28 @@
 export const RUN_EVERY_MS = 24 * 3_600_000; // Automatic mode starts one research every 24 hours
 export const STALE_RUN_MS = 20 * 3_600_000; // an open research older than this is closed as timed out
 export const MAX_STEPS = 1000; // safety stop for one research (6000 X searches at 8 per step is about 750 steps)
+export const STALL_MS = 150_000; // feature 053: an open research that has not moved for this long, with no step running, is stalled
 
 export type ResearchRow = { auto_mode: boolean; research_active: boolean; research_started_at: string | null };
 export type QueueResult = { ran?: boolean; why?: string; results?: unknown[] };
+export type StallRow = { research_active: boolean; updated_at: string | null; research_lease_until: string | null };
 
 const ageMs = (iso: string | null, now: Date) => (iso ? now.getTime() - Date.parse(iso) : NaN);
 
 export function runIsStale(row: ResearchRow, now: Date): boolean {
   return row.research_active && ageMs(row.research_started_at, now) >= STALE_RUN_MS;
+}
+
+/**
+ * Feature 053: the page said RUNNING while nothing ran. A step cut off by the 60 second limit never hands the chain on.
+ * Stalled = research open, engine not paused, no step holds the lease, and the last step finished more than STALL_MS ago.
+ */
+export function isStalled(row: StallRow, paused: boolean, now: Date): boolean {
+  if (!row.research_active || paused) return false;
+  const lease = row.research_lease_until ? Date.parse(row.research_lease_until) : 0;
+  if (lease > now.getTime()) return false; // a step is running right now
+  const last = row.updated_at ? Date.parse(row.updated_at) : NaN;
+  return Number.isFinite(last) && now.getTime() - last > STALL_MS;
 }
 
 /**

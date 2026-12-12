@@ -5,6 +5,8 @@ export class AllKeysSpentError extends Error {}
 /** Feature 051: thrown only when Firecrawl read the page and the page itself answered 404 or 410. */
 export class PageGoneError extends Error {}
 
+const REQUEST_TIMEOUT_MS = 25_000; // feature 053: a hung Firecrawl call must fail fast, not freeze the step until the 60 second cut-off
+
 async function post(path: '/v1/scrape' | '/v2/scrape', body: unknown): Promise<Response> {
   const ks = await import('./key-state'); // loaded here so the helpers below stay testable without a database
   const { pool, usable } = await ks.keysToTry();
@@ -14,6 +16,7 @@ async function post(path: '/v1/scrape' | '/v2/scrape', body: unknown): Promise<R
       method: 'POST',
       headers: { Authorization: `Bearer ${k.key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (res.status === 402 || res.status === 401) { await ks.markSpent(k); continue; } // out of credits, or a bad key: next key
     if (res.status === 429) { busy += 1; continue; } // over this key's per-minute limit: next key, not marked spent
@@ -65,7 +68,8 @@ export async function scrapeMarkdown(url: string, maxAgeMs = 3_600_000): Promise
 }
 
 // ---- X posts through Firecrawl Alexandria (feature 031) ----
-export interface XPost { id: string; username: string; url: string; text: string; created_at: string }
+// description is the poster's bio (feature 053): a bio that sells or lists things marks a seller account.
+export interface XPost { id: string; username: string; url: string; text: string; created_at: string; description?: string }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 const isPost = (v: unknown): v is XPost =>

@@ -5,9 +5,12 @@ import type { XPost } from './firecrawl';
 import { judgeIntent } from './intent';
 
 // X posts from Firecrawl's x-com posts/search (verified 2026-12-11, note 030): id, username, url, text, created_at.
-const PH = /port\s*harcourt|\bPH\b|\bphc\b|rumuokoro|rumuola|rumuomoi|trans[\s-]?amadi|eliozu|\bwoji\b|diobu|peter odili|odili road|ada george|rukpokwu|choba|elelenwo|d[\s-]?line|old\s*gra/i;
+// Feature 053: more Port Harcourt areas, so a post that names only the area (for example Borokiri) is not thrown out.
+const PH = /port\s*harcourt|\bPH\b|\bphc\b|rumuokoro|rumuola|rumuomoi|trans[\s-]?amadi|eliozu|\bwoji\b|diobu|peter odili|odili road|ada george|rukpokwu|choba|elelenwo|d[\s-]?line|old\s*gra|rumuigbo|rumuibekwe|rumueme|rumuodara|rumuogba|borokiri|abuloma|ozuoba|\beleme\b|oyigbo|igwuruta|alakahia|elekahia|amadi\s*ama|obio[\s-]?akpor|ogbogoro|rumuepirikom|mgbuoba|\bokuru\b|iriebe/i;
 // Agents, brands and job posts: not real individuals asking (rule 8.8).
-const PROMO = /\b(my|our) clients?\b|\bwe (offer|provide|sell|deliver|supply|are (a|an|into))\b|\bnow (available|open|selling)\b|\bavailable (for|at|in)\b|\bcontact us\b|\b(dm|whatsapp|call|message) us\b|\bpromo\b|\bdiscount\b|\bgiveaway\b/i;
+const PROMO = /\b(my|our) clients?\b|\bwe (offer|provide|sell|deliver|supply|are (a|an|into))\b|\bnow (available|open|selling)\b|\bavailable (for|at|in)\b|\bcontact us\b|\b(dm|whatsapp|call|message) us\b|\bpromo\b|\bdiscount\b|\bgiveaway\b|\bthis is for you\b|\bfor inspection\b|\bwhatsapp or call\b/i;
+// Feature 053: the account's own bio says it sells or lists things (property agents, vendors, "plugs").
+const SELLER_BIO = /\b(helping you find|prime propert|property (consultant|marketer|agent|manager)|real ?estate (agent|consultant|marketer|developer)|realtor|vendor|supplier|plug|dm (for|to) (orders?|business|ads|promo)|i sell|we sell|orders? (now|here)|whatsapp (or call )?\+?\d|call (or whatsapp )?\+?\d)/i;
 const JOB = /\b(hiring|vacanc(y|ies)|job opening|we are recruiting|apply now)\b/i;
 // Feature 049: AI assistants answer people on X (for example @grok); an answer is never a lead.
 const BOT = /^(grok|chatgpt|metaai|meta_ai|perplexity_ai|askperplexity|geminiapp|claudeai)$/i;
@@ -22,6 +25,7 @@ export function parseXPost(p: XPost, now: Date): ParseResult {
   if (BOT.test(p.username)) return no('AI or bot account');
   if (JOB.test(text)) return no('job post');
   if (PROMO.test(text)) return no('agent, brand or advert');
+  if (p.description && SELLER_BIO.test(p.description)) return no('seller or agent account');
   if (!PH.test(text)) return no('not Port Harcourt');
   const t = Date.parse(p.created_at);
   if (Number.isNaN(t)) return no('no posted date');

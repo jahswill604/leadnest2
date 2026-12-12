@@ -11,8 +11,10 @@ const SITEMAP = 'https://marketsquare.africa/sitemap.xml';
 export const SLICE_PAGES = 12; // small enough to finish inside 60 seconds; the server chains the next slice
 const CREDIT_ALARM = 100;
 const ERROR_STREAK = 5;
+// Feature 053: stop starting new pages after this long, so the step always ends before the 60 second limit and never leaves a research stuck.
+const BUDGET_MS = 40_000;
 
-const fetchText = async (u: string) => (await fetch(u)).text();
+const fetchText = async (u: string) => (await fetch(u, { signal: AbortSignal.timeout(15_000) })).text();
 const errText = (e: unknown) => (e instanceof Error ? e.message : (e as { message?: string })?.message ?? String(e));
 // Feature 051: only a page that Firecrawl read and whose own status was 404 or 410 counts as deleted.
 const isGone = (e: unknown) => e instanceof PageGoneError;
@@ -46,6 +48,7 @@ async function knownUrls() {
 export async function runMarketSquareSlice(existingJobId?: string) {
   if (await isPaused()) return { ran: false, why: 'paused' };
   const db = createAdminSupabase();
+  const t0 = Date.now();
   const now = new Date();
   const jobId = (existingJobId ??
     (await db.from('scrape_jobs').insert({ niche: 'all', batch: 'websites', status: 'running', started_at: now.toISOString() }).select('id').single()).data?.id) as string;
@@ -69,6 +72,10 @@ export async function runMarketSquareSlice(existingJobId?: string) {
     for (const url of urls) {
       halt = await haltReason(jobId);
       if (halt) break;
+      if (Date.now() - t0 > BUDGET_MS) {
+        await say('Market Square: time budget for this step reached. The next step carries on.');
+        break;
+      }
       await pause(300);
       // Feature 042: no HEAD pre-check. The site answered it with 'not found' for live pages.
       credits += 1;

@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { pauseAction, resumeAction, setAutoAction, startResearchAction, stopResearchAction } from './actions';
 
 type Props = {
   auto: boolean;
   active: boolean;
+  stalled: boolean;
   finishedAt: string | null;
   steps: number;
   credits: number;
@@ -18,6 +19,7 @@ type Props = {
 function firstLine(p: Props, paused: boolean): string {
   if (!p.active && paused) return `The engine is PAUSED. ${p.pauseReason ?? ''}`;
   if (p.active && paused) return `Research is PAUSED. ${p.steps} steps, ${p.credits} credits so far. ${p.pauseReason ?? ''}`;
+  if (p.active && p.stalled) return `The last step stopped before it could hand on to the next. Restarting it now. ${p.steps} steps, ${p.credits} credits so far.`;
   if (p.active) return `Research is running on the server: ${p.steps} steps, ${p.credits} credits so far.`;
   if (p.finishedAt) return `Last research finished ${new Date(p.finishedAt).toUTCString()}: ${p.steps} steps, ${p.credits} credits. ${p.note ?? ''}`;
   return 'No research has run yet.';
@@ -31,6 +33,7 @@ export function ResearchPanel(p: Props) {
   const [local, setLocal] = useState<boolean | null>(null);
   useEffect(() => setLocal(null), [p.paused]);
   const paused = local ?? p.paused;
+  const lastRestart = useRef(0);
 
   // While a research is open this page only WATCHES: it looks at the server every 5 seconds. The steps do not need this page.
   useEffect(() => {
@@ -38,6 +41,20 @@ export function ResearchPanel(p: Props) {
     const t = setInterval(() => router.refresh(), 5000);
     return () => clearInterval(t);
   }, [p.active, router]);
+
+  // Feature 053: a research that says RUNNING but has not moved for 2.5 minutes is restarted by this page, at most every 2 minutes.
+  // This is the same thing Pause then Resume did by hand.
+  useEffect(() => {
+    if (!p.stalled) return;
+    const restart = () => {
+      if (Date.now() - lastRestart.current < 120_000) return;
+      lastRestart.current = Date.now();
+      startResearchAction().then(() => router.refresh()).catch((e) => console.error('auto restart failed', e));
+    };
+    restart();
+    const t = setInterval(restart, 20_000);
+    return () => clearInterval(t);
+  }, [p.stalled, router]);
 
   async function start() {
     setBusy(true);
@@ -122,6 +139,8 @@ export function ResearchPanel(p: Props) {
     router.refresh();
   }
 
+  const stalled = p.active && p.stalled && !paused;
+
   return (
     <>
       <div className="adm-card">
@@ -137,8 +156,8 @@ export function ResearchPanel(p: Props) {
       </div>
 
       <div className="adm-card">
-        <p className={`adm-state ${paused ? 'adm-paused' : p.active ? 'adm-running' : ''}`}>
-          {paused ? 'PAUSED' : p.active ? 'RUNNING' : 'IDLE'}
+        <p className={`adm-state ${paused || stalled ? 'adm-paused' : p.active ? 'adm-running' : ''}`}>
+          {paused ? 'PAUSED' : stalled ? 'RESTARTING' : p.active ? 'RUNNING' : 'IDLE'}
         </p>
         <p>{firstLine(p, paused)}</p>
         {msg && <p className="adm-muted">{msg}</p>}

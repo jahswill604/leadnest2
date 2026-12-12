@@ -4,6 +4,7 @@ import { pauseState } from '@/lib/engine/control';
 import { openEvents } from '@/lib/engine/events';
 import { budgetLeft } from '@/lib/engine/budget';
 import { researchState } from '@/lib/engine/research';
+import { isStalled } from '@/lib/engine/research-calc';
 import { stopAllAction, stopJobAction, dismissAction } from './actions';
 import { ResearchPanel } from './research-panel';
 import { LiveLog } from './live-log';
@@ -30,16 +31,19 @@ export default async function AdminPage() {
     budgetLeft().catch(() => null),
   ]);
   const credits = (todays.data ?? []).reduce((n, r) => n + (r.credits_used ?? 0), 0);
+  const stalled = isStalled(research, state.paused, new Date()); // feature 053: open research that has stopped moving
 
   return (
     <main className="container adm">
       <h1>Engine control</h1>
-      <p className={state.paused ? 'adm-state adm-paused' : 'adm-state adm-running'}>
+      <p className={state.paused || stalled ? 'adm-state adm-paused' : 'adm-state adm-running'}>
         {state.paused
           ? `Engine paused. ${state.pause_reason ?? ''}`
-          : research.research_active
-            ? 'Engine running. A research is open and the server is working.'
-            : 'Engine ready. No research is open. Press Run research now, or Automatic starts one by itself.'}
+          : stalled
+            ? 'Research stopped between steps. Restarting it now.'
+            : research.research_active
+              ? 'Engine running. A research is open and the server is working.'
+              : 'Engine ready. No research is open. Press Run research now, or Automatic starts one by itself.'}
       </p>
       <p className="adm-muted">Credits used today: {credits}. Leads stored: {leadCount.count ?? 0}.</p>
       {budget && (
@@ -57,6 +61,7 @@ export default async function AdminPage() {
       <ResearchPanel
         auto={research.auto_mode}
         active={research.research_active}
+        stalled={stalled}
         finishedAt={research.research_finished_at}
         steps={research.research_steps}
         credits={research.research_credits}

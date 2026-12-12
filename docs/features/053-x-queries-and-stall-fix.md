@@ -1,0 +1,12 @@
+# 053 X queries (25,000 per niche) and the stalled-research fix
+2026-12-12
+What was found (checked in the database and with live test searches): 240 of 277 X searches came back empty and cost 0 credits, so the credit limit was not the cause. The old queries were loose keyword strings (for example Port Harcourt who can supply Infinix phone). X needs every word to match. Quoted ask phrases work: "in Port Harcourt" anyone know returned 2 real requests.
+What was made:
+- lib/engine/x-query-gen.ts (+ test): 25,000 unique X queries per niche (10,000 to 50,000 asked), shape "<ask phrase>" <item> "<place>", city wide first, then every area. queries.ts now plans these; seed.ts uses a new cursor row x:seed2:cursor.
+- social-run.ts: search window is the last 2 days (a search returns a sample of at most 10 posts); a query that finds no posts rests 7 days (stored as a later last_checked_at); the live log shows how many searches were empty.
+- social.ts: more Port Harcourt area names; rejects adverts that say this is for you, for inspection, whatsapp or call; rejects accounts whose bio sells or lists things (property agents, vendors, plugs). firecrawl.ts XPost has an optional description (the bio).
+Stalled research (shows RUNNING but nothing runs). Cause: one step runs inside a 60 second server function. If it passes 60 seconds, or a Firecrawl or sitemap call hangs, the server cuts it off. The step never hands on to the next one, research_active stays true, and the page keeps saying RUNNING until the 30 minute heartbeat. Pause then Resume worked because Resume starts the chain again.
+Fixes: (1) each slice stops starting new work after 40 seconds; (2) Firecrawl calls time out after 25 seconds and the sitemap read after 15; (3) the chain ping tries 3 times instead of once; (4) isStalled (research-calc.ts, tested): research open, not paused, no step holding the lease, nothing moved for 150 seconds. The page then shows RESTARTING and restarts the chain itself, at most every 2 minutes, which is what Pause then Resume did by hand.
+Data change (SQL, not a migration): old X queries that never found a lead were moved from kind query to query_old (nothing deleted). Queries with leads_found above 0 keep running.
+Not done: tsc, next build, live run. The restart works only while /admin is open; the 30 minute GitHub heartbeat is the backup when it is closed.
+Next feature note number: 054.

@@ -3,7 +3,8 @@ import { xQueries } from './queries';
 
 type Db = ReturnType<typeof createAdminSupabase>;
 export const SEED_PER_SLICE = 1000; // queries added to `sources` per slice, so a slice never writes tens of thousands of rows
-export const SEED_KEY = 'x:seed:cursor'; // one `sources` row (kind "cursor", leads_found = position in the plan). Set it to 0 to reseed; existing rows are kept.
+// Feature 053: new cursor for the new query list (the old list used 'x:seed:cursor'). Set it to 0 to reseed; existing rows are kept.
+export const SEED_KEY = 'x:seed2:cursor';
 
 /** Adds the next batch of planned queries to `sources`. Rows that exist keep their counts. */
 export async function seedMoreQueries(db: Db): Promise<void> {
