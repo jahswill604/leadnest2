@@ -1,4 +1,4 @@
-import { ageInDays, MAX_AGE_DAYS } from './score';
+import { staleReason } from './freshness';
 import type { ParseResult } from './types';
 
 // Verified against two real Market Square request pages on 2026-12-11 (feature 026):
@@ -71,7 +71,8 @@ export function parseRequestPage(url: string, page: string, now: Date): ParseRes
   const postedRaw = field(page, 'posted');
   const postedAt = postedRaw ? parsePosted(postedRaw, now) : null;
   if (!postedAt) return no('no posted date');
-  if (ageInDays(postedAt, now) > MAX_AGE_DAYS) return no('older than 28 days');
+  const stale = staleReason(postedAt, now);
+  if (stale) return no(stale);
 
   const title = field(page, 'title') || (page.match(/^#\s+(.+)$/m)?.[1] ?? '').trim();
   const detail = field(page, 'description') || field(page, 'details');

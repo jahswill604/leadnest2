@@ -1,4 +1,5 @@
-import { ageInDays, detectAction, MAX_AGE_DAYS } from './score';
+import { detectAction } from './score';
+import { staleReason } from './freshness';
 import type { ParseResult } from './types';
 import type { XPost } from './firecrawl';
 import { judgeIntent } from './intent';
@@ -22,7 +23,8 @@ export function parseXPost(p: XPost, now: Date): ParseResult {
   const t = Date.parse(p.created_at);
   if (Number.isNaN(t)) return no('no posted date');
   const postedAt = new Date(t).toISOString();
-  if (ageInDays(postedAt, now) > MAX_AGE_DAYS) return no('older than 28 days');
+  const stale = staleReason(postedAt, now);
+  if (stale) return no(stale);
   if (!detectAction(text)) return no('no clear request');
   const intent = judgeIntent(text); // feature 047: a real person asking, not an advert, reply, opinion or meme
   if (!intent.ok) return no(intent.reason);

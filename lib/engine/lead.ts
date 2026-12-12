@@ -1,5 +1,6 @@
 import { ageInDays, decide, detectAction, detectSpecific, detectUrgency, scoreLead } from './score';
 import { fingerprint } from './fingerprint';
+import { staleReason } from './freshness';
 import { niche } from './niche';
 import type { Label, ParsedLead } from './types';
 
@@ -32,6 +33,7 @@ const findArea = (text: string) =>
 
 /** A parsed request page to a `leads` row, or null when it is too weak or too old to store. */
 export function buildLead(p: ParsedLead, now = new Date()): LeadRow | null {
+  if (staleReason(p.postedAt, now)) return null; // feature 048: from 2026-12-13 only the last 24 hours
   const age = ageInDays(p.postedAt, now);
   const city = p.city || 'Port Harcourt';
   const area = city === 'Port Harcourt' ? findArea(`${p.title} ${p.location}`) : undefined;
