@@ -4,7 +4,7 @@ import { pauseState } from '@/lib/engine/control';
 import { openEvents } from '@/lib/engine/events';
 import { budgetLeft } from '@/lib/engine/budget';
 import { researchState } from '@/lib/engine/research';
-import { pauseAction, resumeAction, stopAllAction, stopJobAction, dismissAction } from './actions';
+import { stopAllAction, stopJobAction, dismissAction } from './actions';
 import { ResearchPanel } from './research-panel';
 import { LiveLog } from './live-log';
 import './admin.css';
@@ -32,7 +32,11 @@ export default async function AdminPage() {
     <main className="container adm">
       <h1>Engine control</h1>
       <p className={state.paused ? 'adm-state adm-paused' : 'adm-state adm-running'}>
-        {state.paused ? `Paused. ${state.pause_reason ?? ''}` : 'Running. Research starts when you press the button, or by itself if Automatic is on.'}
+        {state.paused
+          ? `Engine paused. ${state.pause_reason ?? ''}`
+          : research.research_active
+            ? 'Engine running. A research is open and the server is working.'
+            : 'Engine ready. No research is open. Press Run research now, or Automatic starts one by itself.'}
       </p>
       <p className="adm-muted">Credits used today: {credits}. Leads stored: {leadCount.count ?? 0}.</p>
       {budget && (
@@ -49,19 +53,16 @@ export default async function AdminPage() {
         steps={research.research_steps}
         credits={research.research_credits}
         note={research.research_note}
+        paused={state.paused}
+        pauseReason={state.pause_reason}
       />
 
       <LiveLog active={research.research_active} />
 
       <div className="adm-row">
-        {state.paused ? (
-          <form action={resumeAction}><button className="adm-btn adm-primary">Resume</button></form>
-        ) : (
-          <form action={pauseAction}><button className="adm-btn">Pause</button></form>
-        )}
         <form action={stopAllAction}><button className="adm-btn adm-danger">Stop everything</button></form>
       </div>
-      <p className="adm-muted">Pause keeps all work and waits. Stop everything marks open jobs stopped. Both keep every lead and every record, and Resume starts the engine again.</p>
+      <p className="adm-muted">Pause and Resume are in the Research box above. Stop everything marks open jobs stopped. Both keep every lead and every record.</p>
 
       <h2>Alerts</h2>
       {events.length === 0 && <p className="adm-muted">No open alerts.</p>}
