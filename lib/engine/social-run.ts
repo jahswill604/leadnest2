@@ -1,5 +1,6 @@
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { buildLead } from './lead';
+import { screenLead } from './check-intent';
 import { parseXPost } from './social';
 import { searchXPosts } from './firecrawl';
 import { seedMoreQueries } from './seed';
@@ -99,13 +100,17 @@ export async function runXSlice(jobId: string) {
           checked += 1;
           fresh += 1;
           const parsed = parseXPost(post, now);
-          const lead = parsed.ok ? buildLead(parsed.lead, now) : null;
+          const lead = await screenLead(parsed.ok ? buildLead(parsed.lead, now) : null);
           if (lead) {
             const { error } = await db.from('leads').upsert(lead, { onConflict: 'source_url', ignoreDuplicates: true });
             if (error) throw error;
-            saved += 1;
-            found += 1;
-            await say(`SAVED lead from X (${lead.temperature}, score ${lead.score}): ${post.url}`);
+            if (lead.intent_status === 'clear') {
+              saved += 1;
+              found += 1;
+              await say(`SAVED lead from X (${lead.temperature}, score ${lead.score}): ${post.url}`);
+            } else {
+              await say(`UNCLEAR, waiting for you (${lead.intent_reason}): ${post.url}`);
+            }
           } else {
             rejected += 1;
             rej += 1;

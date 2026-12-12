@@ -1,5 +1,6 @@
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { buildLead } from './lead';
+import { screenLead } from './check-intent';
 import { parseRequestPage } from './parse';
 import { readSitemapUrls, newRequestUrls } from './sitemap';
 import { scrapeMarkdown, PageGoneError } from './firecrawl';
@@ -84,7 +85,7 @@ export async function runMarketSquareSlice(existingJobId?: string) {
         const page = await scrapeMarkdown(url);
         checked += 1;
         const parsed = parseRequestPage(url, page, now);
-        const lead = parsed.ok ? buildLead(parsed.lead, now) : null;
+        const lead = await screenLead(parsed.ok ? buildLead(parsed.lead, now) : null);
         if (lead) {
           const { error } = await db.from('leads').upsert(lead, { onConflict: 'source_url', ignoreDuplicates: true });
           if (error) throw error;
@@ -92,9 +93,11 @@ export async function runMarketSquareSlice(existingJobId?: string) {
         const { error: keepError } = await db.from('market_listings').upsert({ url, content: page }, { onConflict: 'url' });
         if (keepError) throw keepError;
         failRun = 0;
-        if (lead) {
+        if (lead?.intent_status === 'clear') {
           saved += 1;
           await say(`SAVED lead (${lead.city}, ${lead.temperature}): ${short(url)}`);
+        } else if (lead) {
+          await say(`UNCLEAR, waiting for you (${lead.intent_reason}): ${short(url)}`);
         } else {
           await say(`Kept in database, not a match (${parsed.ok ? 'too weak or too old' : parsed.reason}): ${short(url)}`);
         }
