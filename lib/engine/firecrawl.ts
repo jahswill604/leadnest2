@@ -7,7 +7,7 @@ export class PageGoneError extends Error {}
 
 const REQUEST_TIMEOUT_MS = 25_000; // feature 053: a hung Firecrawl call must fail fast, not freeze the step until the 60 second cut-off
 
-async function post(path: '/v1/scrape' | '/v2/scrape', body: unknown): Promise<Response> {
+async function post(path: '/v1/scrape' | '/v2/scrape' | '/v2/search', body: unknown): Promise<Response> {
   const ks = await import('./key-state'); // loaded here so the helpers below stay testable without a database
   const { pool, usable } = await ks.keysToTry();
   let busy = 0;
@@ -114,4 +114,25 @@ export async function searchXPosts(query: string, fromDate: string, toDate: stri
   // When nothing is found, keep a short hint of the response shape so the live log can show it.
   const shape = posts.length || !isObj(json) ? '' : `response keys: ${Object.keys(json).join(', ')}${isObj(json.data) ? ` / data: ${Object.keys(json.data).join(', ')}` : ''}`;
   return { posts, credits: cost, shape };
+}
+
+// ---- Web search (feature 060): used once a week to read how people word requests. Costs about 2 credits per 10 results. ----
+export const SEARCH_COST_FALLBACK = 2;
+export interface WebHit { title: string; url: string; description: string }
+
+/** Pulls { title, url, description } hits out of a /v2/search answer (results sit under data.web, or data when it is a list). */
+export function findWebHits(json: unknown): WebHit[] {
+  if (!isObj(json)) return [];
+  const d = json.data;
+  const list = Array.isArray(d) ? d : isObj(d) && Array.isArray(d.web) ? d.web : [];
+  return list.filter(isObj).map((h) => ({ title: String(h.title ?? ''), url: String(h.url ?? ''), description: String(h.description ?? h.snippet ?? '') })).filter((h) => h.url);
+}
+
+export async function searchWeb(query: string, limit = 5) {
+  const res = await post('/v2/search', { query, limit, sources: ['web'] });
+  if (!res.ok) throw new Error(`Firecrawl search ${res.status}`);
+  const json: unknown = await res.json();
+  const cost = reportedCost(json) ?? SEARCH_COST_FALLBACK;
+  await count('social', cost);
+  return { hits: findWebHits(json), credits: cost };
 }

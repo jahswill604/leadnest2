@@ -3,7 +3,8 @@ import { buildLead } from './lead';
 import { screenLead } from './check-intent';
 import { parseXPost } from './social';
 import { searchXPosts } from './firecrawl';
-import { seedMoreQueries } from './seed';
+import { pickDue } from './x-pick';
+import { nextStatus, type Status } from './x-cycle-calc';
 import { isPaused, setPaused, haltReason } from './control';
 import { creditsLeft } from './budget';
 import { logActivity } from './activity';
@@ -52,21 +53,13 @@ export async function runXSlice(jobId: string) {
     await say(`PAUSED: ${msg}`);
   };
   try {
-    // Add the next batch of planned queries to `sources` (existing rows keep their counts).
-    await seedMoreQueries(db);
+    // Feature 060: queries are no longer seeded from a big plan. The weekly cycle (x-cycle.ts) adds them; winners run first (80%), trials get about 20%.
     const cutoff = new Date(now.getTime() - STALE_HOURS * 3_600_000).toISOString();
-    const { data: due } = await db
-      .from('sources')
-      .select('url, niche, leads_found')
-      .eq('platform', 'x').eq('kind', 'query')
-      .or(`last_checked_at.is.null,last_checked_at.lt.${cutoff}`)
-      .order('leads_found', { ascending: false })
-      .order('last_checked_at', { ascending: true, nullsFirst: true })
-      .limit(QUERIES_PER_SLICE);
+    const due = await pickDue(db, cutoff, QUERIES_PER_SLICE);
     const from = ymd(new Date(now.getTime() - windowDays(now) * DAY));
-    await say(`X: ${due?.length ?? 0} searches ready for this round (productive ones first). Window ${from} to ${ymd(now)}.`);
+    await say(`X: ${due.length} searches ready for this round (${due.filter((d) => d.status === 'winner').length} winners, ${due.filter((d) => d.status === 'trial').length} trials). Window ${from} to ${ymd(now)}.`);
 
-    for (const s of due ?? []) {
+    for (const s of due) {
       halt = await haltReason(jobId);
       if (halt) break;
       if (Date.now() - t0 > BUDGET_MS) {
@@ -119,7 +112,12 @@ export async function runXSlice(jobId: string) {
         }
         if (r.posts.length === 0) empty += 1;
         const next = r.posts.length === 0 ? new Date(now.getTime() + (EMPTY_REST_HOURS - STALE_HOURS) * 3_600_000) : now;
-        await db.from('sources').update({ leads_found: Number(s.leads_found ?? 0) + found, last_checked_at: next.toISOString() }).eq('url', s.url);
+        const nx = nextStatus((s.status ?? 'trial') as Status, Number(s.tries ?? 0), found);
+        await db.from('sources').update({
+          leads_found: Number(s.leads_found ?? 0) + found, last_checked_at: next.toISOString(), status: nx.status, tries: nx.tries,
+          ...(found > 0 ? { last_found_at: now.toISOString() } : {}),
+        }).eq('url', s.url);
+        if (s.status !== nx.status) await say(`  query is now ${nx.status}: ${query}`);
         await say(`  result: ${r.posts.length} posts found, ${fresh} new, ${found} saved, ${rej} rejected, ${r.credits} credits.${r.shape ? ` (${r.shape})` : ''}`);
       } catch (e) {
         failRun += 1; // a failed query is not marked as checked, so it runs again next time
