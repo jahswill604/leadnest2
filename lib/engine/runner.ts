@@ -8,7 +8,7 @@ import { logActivity } from './activity';
 import { logEvent, type EventKind } from './events';
 
 const SITEMAP = 'https://marketsquare.africa/sitemap.xml';
-export const SLICE_PAGES = 15; // small enough to finish inside 60 seconds; the server chains the next slice
+export const SLICE_PAGES = 12; // small enough to finish inside 60 seconds; the server chains the next slice
 const CREDIT_ALARM = 100;
 const ERROR_STREAK = 5;
 
@@ -16,14 +16,6 @@ const fetchText = async (u: string) => (await fetch(u)).text();
 const errText = (e: unknown) => (e instanceof Error ? e.message : (e as { message?: string })?.message ?? String(e));
 const isGone = (e: unknown) => /Firecrawl (404|410)\b/.test(errText(e));
 
-async function isDeadPage(url: string): Promise<boolean> {
-  try {
-    const res = await fetch(url, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(8000) });
-    return res.status === 404 || res.status === 410;
-  } catch {
-    return false;
-  }
-}
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const short = (u: string) => {
   try { return decodeURIComponent(u.split('/').filter(Boolean).pop() ?? u).slice(0, 70); } catch { return u.slice(-70); }
@@ -77,12 +69,7 @@ export async function runMarketSquareSlice(existingJobId?: string) {
       halt = await haltReason(jobId);
       if (halt) break;
       await pause(300);
-      if (await isDeadPage(url)) {
-        rejected += 1;
-        await db.from('rejected_items').insert({ url, reason: 'page gone (404 or 410)', job_id: jobId });
-        await say(`Skipped, page was deleted (free): ${short(url)}`);
-        continue;
-      }
+      // Feature 042: no HEAD pre-check. The site answered it with 'not found' for live pages.
       credits += 1;
       try {
         await say(`Reading page (1 credit): ${short(url)}`);
