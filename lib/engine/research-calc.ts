@@ -1,7 +1,7 @@
 // Pure rules for the research run (features 036 and 037). No database, no network.
 export const RUN_EVERY_MS = 24 * 3_600_000; // Automatic mode starts one research every 24 hours
 export const STALE_RUN_MS = 20 * 3_600_000; // an open research older than this is closed as timed out
-export const MAX_STEPS = 80; // safety stop for one research
+export const MAX_STEPS = 1000; // safety stop for one research (6000 X searches at 8 per step is about 750 steps)
 
 export type ResearchRow = { auto_mode: boolean; research_active: boolean; research_started_at: string | null };
 export type QueueResult = { ran?: boolean; why?: string; results?: unknown[] };
@@ -24,7 +24,12 @@ export function autoDecision(row: ResearchRow, now: Date): { do: 'manual' | 'ste
   return { do: 'wait', nextAt: new Date(Date.parse(row.research_started_at as string) + RUN_EVERY_MS).toISOString() };
 }
 
-/** Reads one queue step and says whether the research is finished, why, and how many credits the step used. */
+const num = (v: unknown) => (typeof v === 'number' ? v : 0);
+
+/**
+ * Reads one queue step and says whether the research is finished, why, and how many credits the step used.
+ * Feature 039: "work done" counts searches run and pages read or skipped, not only credits, because X searches can report 0 credits.
+ */
 export function judgeStep(r: QueueResult, step: number): { finished: boolean; note: string | null; credits: number } {
   if (r.ran === false) {
     const why = r.why ?? '';
@@ -33,14 +38,16 @@ export function judgeStep(r: QueueResult, step: number): { finished: boolean; no
   }
   const results = (Array.isArray(r.results) ? r.results : []) as Record<string, unknown>[];
   let credits = 0;
+  let work = 0;
   const errors: string[] = [];
   for (const x of results) {
-    if (typeof x?.credits === 'number') credits += x.credits;
+    credits += num(x?.credits);
+    work += num(x?.credits) + num(x?.queries) + num(x?.checked) + num(x?.rejected) + num(x?.saved);
     if (typeof x?.error === 'string') errors.push(x.error);
   }
   if (results.length === 0) return { finished: true, note: 'No job was free to run. Try again in a few minutes.', credits };
   if (errors.length === results.length) return { finished: true, note: `Stopped: ${errors[0]}`, credits };
-  if (credits === 0) return { finished: true, note: 'Nothing new to search right now.', credits };
+  if (work === 0) return { finished: true, note: 'Nothing new to search right now.', credits };
   if (step >= MAX_STEPS) return { finished: true, note: 'Step limit reached for this research.', credits };
   return { finished: false, note: null, credits };
 }
