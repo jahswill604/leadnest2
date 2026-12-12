@@ -1,0 +1,29 @@
+// Feature 063: one post from another platform (or one text block from a website) to a ParsedLead.
+// It reuses the X rules (Port Harcourt, adverts, jobs, intent, freshness) by running the text through parseXPost.
+import { parseXPost, phoneInText } from './social';
+import type { ParseResult } from './types';
+import type { OtherPost, Platform } from './other-search';
+
+const SITE: Record<Platform, string> = { reddit: 'reddit.com', instagram: 'instagram.com', tiktok: 'tiktok.com', facebook: 'facebook.com' };
+// Owner decision: Reddit and public websites need a phone number; Facebook, Instagram, TikTok and X accept the profile link.
+const PHONE_REQUIRED: Record<Platform, boolean> = { reddit: true, instagram: false, tiktok: false, facebook: false };
+
+export function parseOtherPost(platform: Platform, p: OtherPost, now: Date): ParseResult {
+  if (!p.postedAt) return { ok: false, reason: 'no posted date' };
+  const r = parseXPost({ id: p.url, username: 'poster', url: p.url, text: p.text, created_at: p.postedAt }, now);
+  if (!r.ok) return r;
+  if (PHONE_REQUIRED[platform]) {
+    const phone = phoneInText(r.lead.text);
+    return phone ? { ok: true, lead: { ...r.lead, platform: SITE[platform], contact: phone, contactKind: 'phone' } } : { ok: false, reason: 'no phone number' };
+  }
+  if (!p.profile) return { ok: false, reason: 'no poster profile' };
+  return { ok: true, lead: { ...r.lead, platform: SITE[platform], contact: p.profile, contactKind: 'profile' } };
+}
+
+/** A text block from a public website page. Needs a phone number. The page date is unknown, so the day it was found is used. */
+export function parseSiteBlock(domain: string, url: string, text: string, now: Date): ParseResult {
+  const r = parseXPost({ id: url, username: 'poster', url, text, created_at: now.toISOString() }, now);
+  if (!r.ok) return r;
+  const phone = phoneInText(r.lead.text);
+  return phone ? { ok: true, lead: { ...r.lead, platform: domain, contact: phone, contactKind: 'phone' } } : { ok: false, reason: 'no phone number' };
+}
