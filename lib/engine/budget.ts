@@ -11,6 +11,11 @@ export type AllowanceRow = { allowance: number; bonus: number; carry_bonus: bool
 const db = () => createAdminSupabase();
 const dayOf = (d: Date) => d.toISOString().slice(0, 10);
 
+// Owner decision 2026-12-12: NO daily credit cap. Every source may search until Firecrawl itself refuses (all keys used up, which
+// the key pool already handles). Spending is still counted so the dashboard shows it. Set to false to bring the daily allowance back.
+export const NO_DAILY_CAP = true;
+const OPEN = 1_000_000_000;
+
 async function keyInfo(key: string): Promise<KeyInfo | null> {
   try {
     const res = await fetch('https://api.firecrawl.dev/v2/team/credit-usage', { headers: { Authorization: `Bearer ${key}` } });
@@ -67,7 +72,8 @@ export async function budgetLeft(now = new Date()) {
     if (r.source === 'websites') spent.websites += Number(r.credits);
     else if (r.source === 'social') spent.social += Number(r.credits);
   }
-  return { allowance, base: row.allowance, bonus: row.bonus, carry: row.carry_bonus, spent, ...creditsLeftBySource(allowance, spent) };
+  const split = creditsLeftBySource(allowance, spent);
+  return { allowance, base: row.allowance, bonus: row.bonus, carry: row.carry_bonus, spent, ...(NO_DAILY_CAP ? { websites: OPEN, social: OPEN } : split) };
 }
 
 export async function creditsLeft(source: Source, now = new Date()): Promise<number> {
