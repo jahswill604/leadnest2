@@ -4,17 +4,19 @@ import { budgetLeft } from './budget';
 import { logActivity } from './activity';
 import { runMarketSquareSlice } from './runner';
 import { runXSlice } from './social-run';
+import { runWebSlice } from './web-run';
 
 const MAX_AT_ONCE = 3; // owner rule 9: 2 or 3 jobs at once
 const STALE_MINUTES = 15; // a job still 'running' after this long was cut off (for example by a timeout)
 
-type Batch = 'social' | 'websites';
+type Batch = 'social' | 'websites' | 'web';
 type Job = { id: string; niche: string; batch: Batch };
 
-// Only batches that have code appear here. Social runs the X source for now (feature 031).
+// Only batches that have code appear here. Social = X (031). Websites = Market Square. Web = other platforms and AI-suggested sites (063, 064).
 const HANDLERS: Partial<Record<Batch, (jobId: string) => Promise<unknown>>> = {
   social: (jobId) => runXSlice(jobId),
   websites: (jobId) => runMarketSquareSlice(jobId),
+  web: (jobId) => runWebSlice(jobId),
 };
 
 const db = () => createAdminSupabase();
@@ -78,6 +80,7 @@ export async function runQueue() {
   await logActivity('research', `Round started. Allowance ${b.allowance}; used so far: Market Square ${b.spent.websites}, X ${b.spent.social}.`);
   await seedJob('social');
   await seedJob('websites');
+  await seedJob('web');
   const jobs = await claim(MAX_AT_ONCE);
   const results = await Promise.all(jobs.map((j) => HANDLERS[j.batch]!(j.id)));
   await logActivity('research', `Round finished (${jobs.length} jobs).`);
