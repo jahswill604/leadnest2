@@ -5,6 +5,7 @@ import { readSitemapUrls, newRequestUrls } from './sitemap';
 import { scrapeMarkdown } from './firecrawl';
 import { isPaused, setPaused, haltReason } from './control';
 import { creditsLeft } from './budget';
+import { logActivity } from './activity';
 import { logEvent, type EventKind } from './events';
 
 const SITEMAP = 'https://marketsquare.africa/sitemap.xml';
@@ -28,6 +29,10 @@ async function isDeadPage(url: string): Promise<boolean> {
   }
 }
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const short = (u: string) => {
+  try { return decodeURIComponent(u.split('/').filter(Boolean).pop() ?? u).slice(0, 70); } catch { return u.slice(-70); }
+};
+const say = (m: string) => logActivity('websites', m);
 
 async function allValues(table: 'leads' | 'rejected_items', col: 'source_url' | 'url') {
   const db = createAdminSupabase();
@@ -63,11 +68,14 @@ export async function runMarketSquareSlice(existingJobId?: string) {
     tripped = true;
     await setPaused(true, msg);
     await logEvent(kind, msg, jobId);
+    await say(`PAUSED: ${msg}`);
   };
 
   try {
+    await say('Market Square: reading the sitemap (list of all request pages).');
     const known = new Set([...(await allValues('leads', 'source_url')), ...(await allValues('rejected_items', 'url'))]);
     const urls = newRequestUrls(await readSitemapUrls(SITEMAP, fetchText), known, SLICE_PAGES);
+    await say(urls.length ? `Market Square: ${urls.length} new pages to check this round (never seen before).` : 'Market Square: nothing new in the sitemap, every page was already seen.');
     for (const url of urls) {
       halt = await haltReason(jobId); // owner pressed Pause or Stop
       if (halt) break;
@@ -75,24 +83,29 @@ export async function runMarketSquareSlice(existingJobId?: string) {
       if (await isDeadPage(url)) {
         rejected += 1; // free: deleted pages cost no credit and are never fetched again
         await db.from('rejected_items').insert({ url, reason: 'page gone (404 or 410)', job_id: jobId });
+        await say(`Skipped, page was deleted (free): ${short(url)}`);
         continue;
       }
       if ((await creditsLeft('websites')) <= 0) {
         outOfBudget = true;
+        await say("Market Square: stopped, today's Market Square credits are used up.");
         break;
       }
       credits += 1;
       let page: string;
       try {
+        await say(`Reading page (1 credit): ${short(url)}`);
         page = await scrapeMarkdown(url);
         failRun = 0;
       } catch (e) {
         if (isGone(e)) {
           rejected += 1; // page was deleted: remember it so it is never fetched again
           await db.from('rejected_items').insert({ url, reason: 'page gone (404 or 410)', job_id: jobId });
+          await say(`Page was deleted: ${short(url)}`);
           continue;
         }
         failRun += 1; // any other failure is NOT saved as rejected, so it is tried again later
+        await say(`Page failed (${failRun} in a row): ${e instanceof Error ? e.message : String(e)}`);
         if (failRun >= ERROR_STREAK) {
           await trip('error_streak', `${failRun} scrape failures in a row. Last: ${e instanceof Error ? e.message : String(e)}`);
           break;
@@ -106,10 +119,12 @@ export async function runMarketSquareSlice(existingJobId?: string) {
         const { error } = await db.from('leads').upsert(lead, { onConflict: 'source_url', ignoreDuplicates: true });
         if (error) throw error;
         saved += 1;
+        await say(`SAVED lead (${lead.city}, ${lead.temperature}, score ${lead.score}): ${short(url)}`);
       } else {
         rejected += 1;
         const reason = parsed.ok ? 'too weak or too old' : parsed.reason;
         await db.from('rejected_items').insert({ url, reason, job_id: jobId });
+        await say(`Rejected (${reason}): ${short(url)}`);
       }
       if (credits > CREDIT_ALARM) {
         await trip('alarm', `One slice used ${credits} credits (alarm is ${CREDIT_ALARM}).`);
@@ -123,12 +138,14 @@ export async function runMarketSquareSlice(existingJobId?: string) {
       .update({ status, checked, saved, rejected, credits_used: credits, finished_at: status === 'paused' ? null : end, updated_at: end })
       .eq('id', jobId);
     await db.from('scrape_runs').insert({ source: 'marketsquare.africa', finished_at: end, checked, saved, rejected });
+    await say(`Market Square round ${status}: read ${checked}, saved ${saved}, rejected ${rejected}, credits ${credits}.`);
     return { ran: true, status, checked, saved, rejected, credits, outOfBudget };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error('engine slice failed', msg);
     await db.from('scrape_jobs').update({ status: 'failed', error: msg, checked, saved, rejected, credits_used: credits, updated_at: new Date().toISOString() }).eq('id', jobId);
     await logEvent('alarm', `A slice failed: ${msg}`, jobId);
+    await say(`Market Square round FAILED: ${msg}`);
     return { ran: true, error: msg };
   }
 }

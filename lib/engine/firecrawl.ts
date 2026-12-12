@@ -46,24 +46,43 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const isPost = (v: unknown): v is XPost =>
   isObj(v) && ['id', 'username', 'url', 'text', 'created_at'].every((k) => typeof v[k] === 'string');
 
-/** Finds the posts array wherever the response nests it (single call or batch shape). */
-export function findPosts(json: unknown): XPost[] {
+/**
+ * Finds the posts wherever the response nests them. Feature 039: the real response is
+ * { data: { alexandria: [ { data: { data: [posts] } } ] } }, which the first version could not read (it found 0 posts).
+ * So this now walks the whole response and takes the first array that holds posts.
+ */
+export function findPosts(json: unknown, depth = 0): XPost[] {
+  if (depth > 8) return [];
+  if (Array.isArray(json)) {
+    const hits = json.filter(isPost);
+    return hits.length ? hits : json.flatMap((v) => findPosts(v, depth + 1));
+  }
   if (!isObj(json)) return [];
-  const d = json.data;
-  const inner = Array.isArray(d) ? d : isObj(d) && Array.isArray(d.data) ? d.data : null;
-  if (inner) return inner.filter(isPost);
-  const first = Array.isArray(json.results) ? json.results[0] : null;
-  return isObj(first) ? findPosts(first) : [];
+  return Object.values(json).flatMap((v) => findPosts(v, depth + 1));
 }
 
-/** One X post search. Real cost per call is read from the response (docs say 30 credits, the tool showed 3). */
+// Billing page: x.com lookups cost 5 credits. Used only when the response says nothing about its cost.
+export const X_COST_FALLBACK = 5;
+
+/** The credit cost the response reports, at the top or under data; null when it reports none. */
+export function reportedCost(json: unknown): number | null {
+  if (!isObj(json)) return null;
+  if (typeof json.creditsCost === 'number') return json.creditsCost;
+  if (isObj(json.data) && typeof json.data.creditsCost === 'number') return json.data.creditsCost;
+  return null;
+}
+
+/** One X post search. Cost is read from the response (real call on 2026-12-12 reported creditsCost 0 with free credits). */
 export async function searchXPosts(query: string, fromDate: string, toDate: string, limit = 10) {
   const res = await post('/v2/scrape', {
     alexandria: { provider: 'x-com', capability: 'posts/search', options: { query, limit, from_date: fromDate, to_date: toDate } },
   });
   if (!res.ok) throw new Error(`Firecrawl x-com ${res.status}`);
   const json: unknown = await res.json();
-  const cost = isObj(json) && typeof json.creditsCost === 'number' ? json.creditsCost : 30;
+  const cost = reportedCost(json) ?? X_COST_FALLBACK;
   await count('social', cost);
-  return { posts: findPosts(json), credits: cost };
+  const posts = findPosts(json);
+  // When nothing is found, keep a short hint of the response shape so the live log can show it.
+  const shape = posts.length || !isObj(json) ? '' : `response keys: ${Object.keys(json).join(', ')}${isObj(json.data) ? ` / data: ${Object.keys(json.data).join(', ')}` : ''}`;
+  return { posts, credits: cost, shape };
 }

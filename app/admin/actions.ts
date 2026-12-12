@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/admin';
 import { setPaused, stopAll, stopJob } from '@/lib/engine/control';
 import { logEvent, resolveEvent } from '@/lib/engine/events';
+import { logActivity, recentActivity, progress } from '@/lib/engine/activity';
 import { beginResearch, endResearch, kickResearch, researchState, setAutoMode } from '@/lib/engine/research';
 
 // Every action checks the owner again. Nothing here deletes leads or history.
@@ -43,6 +44,13 @@ export async function dismissAction(eventId: string) {
   revalidatePath('/admin');
 }
 
+// ---- Live view (feature 039): the page asks for this every few seconds ----
+export async function activityAction() {
+  await requireAdmin();
+  const [lines, p] = await Promise.all([recentActivity(80), progress()]);
+  return { lines, p, now: new Date().toISOString() };
+}
+
 // ---- Research (features 036 and 037) ----
 
 async function siteOrigin(): Promise<string | null> {
@@ -61,9 +69,13 @@ export async function startResearchAction() {
   if (!s.research_active) {
     await beginResearch();
     await logEvent('owner_action', 'Owner started a research.');
+    await logActivity('research', 'Research started by you.');
+  } else {
+    await logActivity('research', 'Continue pressed: asking the server for the next step.');
   }
   const origin = await siteOrigin();
   const kicked = origin ? await kickResearch(origin) : false;
+  await logActivity('research', kicked ? 'The server accepted the step and is working.' : 'The server did not accept the step right now. The 30 minute heartbeat will retry.');
   revalidatePath('/admin');
   return { ok: true, kicked };
 }
@@ -71,6 +83,7 @@ export async function startResearchAction() {
 export async function stopResearchAction() {
   await requireAdmin();
   await endResearch('Ended by owner.');
+  await logActivity('research', 'Research ended by you.');
   await done('Owner ended the open research.');
 }
 

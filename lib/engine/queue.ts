@@ -1,6 +1,7 @@
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { isPaused } from './control';
 import { budgetLeft } from './budget';
+import { logActivity } from './activity';
 import { runMarketSquareSlice } from './runner';
 import { runXSlice } from './social-run';
 
@@ -64,13 +65,21 @@ async function claim(limit: number): Promise<Job[]> {
 
 /** The queue consumer. Called by the cron route. Does nothing while the engine is paused or the day's credits are used up. */
 export async function runQueue() {
-  if (await isPaused()) return { ran: false, why: 'paused' };
+  if (await isPaused()) {
+    await logActivity('research', 'Round skipped: the engine is paused.');
+    return { ran: false, why: 'paused' };
+  }
   await failStale();
   const b = await budgetLeft();
-  if (b.websites <= 0 && b.social <= 0) return { ran: false, why: 'daily credit budget used up', allowance: b.allowance, spent: b.spent };
+  if (b.websites <= 0 && b.social <= 0) {
+    await logActivity('research', `Round skipped: today's credits are used up (allowance ${b.allowance}, Market Square ${b.spent.websites}, X ${b.spent.social}).`);
+    return { ran: false, why: 'daily credit budget used up', allowance: b.allowance, spent: b.spent };
+  }
+  await logActivity('research', `Round started. Allowance ${b.allowance}; used so far: Market Square ${b.spent.websites}, X ${b.spent.social}.`);
   await seedJob('social');
   await seedJob('websites');
   const jobs = await claim(MAX_AT_ONCE);
   const results = await Promise.all(jobs.map((j) => HANDLERS[j.batch]!(j.id)));
+  await logActivity('research', `Round finished (${jobs.length} jobs).`);
   return { ran: true, jobs: jobs.length, allowance: b.allowance, spentBefore: b.spent, results };
 }

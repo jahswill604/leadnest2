@@ -6,6 +6,7 @@ import { budgetLeft } from '@/lib/engine/budget';
 import { researchState } from '@/lib/engine/research';
 import { pauseAction, resumeAction, stopAllAction, stopJobAction, dismissAction } from './actions';
 import { ResearchPanel } from './research-panel';
+import { LiveLog } from './live-log';
 import './admin.css';
 
 export const dynamic = 'force-dynamic';
@@ -49,6 +50,8 @@ export default async function AdminPage() {
         credits={research.research_credits}
         note={research.research_note}
       />
+
+      <LiveLog active={research.research_active} />
 
       <div className="adm-row">
         {state.paused ? (
