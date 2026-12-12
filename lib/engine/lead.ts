@@ -21,6 +21,7 @@ export interface LeadRow {
   fingerprint: string;
 }
 
+// Neighborhoods are known for Port Harcourt only. Other cities store their city name as the area.
 const AREAS = [
   'Old GRA', 'GRA', 'Rumuokoro', 'Rumuola', 'Rumuomoi', 'Trans Amadi', 'Eliozu', 'Woji',
   'Diobu', 'Peter Odili', 'Ada George', 'Rukpokwu', 'Choba', 'Elelenwo', 'D-Line',
@@ -32,7 +33,8 @@ const findArea = (text: string) =>
 /** A parsed request page to a `leads` row, or null when it is too weak or too old to store. */
 export function buildLead(p: ParsedLead, now = new Date()): LeadRow | null {
   const age = ageInDays(p.postedAt, now);
-  const area = findArea(`${p.title} ${p.location}`);
+  const city = p.city || 'Port Harcourt';
+  const area = city === 'Port Harcourt' ? findArea(`${p.title} ${p.location}`) : undefined;
   const urgent = detectUrgency(p.text);
   const score = scoreLead({
     clearAction: detectAction(p.text),
@@ -52,8 +54,8 @@ export function buildLead(p: ParsedLead, now = new Date()): LeadRow | null {
     poster: handle ? `@${handle}` : null,
     contact: p.contact,
     niche: niche(p.category, p.text),
-    area: area ?? 'Port Harcourt',
-    city: 'Port Harcourt',
+    area: area ?? city,
+    city,
     budget: p.budget,
     urgency: urgent ? 'Urgent' : null,
     posted_at: p.postedAt,

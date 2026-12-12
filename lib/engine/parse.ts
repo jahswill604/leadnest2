@@ -8,11 +8,20 @@ import type { ParseResult } from './types';
 //   "POSTED **2026-12-10T18:08:00.000Z**"
 //   "[View original post on X →](https://x.com/<handle>/status/<id>)"
 // The older "LABEL: value" form is still accepted. BUDGET has not been seen on a real page yet.
+// Feature 038: every city is kept with its real city name. The feed shows a user only their own city.
 const JOB = /opportunit|\bhr\b|human resource|recruit|\bjobs?\b|vacanc/i;
 const MISSING = /^(-+|n\/?a|not (found|stated|specified)|none)?$/i;
 const PHONE = /(?:\+?234[\s-]?|0)[789][01]\d[\s-]?\d{3}[\s-]?\d{4}/;
 const X_LINK = /https?:\/\/(?:www\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})(?![A-Za-z0-9_])/i;
 const CATEGORY_LINE = /^\s*([^\n#·]+?)\s+·\s+([^\n]+?)\s*$/m;
+const PH = /port\s*-?\s*harcourt/i;
+
+/** "port harcourt" and "Port-Harcourt" both become "Port Harcourt"; other cities get a capital first letter per word. */
+export function cityName(raw: string): string {
+  const s = raw.replace(/[*_]+/g, '').trim();
+  if (PH.test(s)) return 'Port Harcourt';
+  return s.replace(/\b([a-z])/g, (c) => c.toUpperCase());
+}
 
 export function field(text: string, label: string): string {
   const lines = text.split(/\r?\n/);
@@ -55,11 +64,9 @@ export function parseRequestPage(url: string, page: string, now: Date): ParseRes
   if (JOB.test(category)) return no('job post');
 
   const location = field(page, 'location');
-  const city =
-    field(page, 'city') ||
-    catLine?.[2]?.trim() ||
-    (/port\s*harcourt/i.test(location) ? 'Port Harcourt' : '');
-  if (!/port\s*harcourt/i.test(`${city} ${location}`)) return no('not Port Harcourt');
+  // A location that mentions Port Harcourt (for example "Rumuola, Port Harcourt") is Port Harcourt.
+  const city = cityName(PH.test(location) ? 'Port Harcourt' : field(page, 'city') || catLine?.[2]?.trim() || location);
+  if (!city) return no('no city');
 
   const postedRaw = field(page, 'posted');
   const postedAt = postedRaw ? parsePosted(postedRaw, now) : null;
@@ -84,6 +91,6 @@ export function parseRequestPage(url: string, page: string, now: Date): ParseRes
   const budget = MISSING.test(budgetRaw) ? 'Not found' : budgetRaw;
   return {
     ok: true,
-    lead: { sourceUrl: url, category, city: city || 'Port Harcourt', title, text, location, budget, postedAt, contact, contactKind },
+    lead: { sourceUrl: url, category, city, title, text, location, budget, postedAt, contact, contactKind },
   };
 }
