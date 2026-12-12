@@ -4,55 +4,90 @@ import { useEffect, useState } from 'react';
 import { activityAction } from './actions';
 
 type Data = Awaited<ReturnType<typeof activityAction>>;
-const LABEL: Record<string, string> = { websites: 'Market Square', x: 'X', research: 'Research' };
+type Line = Data['lines'][number];
+const LABEL: Record<string, string> = { websites: 'Searching Market Square', x: 'Searching X', research: 'Research' };
+const isError = (m: string) => /ERROR|FAILED|PAUSED/.test(m);
 
-// Feature 039: a live diary of what the engine is doing. It only watches; it refreshes every 4 seconds while the page is open.
+// Neighbouring lines from the same source become one collapsible step, oldest first.
+function toSteps(lines: Line[]) {
+  const steps: { source: string; lines: Line[] }[] = [];
+  for (const l of [...lines].reverse()) {
+    const last = steps[steps.length - 1];
+    if (last && last.source === l.source) last.lines.push(l);
+    else steps.push({ source: l.source, lines: [l] });
+  }
+  return steps;
+}
+
 export function LiveLog({ active }: { active: boolean }) {
   const [d, setD] = useState<Data | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [open, setOpen] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let stop = false;
+    let busy = false;
     async function load() {
+      if (busy || document.visibilityState !== 'visible') return;
+      busy = true;
       try {
         const r = await activityAction();
-        if (!stop) { setD(r); setErr(null); }
+        if (!stop) { setD(r); setFailed(false); }
       } catch (e) {
-        if (!stop) setErr(e instanceof Error ? e.message : 'could not load');
+        console.error('live activity refresh failed', e);
+        if (!stop) setFailed(true);
+      } finally {
+        busy = false;
       }
     }
     load();
-    const t = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 4000);
+    const t = setInterval(load, 2500);
     return () => { stop = true; clearInterval(t); };
   }, []);
 
   const p = d?.p;
-  const newest = d?.lines[0] ? new Date(d.lines[0].at).getTime() : null;
-  const idleSec = newest && d ? Math.max(0, Math.round((new Date(d.now).getTime() - newest) / 1000)) : null;
-  const stuck = active && idleSec !== null && idleSec > 180;
+  const steps = toSteps(d?.lines ?? []);
 
   return (
-    <div className="adm-card">
-      <p><strong>Live activity</strong> {active ? '(research is running)' : '(no research running)'}</p>
+    <section className="adm-card adm-live">
+      <p className="adm-live-head">
+        <span className={active ? 'adm-dot adm-dot-on' : 'adm-dot'} />
+        <strong>{active ? 'Research in progress' : 'Live activity'}</strong>
+      </p>
       {p && (
-        <p className="adm-muted">
-          X searches done in the last 20 hours: {p.queriesDone} of {p.queriesTotal} planned. Leads stored: {p.leads}. Pages and posts rejected so far: {p.rejected}.
-          Credits today: Market Square {p.spentWebsites}, X {p.spentX}, allowance {p.allowance}.
-        </p>
+        <div className="adm-stats">
+          <span><b>{p.leads}</b>Leads</span>
+          <span><b>{p.spentWebsites}</b>Market Square credits today</span>
+          <span><b>{p.spentX}</b>X credits today</span>
+        </div>
       )}
-      {idleSec !== null && <p className="adm-muted">Last activity {idleSec < 90 ? `${idleSec} seconds` : `${Math.round(idleSec / 60)} minutes`} ago.</p>}
-      {stuck && <p style={{ color: '#c2410c' }}>Nothing has happened for over 3 minutes. Tap Continue research.</p>}
-      {err && <p style={{ color: '#c2410c' }}>Could not refresh: {err}</p>}
-      {!d && !err && <p className="adm-muted">Loading...</p>}
-      {d && d.lines.length === 0 && <p className="adm-muted">Nothing yet. Press Run research now and lines will appear here.</p>}
-      <div style={{ maxHeight: 360, overflowY: 'auto', fontSize: '0.85rem', lineHeight: 1.45 }}>
-        {d?.lines.map((l) => (
-          <p key={l.id} style={{ margin: '0 0 6px', wordBreak: 'break-word' }}>
-            <span className="adm-muted">{new Date(l.at).toLocaleTimeString()} </span>
-            <strong>{LABEL[l.source] ?? l.source}:</strong> {l.message}
-          </p>
-        ))}
-      </div>
-    </div>
+      {failed && <p className="adm-error">Could not refresh. Trying again. Check your connection.</p>}
+      {!d && !failed && <p className="adm-muted">Loading...</p>}
+      {d && steps.length === 0 && <p className="adm-muted">Press Run research now and the steps will appear here.</p>}
+      {steps.map((s, i) => {
+        const key = String(s.lines[0].id);
+        const last = i === steps.length - 1;
+        const shown = open[key] ?? last;
+        const errors = s.lines.filter((l) => isError(l.message)).length;
+        return (
+          <div className="adm-step" key={key}>
+            <button type="button" className="adm-step-head" aria-expanded={shown} onClick={() => setOpen({ ...open, [key]: !shown })}>
+              <span className={active && last ? 'adm-spin' : errors ? 'adm-dot adm-dot-bad' : 'adm-dot adm-dot-done'} />
+              <span className={active && last ? 'adm-shimmer' : ''}>{LABEL[s.source] ?? s.source}</span>
+              <span className="adm-count">{errors ? `${errors} error, ` : ''}{s.lines.length} lines {shown ? '\u25B4' : '\u25BE'}</span>
+            </button>
+            {shown && (
+              <ol className="adm-lines">
+                {s.lines.map((l) => (
+                  <li key={l.id} className={isError(l.message) ? 'adm-error' : l.message.startsWith('SAVED') ? 'adm-good' : ''}>
+                    <time>{new Date(l.at).toLocaleTimeString()}</time> {l.message}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        );
+      })}
+    </section>
   );
 }
