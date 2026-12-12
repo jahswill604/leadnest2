@@ -1,6 +1,7 @@
 import { ageInDays, detectAction, MAX_AGE_DAYS } from './score';
 import type { ParseResult } from './types';
 import type { XPost } from './firecrawl';
+import { judgeIntent } from './intent';
 
 // X posts from Firecrawl's x-com posts/search (verified 2026-12-11, note 030): id, username, url, text, created_at.
 const PH = /port\s*harcourt|\bPH\b|\bphc\b|rumuokoro|rumuola|rumuomoi|trans[\s-]?amadi|eliozu|\bwoji\b|diobu|peter odili|odili road|ada george|rukpokwu|choba|elelenwo|d[\s-]?line|old\s*gra/i;
@@ -23,6 +24,8 @@ export function parseXPost(p: XPost, now: Date): ParseResult {
   const postedAt = new Date(t).toISOString();
   if (ageInDays(postedAt, now) > MAX_AGE_DAYS) return no('older than 28 days');
   if (!detectAction(text)) return no('no clear request');
+  const intent = judgeIntent(text); // feature 047: a real person asking, not an advert, reply, opinion or meme
+  if (!intent.ok) return no(intent.reason);
   if (!/^[A-Za-z0-9_]{1,15}$/.test(p.username)) return no('no poster profile');
   const budgetRaw = text.match(BUDGET)?.[0]?.trim();
   return {

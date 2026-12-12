@@ -4,6 +4,7 @@ import { createAdminSupabase } from '@/lib/supabase/admin';
 import { ageInDays, labelFor } from '@/lib/engine/score';
 import { NICHES } from '@/lib/site';
 import { DeleteLead } from './delete-lead';
+import { QualityCheck } from './quality-check';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Leads', robots: { index: false, follow: false } };
@@ -24,7 +25,11 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   let query = db.from('leads').select('id, source, source_url, post_text, contact, niche, area, score, posted_at').order('posted_at', { ascending: false }).limit(400);
   if (niche) query = query.eq('niche', niche);
   if (q) query = query.ilike('post_text', `%${q.replace(/[%_,()]/g, ' ')}%`);
-  const [{ data, error }, total] = await Promise.all([query, db.from('leads').select('id', { count: 'exact', head: true })]);
+  const [{ data, error }, total, other] = await Promise.all([
+    query,
+    db.from('leads').select('id', { count: 'exact', head: true }),
+    db.from('leads').select('id', { count: 'exact', head: true }).eq('niche', 'Other'),
+  ]);
 
   const now = new Date();
   const rows = ((data ?? []) as Lead[])
@@ -42,7 +47,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   return (
     <main className="container adm">
       <h1>Leads</h1>
-      <p className="adm-muted">{total.count ?? 0} leads stored in all. Showing the newest {rows.length} that match.</p>
+      <p className="adm-muted">{total.count ?? 0} leads stored in all, {other.count ?? 0} of them in category Other (the app may not show Other to users). Showing the newest {rows.length} that match.</p>
+      <QualityCheck />
 
       <form method="get" className="adm-search">
         <input className="adm-input" name="q" defaultValue={q} placeholder="Search the post text" aria-label="Search the post text" />
