@@ -63,6 +63,7 @@ test('parse: From X request becomes a profile contact', () => {
     assert.equal(r.lead.budget, 'N50,000');
     assert.equal(r.lead.postedAt, '2026-12-08T12:00:00.000Z');
     assert.equal(r.lead.title, 'Need a videographer');
+    assert.equal(r.lead.city, 'Port Harcourt');
   }
 });
 
@@ -73,11 +74,12 @@ test('parse: direct post needs a written phone', () => {
   assert.deepEqual(bad, { ok: false, reason: 'no contact' });
 });
 
-test('parse: rejects jobs, other cities, old and undated posts', () => {
+test('parse: rejects jobs, old and undated posts; keeps other cities with their city', () => {
   const x = 'From X https://x.com/ada_ph';
   assert.equal(parseRequestPage('u', page(x, { cat: 'Opportunity' }), NOW).ok, false);
   assert.equal(parseRequestPage('u', page(x, { cat: 'HR and recruitment' }), NOW).ok, false);
-  assert.deepEqual(parseRequestPage('u', page(x, { loc: 'Lagos' }), NOW), { ok: false, reason: 'not Port Harcourt' });
+  const lagos = parseRequestPage('u', page(x, { loc: 'Lagos' }), NOW);
+  assert.ok(lagos.ok && lagos.lead.city === 'Lagos');
   assert.deepEqual(parseRequestPage('u', page(x, { posted: '2026-10-01' }), NOW), { ok: false, reason: 'older than 28 days' });
   assert.deepEqual(parseRequestPage('u', page(x, { posted: 'whenever' }), NOW), { ok: false, reason: 'no posted date' });
 });
