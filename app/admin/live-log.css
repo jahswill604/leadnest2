@@ -1,0 +1,36 @@
+/* Live activity (feature 052). Light only, no backdrop-filter, 48px touch targets. */
+.lv { padding: 16px; }
+.lv-title { margin: 0 0 12px; font-size: 1.05rem; letter-spacing: -0.01em; color: var(--navy); }
+
+.lv-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.lv-stats span { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 12px 10px; font-size: 0.72rem; line-height: 1.25; color: var(--muted); }
+.lv-stats b { display: block; margin-bottom: 2px; font-size: 1.45rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--navy); }
+
+.lv-now { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--paper); min-height: 64px; }
+.lv-now-run { background: var(--brand-soft); border-color: #c7d9fb; }
+.lv-now-pause { background: #ffedd5; border-color: #fdba74; }
+.lv-now-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lv-now-body strong { color: var(--navy); }
+.lv-now-pause .lv-now-body strong { color: #c2410c; }
+.lv-now-text { font-size: 0.85rem; color: var(--muted); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lv-now-run .lv-now-text { color: var(--brand-strong); }
+.lv-dot, .lv-spin { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+.lv-dot { background: #94a3b8; }
+.lv-dot-pause { background: #c2410c; }
+.lv-spin { border: 2px solid #c7d9fb; border-top-color: var(--brand); animation: lv-turn 0.8s linear infinite; }
+@keyframes lv-turn { to { transform: rotate(360deg); } }
+
+.lv-chips { display: flex; gap: 8px; margin: 12px 0 8px; overflow-x: auto; scrollbar-width: none; }
+.lv-chips::-webkit-scrollbar { display: none; }
+.lv-chips button { flex: none; min-height: 48px; padding-inline: 18px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.lv-chips button[aria-pressed="true"] { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-strong); }
+
+.lv-feed { list-style: none; margin: 0; padding: 0; max-height: min(52vh, 380px); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); font-size: 0.85rem; }
+.lv-feed li { display: grid; grid-template-columns: 64px 1fr; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); }
+.lv-feed li:first-child { border-top: 0; }
+.lv-feed time { color: var(--muted); font-size: 0.72rem; font-variant-numeric: tabular-nums; padding-top: 2px; }
+.lv-msg { overflow-wrap: anywhere; }
+.lv-msg em { font-style: normal; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-right: 6px; }
+.lv-good { background: #f0f6ff; color: var(--brand-strong); font-weight: 700; }
+.lv-bad { color: #c2410c; }
+.lv-empty { display: block !important; color: var(--muted); }

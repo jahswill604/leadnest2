@@ -65,7 +65,7 @@ export default async function AdminPage() {
         pauseReason={state.pause_reason}
       />
 
-      <LiveLog active={research.research_active} />
+      <LiveLog active={research.research_active} paused={state.paused} />
 
       <div className="adm-row">
         <form action={stopAllAction}><button className="adm-btn adm-danger">Stop everything</button></form>

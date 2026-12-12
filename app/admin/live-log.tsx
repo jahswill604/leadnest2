@@ -2,27 +2,22 @@
 
 import { useEffect, useState } from 'react';
 import { activityAction } from './actions';
+import './live-log.css';
 
 type Data = Awaited<ReturnType<typeof activityAction>>;
-type Line = Data['lines'][number];
-const LABEL: Record<string, string> = { websites: 'Searching Market Square', x: 'Searching X', research: 'Research' };
+type Filter = 'all' | 'saved' | 'errors';
+
+const LABEL: Record<string, string> = { websites: 'Market Square', x: 'X', research: 'Research' };
+const NOW_LABEL: Record<string, string> = { websites: 'Searching Market Square', x: 'Searching X', research: 'Research' };
 const isError = (m: string) => /ERROR|FAILED|PAUSED/.test(m);
+const isSaved = (m: string) => m.startsWith('SAVED');
+const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-// Neighbouring lines from the same source become one collapsible step, oldest first.
-function toSteps(lines: Line[]) {
-  const steps: { source: string; lines: Line[] }[] = [];
-  for (const l of [...lines].reverse()) {
-    const last = steps[steps.length - 1];
-    if (last && last.source === l.source) last.lines.push(l);
-    else steps.push({ source: l.source, lines: [l] });
-  }
-  return steps;
-}
-
-export function LiveLog({ active }: { active: boolean }) {
+// Feature 052. Order on the page: stats, then the Now strip, then the feed (newest line first, fixed height, scrolls inside).
+export function LiveLog({ active, paused = false }: { active: boolean; paused?: boolean }) {
   const [d, setD] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
-  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [filter, setFilter] = useState<Filter>('all');
 
   useEffect(() => {
     let stop = false;
@@ -46,48 +41,66 @@ export function LiveLog({ active }: { active: boolean }) {
   }, []);
 
   const p = d?.p;
-  const steps = toSteps(d?.lines ?? []);
+  const lines = d?.lines ?? []; // newest first
+  const latest = lines[0];
+  const pausedLine = lines.find((l) => l.message.startsWith('PAUSED'));
+  const savedCount = lines.filter((l) => isSaved(l.message)).length;
+  const errorCount = lines.filter((l) => isError(l.message)).length;
+  const shown = lines.filter((l) => (filter === 'saved' ? isSaved(l.message) : filter === 'errors' ? isError(l.message) : true));
+
+  let tone: 'run' | 'pause' | 'idle' = 'idle';
+  let title = 'Idle';
+  let text = 'Press Run research now and the work will show here.';
+  if (paused) {
+    tone = 'pause';
+    title = 'Paused';
+    text = pausedLine?.message.replace(/^PAUSED:\s*/, '') ?? 'The engine is paused. Resume it from the Research box.';
+  } else if (active) {
+    tone = 'run';
+    title = latest ? NOW_LABEL[latest.source] ?? latest.source : 'Research running';
+    text = latest ? latest.message : 'Starting...';
+  } else if (latest) {
+    text = `Last activity at ${clock(latest.at)}: ${latest.message}`;
+  }
 
   return (
-    <section className="adm-card adm-live">
-      <p className="adm-live-head">
-        <span className={active ? 'adm-dot adm-dot-on' : 'adm-dot'} />
-        <strong>{active ? 'Research in progress' : 'Live activity'}</strong>
-      </p>
-      {p && (
-        <div className="adm-stats">
-          <span><b>{p.leads}</b>Leads</span>
-          <span><b>{p.spentWebsites}</b>Market Square credits today</span>
-          <span><b>{p.spentX}</b>X credits today</span>
+    <section className="adm-card lv">
+      <h3 className="lv-title">Live activity</h3>
+
+      <div className="lv-stats">
+        <span><b>{p ? p.leads : '-'}</b>Leads</span>
+        <span><b>{p ? p.spentWebsites : '-'}</b>Market Square credits today</span>
+        <span><b>{p ? p.spentX : '-'}</b>X credits today</span>
+      </div>
+
+      <div className={`lv-now lv-now-${tone}`} role="status" aria-live="polite">
+        <span className={tone === 'run' ? 'lv-spin' : tone === 'pause' ? 'lv-dot lv-dot-pause' : 'lv-dot'} />
+        <div className="lv-now-body">
+          <strong>{title}</strong>
+          <span className={latest && isError(latest.message) && tone === 'run' ? 'lv-now-text lv-bad' : 'lv-now-text'}>{text}</span>
         </div>
-      )}
+      </div>
+
       {failed && <p className="adm-error">Could not refresh. Trying again. Check your connection.</p>}
       {!d && !failed && <p className="adm-muted">Loading...</p>}
-      {d && steps.length === 0 && <p className="adm-muted">Press Run research now and the steps will appear here.</p>}
-      {steps.map((s, i) => {
-        const key = String(s.lines[0].id);
-        const last = i === steps.length - 1;
-        const shown = open[key] ?? last;
-        const errors = s.lines.filter((l) => isError(l.message)).length;
-        return (
-          <div className="adm-step" key={key}>
-            <button type="button" className="adm-step-head" aria-expanded={shown} onClick={() => setOpen({ ...open, [key]: !shown })}>
-              <span className={active && last ? 'adm-spin' : errors ? 'adm-dot adm-dot-bad' : 'adm-dot adm-dot-done'} />
-              <span className={active && last ? 'adm-shimmer' : ''}>{LABEL[s.source] ?? s.source}</span>
-              <span className="adm-count">{errors ? `${errors} error, ` : ''}{s.lines.length} lines {shown ? '\u25B4' : '\u25BE'}</span>
-            </button>
-            {shown && (
-              <ol className="adm-lines">
-                {s.lines.map((l) => (
-                  <li key={l.id} className={isError(l.message) ? 'adm-error' : l.message.startsWith('SAVED') ? 'adm-good' : ''}>
-                    <time>{new Date(l.at).toLocaleTimeString()}</time> {l.message}
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-        );
-      })}
+
+      <div className="lv-chips" role="group" aria-label="Filter activity">
+        <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All</button>
+        <button type="button" aria-pressed={filter === 'saved'} onClick={() => setFilter('saved')}>Saved {savedCount}</button>
+        <button type="button" aria-pressed={filter === 'errors'} onClick={() => setFilter('errors')}>Errors {errorCount}</button>
+      </div>
+
+      <ol className="lv-feed" aria-label="Activity, newest first">
+        {d && shown.length === 0 && (
+          <li className="lv-empty">{filter === 'all' ? 'Nothing yet.' : filter === 'saved' ? 'No saved leads in the recent lines.' : 'No errors in the recent lines.'}</li>
+        )}
+        {shown.map((l) => (
+          <li key={l.id} className={isError(l.message) ? 'lv-bad' : isSaved(l.message) ? 'lv-good' : ''}>
+            <time>{clock(l.at)}</time>
+            <span className="lv-msg"><em>{LABEL[l.source] ?? l.source}</em> {l.message}</span>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }
