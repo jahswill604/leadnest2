@@ -22,7 +22,7 @@ export function ResetPanel() {
   }
 
   return (
-    <section className="container">
+    <section>
       <details className="adm-card">
         <summary>Advanced</summary>
         <p className="adm-muted">Use this only after a bug. Your leads are never deleted. End any open research first.</p>

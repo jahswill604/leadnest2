@@ -11,7 +11,7 @@ import { beginResearch, endResearch, kickResearch, researchState, setAutoMode } 
 // Every action checks the owner again. Nothing here deletes leads or history.
 async function done(message: string) {
   await logEvent('owner_action', message);
-  revalidatePath('/admin');
+  revalidatePath('/admin', 'layout');
 }
 
 export async function pauseAction() {
