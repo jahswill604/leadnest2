@@ -1,5 +1,6 @@
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { isPaused } from './control';
+import { budgetLeft } from './budget';
 import { runMarketSquareSlice } from './runner';
 import { runXSlice } from './social-run';
 
@@ -61,13 +62,15 @@ async function claim(limit: number): Promise<Job[]> {
   return claimed;
 }
 
-/** The queue consumer. Called by the cron route. Does nothing while the engine is paused. */
+/** The queue consumer. Called by the cron route. Does nothing while the engine is paused or the day's credits are used up. */
 export async function runQueue() {
   if (await isPaused()) return { ran: false, why: 'paused' };
   await failStale();
+  const b = await budgetLeft();
+  if (b.websites <= 0 && b.social <= 0) return { ran: false, why: 'daily credit budget used up', allowance: b.allowance, spent: b.spent };
   await seedJob('social');
   await seedJob('websites');
   const jobs = await claim(MAX_AT_ONCE);
   const results = await Promise.all(jobs.map((j) => HANDLERS[j.batch]!(j.id)));
-  return { ran: true, jobs: jobs.length, results };
+  return { ran: true, jobs: jobs.length, allowance: b.allowance, spentBefore: b.spent, results };
 }

@@ -4,6 +4,7 @@ import { parseXPost } from './social';
 import { searchXPosts } from './firecrawl';
 import { seedMoreQueries } from './seed';
 import { isPaused, setPaused, haltReason } from './control';
+import { creditsLeft } from './budget';
 import { logEvent, type EventKind } from './events';
 
 export const QUERIES_PER_SLICE = 8; // each call can take about 5 seconds; the route allows 60
@@ -21,6 +22,7 @@ export async function runXSlice(jobId: string) {
   let checked = 0, saved = 0, rejected = 0, credits = 0, failRun = 0;
   let tripped = false as boolean;
   let halt: 'paused' | 'stopped' | null = null;
+  let outOfBudget = false; // today's credits for this source are used up (feature 034): a quiet stop, not an alarm
   const trip = async (kind: EventKind, msg: string) => {
     tripped = true;
     await setPaused(true, msg);
@@ -42,6 +44,10 @@ export async function runXSlice(jobId: string) {
     for (const s of due ?? []) {
       halt = await haltReason(jobId);
       if (halt) break;
+      if ((await creditsLeft('social')) <= 0) {
+        outOfBudget = true;
+        break;
+      }
       const query = String(s.url).slice('x:query:'.length);
       let found = 0;
       try {
@@ -88,7 +94,7 @@ export async function runXSlice(jobId: string) {
     const end = new Date().toISOString();
     await db.from('scrape_jobs').update({ status, checked, saved, rejected, credits_used: credits, finished_at: status === 'paused' ? null : end, updated_at: end }).eq('id', jobId);
     await db.from('scrape_runs').insert({ source: 'x.com', finished_at: end, checked, saved, rejected });
-    return { ran: true, status, queries: due?.length ?? 0, checked, saved, rejected, credits };
+    return { ran: true, status, queries: due?.length ?? 0, checked, saved, rejected, credits, outOfBudget };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error('x slice failed', msg);

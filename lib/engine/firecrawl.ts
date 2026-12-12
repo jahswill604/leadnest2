@@ -1,5 +1,5 @@
 // Plain Firecrawl REST calls. One page as markdown, main content only. Server only.
-// Every call goes through post(), which uses the key pool (feature 033).
+// Every call goes through post(), which uses the key pool (feature 033) and counts credits (feature 034).
 
 export class AllKeysSpentError extends Error {}
 
@@ -22,9 +22,19 @@ async function post(path: '/v1/scrape' | '/v2/scrape', body: unknown): Promise<R
   throw new AllKeysSpentError('All Firecrawl keys are used up');
 }
 
+/** Adds to today's count for a source. Loaded lazily like key-state. */
+async function count(source: 'websites' | 'social', credits: number) {
+  try {
+    await (await import('./budget')).recordCredits(source, credits);
+  } catch (e) {
+    console.error('credit count failed', e);
+  }
+}
+
 export async function scrapeMarkdown(url: string, maxAgeMs = 3_600_000): Promise<string> {
   const res = await post('/v1/scrape', { url, formats: ['markdown'], onlyMainContent: true, maxAge: maxAgeMs });
   if (!res.ok) throw new Error(`Firecrawl ${res.status} for ${url}`);
+  await count('websites', 1);
   const json = (await res.json()) as { data?: { markdown?: string } };
   return json.data?.markdown ?? '';
 }
@@ -54,5 +64,6 @@ export async function searchXPosts(query: string, fromDate: string, toDate: stri
   if (!res.ok) throw new Error(`Firecrawl x-com ${res.status}`);
   const json: unknown = await res.json();
   const cost = isObj(json) && typeof json.creditsCost === 'number' ? json.creditsCost : 30;
+  await count('social', cost);
   return { posts: findPosts(json), credits: cost };
 }

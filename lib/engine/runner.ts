@@ -4,6 +4,7 @@ import { parseRequestPage } from './parse';
 import { readSitemapUrls, newRequestUrls } from './sitemap';
 import { scrapeMarkdown } from './firecrawl';
 import { isPaused, setPaused, haltReason } from './control';
+import { creditsLeft } from './budget';
 import { logEvent, type EventKind } from './events';
 
 const SITEMAP = 'https://marketsquare.africa/sitemap.xml';
@@ -40,6 +41,7 @@ export async function runMarketSquareSlice(existingJobId?: string) {
   let checked = 0, saved = 0, rejected = 0, credits = 0, failRun = 0;
   let tripped = false as boolean; // set inside trip(), so TypeScript must not narrow it
   let halt: 'paused' | 'stopped' | null = null;
+  let outOfBudget = false; // today's credits for this source are used up (feature 034): a quiet stop, not an alarm
 
   // The engine pauses itself, writes an alert for the owner, and waits. Nothing is ended or deleted.
   const trip = async (kind: EventKind, msg: string) => {
@@ -54,6 +56,10 @@ export async function runMarketSquareSlice(existingJobId?: string) {
     for (const url of urls) {
       halt = await haltReason(jobId); // owner pressed Pause or Stop
       if (halt) break;
+      if ((await creditsLeft('websites')) <= 0) {
+        outOfBudget = true;
+        break;
+      }
       credits += 1;
       let page: string;
       try {
@@ -91,7 +97,7 @@ export async function runMarketSquareSlice(existingJobId?: string) {
       .update({ status, checked, saved, rejected, credits_used: credits, finished_at: status === 'paused' ? null : end, updated_at: end })
       .eq('id', jobId);
     await db.from('scrape_runs').insert({ source: 'marketsquare.africa', finished_at: end, checked, saved, rejected });
-    return { ran: true, status, checked, saved, rejected, credits };
+    return { ran: true, status, checked, saved, rejected, credits, outOfBudget };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error('engine slice failed', msg);
