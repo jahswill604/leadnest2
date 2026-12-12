@@ -35,8 +35,10 @@ export async function readSitemapUrls(
   fetchText: (url: string) => Promise<string>,
 ): Promise<string[]> {
   const xml = await fetchText(root);
-  if (!isSitemapIndex(xml)) return parseLocs(xml);
   const urls: string[] = [];
-  for (const child of parseLocs(xml)) urls.push(...parseLocs(await fetchText(child)));
+  if (!isSitemapIndex(xml)) urls.push(...parseLocs(xml));
+  else for (const child of parseLocs(xml)) urls.push(...parseLocs(await fetchText(child)));
+  // Feature 069: a blocked or broken sitemap used to read as "nothing new, every listing is already saved".
+  if (!urls.length) throw new Error(`The sitemap gave no addresses (blocked or changed). It starts: ${xml.replace(/\s+/g, ' ').slice(0, 80)}`);
   return urls;
 }

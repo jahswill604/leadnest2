@@ -3,7 +3,9 @@
 // Feature 068: (1) a provider "not_found" answer means "no posts for this search", not a failure (Instagram answered 404 for every
 // empty search, which the engine counted as an error and retried forever). (2) Instagram reel captions are adverts, news and vlogs,
 // never personal requests; the real buyer signal is in the public comments under the reels, which come in the same answer for free.
+// Feature 069: Instagram and TikTok get plain keywords (quoted phrases came back empty); short buyer comments are kept.
 import { post, reportedCost } from './firecrawl';
+import { BUYER_COMMENT } from './social';
 
 export type Platform = 'reddit' | 'instagram' | 'tiktok' | 'facebook';
 export interface OtherPost {
@@ -72,7 +74,7 @@ export function tiktokPosts(json: unknown): OtherPost[] {
   }).filter((p) => p.url && p.text);
 }
 
-const PH_CAPTION = /port\s*-?\s*harcourt|portharcourt|\bphc\b|#ph\b|rivers state/i;
+const PH_CAPTION = /port\s*-?\s*har?court|\bphc\b|#ph\b|rivers state/i; // vendors often write "Porthacourt"
 const MIN_COMMENT_CHARS = 14; // "nice" or an emoji is not a request
 
 /**
@@ -95,7 +97,7 @@ export function instagramPosts(json: unknown): OtherPost[] {
       const cu = str(co.username);
       const text = str(c.text).replace(/\s+/g, ' ').trim();
       const id = str(c.id);
-      if (!cu || cu === u || !id || text.length < MIN_COMMENT_CHARS) continue;
+      if (!cu || cu === u || !id || (text.length < MIN_COMMENT_CHARS && !BUYER_COMMENT.test(text))) continue;
       out.push({
         url: `${base}c/${id}/`, text, name: cu, profile: `https://www.instagram.com/${cu}/`,
         postedAt: iso(c.created_at), cityKnown: true, context: note,
@@ -106,10 +108,11 @@ export function instagramPosts(json: unknown): OtherPost[] {
 }
 
 function call(p: Platform, query: string, from: string, to: string) {
+  const plain = query.replace(/"/g, '').replace(/\s+/g, ' ').trim();
   switch (p) {
     case 'reddit': return { provider: 'scrapecreators', capability: 'reddit/search-posts', options: { query, sort: 'relevance', timeframe: 'week', trim: true } };
-    case 'instagram': return { provider: 'scrapecreators', capability: 'instagram/search-reels', options: { query, date_posted: 'last-week' } };
-    case 'tiktok': return { provider: 'scrapecreators', capability: 'tiktok/search-videos', options: { query, date_posted: 'this-week', trim: true } };
+    case 'instagram': return { provider: 'scrapecreators', capability: 'instagram/search-reels', options: { query: plain, date_posted: 'last-month' } };
+    case 'tiktok': return { provider: 'scrapecreators', capability: 'tiktok/search-videos', options: { query: plain, date_posted: 'this-week', trim: true } };
     case 'facebook': return { provider: 'anyapi', capability: 'facebook/search-posts', options: { query, location: 'Port Harcourt, Nigeria', startDate: from, endDate: to, limit: 10 } };
   }
 }

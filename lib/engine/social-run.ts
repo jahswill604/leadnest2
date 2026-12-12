@@ -4,6 +4,7 @@ import { screenLead } from './check-intent';
 import { parseXPost } from './social';
 import { searchXPosts } from './firecrawl';
 import { pickDue } from './x-pick';
+import { xWindow } from './x-window';
 import { nextStatus, type Status } from './x-cycle-calc';
 import { isPaused, setPaused, haltReason } from './control';
 import { creditsLeft } from './budget';
@@ -13,20 +14,9 @@ import { logEvent, type EventKind } from './events';
 export const QUERIES_PER_SLICE = 8; // each call can take about 5 seconds; the route allows 60
 const CREDIT_ALARM = 300; // an X slice using more than this pauses the engine and alerts the owner
 const ERROR_STREAK = 3; // this many failed searches in a row pauses the engine and alerts the owner
-const STALE_HOURS = 20; // a query is searched again after this long, so every query runs once a day
-// Feature 056: an empty search no longer rests for 7 days. The window is now one day, so tomorrow the same query can find new posts.
-// (A query is due when last_checked_at is older than STALE_HOURS.)
-const EMPTY_REST_HOURS = STALE_HOURS;
-// Feature 056 (owner decision 2026-12-12): X is searched over the last 28 days on 2026-12-12 only (a one-off catch-up).
-// From the next day on, each run searches only the current day (from_date = to_date = today, UTC), so it picks up posts made that day.
-const BACKFILL_DAY = '2026-12-12';
-const BACKFILL_DAYS = 28;
+const STALE_HOURS = 20; // a new (trial) query is searched again after this long; winners come back sooner (x-pick)
 // Feature 053: stop starting new searches after this long, so the step always ends before the 60 second limit and never leaves a research stuck.
 const BUDGET_MS = 40_000;
-const DAY = 86_400_000;
-const ymd = (d: Date) => d.toISOString().slice(0, 10);
-/** How many days back the X search window starts: 28 on the catch-up day, 0 (today only) after it. */
-export const windowDays = (d: Date) => (ymd(d) <= BACKFILL_DAY ? BACKFILL_DAYS : 0);
 const say = (m: string) => logActivity('x', m);
 
 // Supabase errors are plain objects, not Error instances; this keeps their message readable in alerts.
@@ -56,8 +46,7 @@ export async function runXSlice(jobId: string) {
     // Feature 060: queries are no longer seeded from a big plan. The weekly cycle (x-cycle.ts) adds them; winners run first (80%), trials get about 20%.
     const cutoff = new Date(now.getTime() - STALE_HOURS * 3_600_000).toISOString();
     const due = await pickDue(db, cutoff, QUERIES_PER_SLICE);
-    const from = ymd(new Date(now.getTime() - windowDays(now) * DAY));
-    await say(`X: ${due.length} searches ready for this round (${due.filter((d) => d.status === 'winner').length} winners, ${due.filter((d) => d.status === 'trial').length} trials). Window ${from} to ${ymd(now)}.`);
+    await say(`X: ${due.length} searches ready for this round (${due.filter((d) => d.status === 'winner').length} winners, ${due.filter((d) => d.status === 'trial').length} trials).`);
 
     for (const s of due) {
       halt = await haltReason(jobId);
@@ -75,8 +64,9 @@ export async function runXSlice(jobId: string) {
       const query = String(s.url).slice('x:query:'.length);
       let found = 0;
       try {
-        await say(`X search: ${query}`);
-        const r = await searchXPosts(query, from, ymd(now));
+        const { from, to } = xWindow(Number(s.tries ?? 0), now);
+        await say(`X search (${from} to ${to}): ${query}`);
+        const r = await searchXPosts(query, from, to);
         failRun = 0;
         searched += 1;
         credits += r.credits;
@@ -111,10 +101,9 @@ export async function runXSlice(jobId: string) {
           }
         }
         if (r.posts.length === 0) empty += 1;
-        const next = r.posts.length === 0 ? new Date(now.getTime() + (EMPTY_REST_HOURS - STALE_HOURS) * 3_600_000) : now;
         const nx = nextStatus((s.status ?? 'trial') as Status, Number(s.tries ?? 0), found);
         await db.from('sources').update({
-          leads_found: Number(s.leads_found ?? 0) + found, last_checked_at: next.toISOString(), status: nx.status, tries: nx.tries,
+          leads_found: Number(s.leads_found ?? 0) + found, last_checked_at: new Date().toISOString(), status: nx.status, tries: nx.tries,
           ...(found > 0 ? { last_found_at: now.toISOString() } : {}),
         }).eq('url', s.url);
         if (s.status !== nx.status) await say(`  query is now ${nx.status}: ${query}`);
