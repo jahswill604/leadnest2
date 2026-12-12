@@ -2,7 +2,7 @@ import { createAdminSupabase } from '@/lib/supabase/admin';
 import { buildLead } from './lead';
 import { parseRequestPage } from './parse';
 import { readSitemapUrls, newRequestUrls } from './sitemap';
-import { scrapeMarkdown } from './firecrawl';
+import { scrapeMarkdown, PageGoneError } from './firecrawl';
 import { isPaused, setPaused, haltReason } from './control';
 import { logActivity } from './activity';
 import { logEvent, type EventKind } from './events';
@@ -14,7 +14,8 @@ const ERROR_STREAK = 5;
 
 const fetchText = async (u: string) => (await fetch(u)).text();
 const errText = (e: unknown) => (e instanceof Error ? e.message : (e as { message?: string })?.message ?? String(e));
-const isGone = (e: unknown) => /Firecrawl (404|410)\b/.test(errText(e));
+// Feature 051: only a page that Firecrawl read and whose own status was 404 or 410 counts as deleted.
+const isGone = (e: unknown) => e instanceof PageGoneError;
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const short = (u: string) => {

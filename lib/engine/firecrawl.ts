@@ -2,6 +2,8 @@
 // Every call goes through post(), which uses the key pool (feature 033) and counts credits (feature 034).
 
 export class AllKeysSpentError extends Error {}
+/** Feature 051: thrown only when Firecrawl read the page and the page itself answered 404 or 410. */
+export class PageGoneError extends Error {}
 
 async function post(path: '/v1/scrape' | '/v2/scrape', body: unknown): Promise<Response> {
   const ks = await import('./key-state'); // loaded here so the helpers below stay testable without a database
@@ -31,12 +33,33 @@ async function count(source: 'websites' | 'social', credits: number) {
   }
 }
 
-export async function scrapeMarkdown(url: string, maxAgeMs = 3_600_000): Promise<string> {
+interface PageRead { status: number; body: string; markdown: string | null; pageStatus: number | null }
+
+async function readPage(url: string, maxAgeMs: number): Promise<PageRead> {
   const res = await post('/v1/scrape', { url, formats: ['markdown'], onlyMainContent: true, maxAge: maxAgeMs });
-  if (!res.ok) throw new Error(`Firecrawl ${res.status} for ${url}`);
+  if (!res.ok) {
+    const body = (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200);
+    return { status: res.status, body, markdown: null, pageStatus: null };
+  }
+  const json = (await res.json()) as { data?: { markdown?: string; metadata?: { statusCode?: number } } };
+  return { status: res.status, body: '', markdown: json.data?.markdown ?? '', pageStatus: json.data?.metadata?.statusCode ?? null };
+}
+
+const looksGone = (r: PageRead) => r.status === 404 || r.status === 410 || r.pageStatus === 404 || r.pageStatus === 410;
+
+/**
+ * Feature 051: a Firecrawl HTTP 404 is NOT proof the page is deleted (on 2026-12-12 live pages answered 404 to the
+ * engine and 540 of them were blacklisted). On a 404 or 410 the page is asked for once more as a live copy
+ * (maxAge 0), skipping any cached answer. Only the page's own status 404 or 410 in a successful read raises PageGoneError.
+ * Any other failure throws a normal error that carries Firecrawl's answer, so the live log shows the real cause.
+ */
+export async function scrapeMarkdown(url: string, maxAgeMs = 3_600_000): Promise<string> {
+  let r = await readPage(url, maxAgeMs);
+  if (looksGone(r)) r = await readPage(url, 0);
+  if (r.markdown === null) throw new Error(`Firecrawl ${r.status} for ${url}: ${r.body || 'no body'}`);
   await count('websites', 1);
-  const json = (await res.json()) as { data?: { markdown?: string } };
-  return json.data?.markdown ?? '';
+  if (r.pageStatus === 404 || r.pageStatus === 410) throw new PageGoneError(`Page answered ${r.pageStatus}: ${url}`);
+  return r.markdown;
 }
 
 // ---- X posts through Firecrawl Alexandria (feature 031) ----
