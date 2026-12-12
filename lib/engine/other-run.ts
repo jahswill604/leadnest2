@@ -1,5 +1,8 @@
 // Feature 063: other social platforms (Reddit, Instagram, TikTok, Facebook). The X winners' ask phrases are copied in as trials;
 // when fewer searches are due than a round needs, the AI writes more phrases like the winners, so the engine keeps trying until the day's credits end.
+// Feature 068: (1) a failing platform no longer aborts the others (Instagram's failures stopped TikTok and Facebook from ever running);
+// (2) a query that failed is marked as checked, so the same three queries are not retried every few seconds forever;
+// (3) rejected rows are written in one batch per search (an Instagram search now carries its comments as candidates).
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { buildLead } from './lead';
 import { screenLead } from './check-intent';
@@ -22,6 +25,7 @@ const PER_ROUND: Record<Platform, number> = { reddit: 3, instagram: 3, tiktok: 3
 const FB_MAX_PER_DAY = 3; // a Facebook search costs about 30 credits, so it is capped (owner can change this number)
 const FB_MIN_CREDITS = 150;
 const STALE_HOURS = 20;
+const FAIL_LIMIT = 3; // this many failed searches in a row skip the rest of that platform for this round
 const DAY = 86_400_000;
 const STRICT = /^"[^"]{3,40}" "(Port Harcourt|Portharcourt|Rivers State)"$/;
 const prefix = (p: Platform) => `${p}:query:`;
@@ -88,6 +92,21 @@ async function pickDue(db: Db, p: Platform, cutoff: string, size: number): Promi
   return added > 0 ? pull() : first;
 }
 
+/** Addresses already saved as leads or already rejected. Looked up in chunks so a long list never overflows the request address. */
+async function knownUrls(db: Db, urls: string[]): Promise<Set<string>> {
+  const seen = new Set<string>();
+  for (let i = 0; i < urls.length; i += 30) {
+    const part = urls.slice(i, i + 30);
+    const [a, b] = await Promise.all([
+      db.from('leads').select('source_url').in('source_url', part),
+      db.from('rejected_items').select('url').in('url', part),
+    ]);
+    for (const x of a.data ?? []) seen.add(x.source_url as string);
+    for (const x of b.data ?? []) seen.add(x.url as string);
+  }
+  return seen;
+}
+
 async function facebookRoom(db: Db): Promise<number> {
   const start = new Date(); start.setUTCHours(0, 0, 0, 0);
   const { count } = await db.from('sources').select('id', { count: 'exact', head: true }).eq('platform', 'facebook').eq('kind', 'query').gte('last_checked_at', start.toISOString());
@@ -99,7 +118,8 @@ export async function runOtherPlatforms(db: Db, jobId: string, deadline: number,
   const from = ymd(new Date(now.getTime() - DAY));
   const to = ymd(now);
   const cutoff = new Date(now.getTime() - STALE_HOURS * 3_600_000).toISOString();
-  let failRun = 0;
+  let okSearches = 0;
+  let failedPlatforms = 0;
   for (const p of PLATFORMS) {
     let size = PER_ROUND[p];
     if (p === 'facebook') size = Math.min(size, await facebookRoom(db));
@@ -108,6 +128,7 @@ export async function runOtherPlatforms(db: Db, jobId: string, deadline: number,
     try { due = await pickDue(db, p, cutoff, size); } catch (e) { await say(`${p}: could not read queries (${errText(e)})`); continue; }
     if (!due.length) continue;
     await say(`${p}: ${due.length} searches ready (${due.filter((d) => d.status === 'winner').length} winners).`);
+    let failRun = 0;
     for (const s of due) {
       if (await haltReason(jobId)) return 'halted';
       if (Date.now() > deadline) return 'time';
@@ -119,15 +140,13 @@ export async function runOtherPlatforms(db: Db, jobId: string, deadline: number,
         await say(`${p} search: ${query}`);
         const r = await searchPlatform(p, query, from, to);
         failRun = 0;
+        okSearches += 1;
         tally.searched += 1;
         tally.credits += r.credits;
         const urls = r.posts.map((x) => x.url);
-        const [a, b] = await Promise.all([
-          db.from('leads').select('source_url').in('source_url', urls),
-          db.from('rejected_items').select('url').in('url', urls),
-        ]);
-        const seen = new Set([...(a.data ?? []).map((x) => x.source_url as string), ...(b.data ?? []).map((x) => x.url as string)]);
+        const seen = await knownUrls(db, urls);
         let fresh = 0;
+        const rejects: { url: string; reason: string; job_id: string }[] = [];
         for (const item of r.posts) {
           if (seen.has(item.url)) continue;
           seen.add(item.url);
@@ -144,9 +163,10 @@ export async function runOtherPlatforms(db: Db, jobId: string, deadline: number,
             else await say(`UNCLEAR, waiting for you (${lead.intent_reason}): ${item.url}`);
           } else {
             tally.rejected += 1;
-            await db.from('rejected_items').insert({ url: item.url, reason: parsed.ok ? 'too weak or too old' : parsed.reason, job_id: jobId });
+            rejects.push({ url: item.url, reason: parsed.ok ? 'too weak or too old' : parsed.reason, job_id: jobId });
           }
         }
+        if (rejects.length) await db.from('rejected_items').insert(rejects);
         const nx = nextStatus((s.status ?? 'trial') as Status, Number(s.tries ?? 0), found);
         await db.from('sources').update({
           leads_found: Number(s.leads_found ?? 0) + found, last_checked_at: new Date().toISOString(), status: nx.status, tries: nx.tries,
@@ -158,9 +178,11 @@ export async function runOtherPlatforms(db: Db, jobId: string, deadline: number,
         if (e instanceof AllKeysSpentError) { await say('Other platforms stopped: every Firecrawl key is used up.'); return 'credits'; }
         failRun += 1;
         await say(`${p} search failed (${failRun} in a row): ${errText(e)}`);
-        if (failRun >= 3) return 'failed';
+        // A failed query rests like a checked one (tries and status stay), so it is not retried over and over in the same minute.
+        await db.from('sources').update({ last_checked_at: new Date().toISOString() }).eq('url', s.url);
+        if (failRun >= FAIL_LIMIT) { failedPlatforms += 1; await say(`${p}: ${FAIL_LIMIT} failures in a row, skipping it for this round.`); break; }
       }
     }
   }
-  return 'done';
+  return okSearches === 0 && failedPlatforms > 0 ? 'failed' : 'done';
 }
