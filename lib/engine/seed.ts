@@ -2,21 +2,28 @@ import type { createAdminSupabase } from '@/lib/supabase/admin';
 import { xQueries } from './queries';
 
 type Db = ReturnType<typeof createAdminSupabase>;
-export const SEED_PER_SLICE = 1000; // queries added to `sources` per slice, so a slice never writes tens of thousands of rows
+export const SEED_PER_SLICE = 1000; // rows written per database call, so one call never writes tens of thousands of rows
+// Feature 056: the old loose-keyword queries were deleted. Only quoted ask-phrase queries exist now.
+// Total quoted queries that should be in `sources`. The owner asked for 10,000 more on top of the first 1,000. Raise it to add more.
+export const SEED_TARGET = 11_000;
 // Feature 053: new cursor for the new query list (the old list used 'x:seed:cursor'). Set it to 0 to reseed; existing rows are kept.
 export const SEED_KEY = 'x:seed2:cursor';
 
-/** Adds the next batch of planned queries to `sources`. Rows that exist keep their counts. */
+/** Adds planned queries to `sources` until SEED_TARGET is reached. Rows that exist keep their counts. */
 export async function seedMoreQueries(db: Db): Promise<void> {
   const plan = xQueries();
+  const end = Math.min(SEED_TARGET, plan.length);
   const { data: cur } = await db.from('sources').select('leads_found').eq('url', SEED_KEY).maybeSingle();
-  const pos = Number(cur?.leads_found ?? 0);
-  if (pos >= plan.length) return;
-  const chunk = plan.slice(pos, pos + SEED_PER_SLICE);
-  const rows = chunk.map((q) => ({ url: `x:query:${q.query}`, platform: 'x', kind: 'query', niche: q.niche }));
-  const { error } = await db.from('sources').upsert(rows, { onConflict: 'url', ignoreDuplicates: true });
-  if (error) throw error;
-  const next = { url: SEED_KEY, platform: 'x', kind: 'cursor', niche: 'none', leads_found: pos + chunk.length };
-  const { error: e2 } = await db.from('sources').upsert(next, { onConflict: 'url' });
-  if (e2) throw e2;
+  let pos = Number(cur?.leads_found ?? 0);
+  if (pos >= end) return;
+  while (pos < end) {
+    const chunk = plan.slice(pos, Math.min(pos + SEED_PER_SLICE, end));
+    const rows = chunk.map((q) => ({ url: `x:query:${q.query}`, platform: 'x', kind: 'query', niche: q.niche }));
+    const { error } = await db.from('sources').upsert(rows, { onConflict: 'url', ignoreDuplicates: true });
+    if (error) throw error;
+    pos += chunk.length;
+    const next = { url: SEED_KEY, platform: 'x', kind: 'cursor', niche: 'none', leads_found: pos };
+    const { error: e2 } = await db.from('sources').upsert(next, { onConflict: 'url' });
+    if (e2) throw e2;
+  }
 }
