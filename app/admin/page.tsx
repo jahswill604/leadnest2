@@ -7,6 +7,7 @@ import { researchState } from '@/lib/engine/research';
 import { isStalled } from '@/lib/engine/research-calc';
 import { stopAllAction, stopJobAction, dismissAction } from './actions';
 import { ResearchPanel } from './research-panel';
+import { CreditPanel } from './credit-panel';
 import { LiveLog } from './live-log';
 import { LeadCounts } from './lead-counts';
 import { KeyStatus } from './key-status';
@@ -48,11 +49,13 @@ export default async function AdminPage() {
       <p className="adm-muted">Credits used today: {credits}. Leads stored: {leadCount.count ?? 0}.</p>
       {budget && (
         <p className="adm-muted">
-          Today's credit allowance: {budget.allowance}. Counted so far: {budget.spent.websites + budget.spent.social} (Market Square {budget.spent.websites}, X {budget.spent.social}).
+          Today's credit allowance: {budget.allowance}{budget.bonus > 0 ? ` (own ${budget.base} + extra ${budget.bonus})` : ''}. Counted so far: {budget.spent.websites + budget.spent.social} (Market Square {budget.spent.websites}, X {budget.spent.social}).
         </p>
       )}
 
       <KeyStatus />
+
+      {budget && <CreditPanel base={budget.base} bonus={budget.bonus} spent={budget.spent.websites + budget.spent.social} carry={budget.carry} />}
 
       <h2>Leads by category</h2>
       <LeadCounts />
