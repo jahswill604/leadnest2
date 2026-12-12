@@ -6,6 +6,7 @@ import { approveUnclearAction } from './actions';
 import { ScanButton } from './scan-button';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60; // the scan runs as a server action of this page
 export const metadata = { title: 'Unclear intent', robots: { index: false, follow: false } };
 
 type Row = { id: string; source_url: string; post_text: string; city: string | null; niche: string | null; intent_reason: string | null };
