@@ -55,7 +55,7 @@ export function CreditPanel({ base, bonus, spent, carry }: Props) {
         <button type="button" className="adm-btn adm-primary" disabled={!valid} onClick={add}>Add and continue research</button>
       </div>
       <p className="adm-muted">
-        Adding credits carries on the research where it stopped. Pages, posts and searches already done are skipped, so nothing is read or saved twice.
+        Adding credits carries on the research where it stopped. Pages and posts already read are never read or saved again, and searches done in the last 20 hours are skipped.
       </p>
       {bonus > 0 && (
         <>
