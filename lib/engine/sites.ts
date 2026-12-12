@@ -2,6 +2,8 @@
 // Website posts are saved only when the text holds a phone number (owner decision). Statuses: candidate -> trial (real) -> winner or retired; dead = not real.
 // Feature 065: the site search has the same strict shape as every other query: site:<domain> "phrase" "city". The phrase comes from the X winners,
 // the city rotates through CITY_FORMS, and only hits whose host is the site itself (or a subdomain) are read, each page once.
+// Feature 070c (owner: 1,000+ public sources): up to 125 AI-suggested sites per niche (8 niches), 4 sites searched and 4 candidates checked per round.
+// Sites found by the deep web search (deep-search.ts) arrive here as candidates with niche 'Discovered' and go through the same checks.
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { buildLead } from './lead';
 import { screenLead } from './check-intent';
@@ -17,8 +19,9 @@ import type { Tally, Outcome } from './other-run';
 type Db = ReturnType<typeof createAdminSupabase>;
 const SITE = 'web-site';
 const NICHES = ['Real estate', 'Cars', 'Phones and electronics', 'Fashion', 'Home services', 'Events', 'Food and catering', 'Business services'];
-const MAX_PER_NICHE = 10;
-const SITES_PER_ROUND = 2;
+const MAX_PER_NICHE = 125;
+const SITES_PER_ROUND = 4;
+const CANDIDATES_PER_ROUND = 4;
 const STALE_HOURS = 20;
 const PARKED = /domain (is )?for sale|buy this domain|this domain may be for sale|parked/i;
 const ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
@@ -69,7 +72,7 @@ async function askSites(niche: string, have: string[]): Promise<string[]> {
 async function refreshCandidates(db: Db): Promise<void> {
   const { data } = await db.from('sources').select('url, niche, status, generated_at').eq('platform', SITE).eq('kind', 'website');
   const all = data ?? [];
-  if (all.some((r) => r.generated_at && Date.now() - Date.parse(String(r.generated_at)) < 600_000)) return;
+  if (all.some((r) => r.generated_at && Date.now() - Date.parse(String(r.generated_at)) < 600_000 && r.niche !== 'Discovered')) return;
   const have = all.map((r) => String(r.url).replace('https://', ''));
   const count = (n: string) => all.filter((r) => r.niche === n && r.status !== 'dead').length;
   const niche = [...NICHES].sort((a, b) => count(a) - count(b))[0];
@@ -86,7 +89,7 @@ async function refreshCandidates(db: Db): Promise<void> {
 
 /** A suggested site must open and hold real content. Two failed reads in a row mark it dead. */
 async function verifyCandidates(db: Db, deadline: number): Promise<void> {
-  const { data } = await db.from('sources').select('url, tries').eq('platform', SITE).eq('kind', 'website').eq('status', 'candidate').limit(2);
+  const { data } = await db.from('sources').select('url, tries').eq('platform', SITE).eq('kind', 'website').eq('status', 'candidate').limit(CANDIDATES_PER_ROUND);
   for (const s of data ?? []) {
     if (Date.now() > deadline || (await creditsLeft('websites')) < 1) return;
     const tries = Number(s.tries ?? 0) + 1;
