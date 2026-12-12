@@ -1,9 +1,18 @@
 // Feature 063: public post search on other platforms through Firecrawl Alexandria (all four checked live on 2026-12-12).
 // Reddit 1 credit, Instagram reels 1, TikTok 1 (30 rows), Facebook 30 credits per search (anyapi, loose matching).
+// Feature 068: (1) a provider "not_found" answer means "no posts for this search", not a failure (Instagram answered 404 for every
+// empty search, which the engine counted as an error and retried forever). (2) Instagram reel captions are adverts, news and vlogs,
+// never personal requests; the real buyer signal is in the public comments under the reels, which come in the same answer for free.
 import { post, reportedCost } from './firecrawl';
 
 export type Platform = 'reddit' | 'instagram' | 'tiktok' | 'facebook';
-export interface OtherPost { url: string; text: string; name: string; profile: string; postedAt: string | null }
+export interface OtherPost {
+  url: string; text: string; name: string; profile: string; postedAt: string | null;
+  /** The search already tied this post to Port Harcourt (an Instagram comment under a Port Harcourt reel). */
+  cityKnown?: boolean;
+  /** Short note about where the text came from, added to the stored lead so the AI and the user see what was asked about. */
+  context?: string;
+}
 export const PLATFORM_COST: Record<Platform, number> = { reddit: 1, instagram: 1, tiktok: 1, facebook: 30 };
 
 type Obj = Record<string, unknown>;
@@ -25,6 +34,11 @@ export function findList(json: unknown, key: string, depth = 0): unknown[] {
   return [];
 }
 const rows = (json: unknown, key: string): Obj[] => findList(json, key).filter(isObj);
+
+/** True when the provider's error only says it found nothing (ScrapeCreators: {"code":"not_found","status":404}). */
+export function isEmptyAnswer(error: unknown): boolean {
+  return isObj(error) && (error.code === 'not_found' || Number(error.status) === 404);
+}
 
 export function redditPosts(json: unknown): OtherPost[] {
   return rows(json, 'posts').map((r) => {
@@ -58,12 +72,37 @@ export function tiktokPosts(json: unknown): OtherPost[] {
   }).filter((p) => p.url && p.text);
 }
 
+const PH_CAPTION = /port\s*-?\s*harcourt|portharcourt|\bphc\b|#ph\b|rivers state/i;
+const MIN_COMMENT_CHARS = 14; // "nice" or an emoji is not a request
+
+/**
+ * Instagram reels. Each reel gives its caption, then its public comments (same answer, no extra credit). A comment becomes a
+ * candidate only under a reel whose caption names Port Harcourt; the reel owner's own replies are skipped.
+ */
 export function instagramPosts(json: unknown): OtherPost[] {
-  return rows(json, 'reels').map((r) => {
+  const out: OtherPost[] = [];
+  for (const r of rows(json, 'reels')) {
     const o = isObj(r.owner) ? r.owner : {};
     const u = str(o.username);
-    return { url: str(r.url), text: str(r.caption), name: u, profile: u ? `https://www.instagram.com/${u}/` : '', postedAt: iso(r.taken_at) };
-  }).filter((p) => p.url && p.text);
+    const url = str(r.url);
+    const caption = str(r.caption);
+    out.push({ url, text: caption, name: u, profile: u ? `https://www.instagram.com/${u}/` : '', postedAt: iso(r.taken_at) });
+    if (!url || !PH_CAPTION.test(caption) || !Array.isArray(r.comments)) continue;
+    const base = url.endsWith('/') ? url : `${url}/`;
+    const note = `On ${u ? `@${u}'s` : 'a'} post: "${caption.replace(/\s+/g, ' ').trim().slice(0, 90)}"`;
+    for (const c of r.comments.filter(isObj)) {
+      const co = isObj(c.owner) ? c.owner : {};
+      const cu = str(co.username);
+      const text = str(c.text).replace(/\s+/g, ' ').trim();
+      const id = str(c.id);
+      if (!cu || cu === u || !id || text.length < MIN_COMMENT_CHARS) continue;
+      out.push({
+        url: `${base}c/${id}/`, text, name: cu, profile: `https://www.instagram.com/${cu}/`,
+        postedAt: iso(c.created_at), cityKnown: true, context: note,
+      });
+    }
+  }
+  return out.filter((p) => p.url && p.text);
 }
 
 function call(p: Platform, query: string, from: string, to: string) {
@@ -81,7 +120,15 @@ export async function searchPlatform(p: Platform, query: string, from: string, t
   if (!res.ok) throw new Error(`Firecrawl ${p} ${res.status}`);
   const json: unknown = await res.json();
   const first = findList(json, 'alexandria')[0];
-  if (isObj(first) && first.error) throw new Error(`${p}: ${JSON.stringify(first.error).slice(0, 160)}`);
+  if (isObj(first) && first.error) {
+    // Feature 068: "found no public page for this input" = an empty search. Count what it cost (usually 0) and carry on.
+    if (isEmptyAnswer(first.error)) {
+      const cost = reportedCost(json) ?? 0;
+      if (cost > 0) { try { await (await import('./budget')).recordCredits('social', cost); } catch (e) { console.error('credit count failed', e); } }
+      return { posts: [] as OtherPost[], credits: cost };
+    }
+    throw new Error(`${p}: ${JSON.stringify(first.error).slice(0, 160)}`);
+  }
   const credits = reportedCost(json) ?? PLATFORM_COST[p];
   try { await (await import('./budget')).recordCredits('social', credits); } catch (e) { console.error('credit count failed', e); }
   const posts = p === 'reddit' ? redditPosts(json) : p === 'facebook' ? facebookPosts(json) : p === 'tiktok' ? tiktokPosts(json) : instagramPosts(json);

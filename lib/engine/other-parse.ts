@@ -1,5 +1,6 @@
 // Feature 063: one post from another platform (or one text block from a website) to a ParsedLead.
 // It reuses the X rules (Port Harcourt, adverts, jobs, intent, freshness) by running the text through parseXPost.
+// Feature 068: an Instagram comment under a Port Harcourt reel already has its city (cityKnown), and the reel it answers is added as context.
 import { parseXPost, phoneInText } from './social';
 import type { ParseResult } from './types';
 import type { OtherPost, Platform } from './other-search';
@@ -10,14 +11,15 @@ const PHONE_REQUIRED: Record<Platform, boolean> = { reddit: true, instagram: fal
 
 export function parseOtherPost(platform: Platform, p: OtherPost, now: Date): ParseResult {
   if (!p.postedAt) return { ok: false, reason: 'no posted date' };
-  const r = parseXPost({ id: p.url, username: 'poster', url: p.url, text: p.text, created_at: p.postedAt }, now);
+  const r = parseXPost({ id: p.url, username: 'poster', url: p.url, text: p.text, created_at: p.postedAt }, now, { cityKnown: p.cityKnown });
   if (!r.ok) return r;
+  const withNote = p.context ? { ...r.lead, text: `${r.lead.text} (${p.context})`, title: `${r.lead.title} (${p.context})` } : r.lead;
   if (PHONE_REQUIRED[platform]) {
-    const phone = phoneInText(r.lead.text);
-    return phone ? { ok: true, lead: { ...r.lead, platform: SITE[platform], contact: phone, contactKind: 'phone' } } : { ok: false, reason: 'no phone number' };
+    const phone = phoneInText(withNote.text);
+    return phone ? { ok: true, lead: { ...withNote, platform: SITE[platform], contact: phone, contactKind: 'phone' } } : { ok: false, reason: 'no phone number' };
   }
   if (!p.profile) return { ok: false, reason: 'no poster profile' };
-  return { ok: true, lead: { ...r.lead, platform: SITE[platform], contact: p.profile, contactKind: 'profile' } };
+  return { ok: true, lead: { ...withNote, platform: SITE[platform], contact: p.profile, contactKind: 'profile' } };
 }
 
 /** A text block from a public website page. Needs a phone number. The page date is unknown, so the day it was found is used. */

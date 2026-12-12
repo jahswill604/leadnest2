@@ -6,8 +6,10 @@ export const HOT_LINE = 50; // age 0 to 7 days and score >= 50 is hot
 export const WARM_LINE = 45; // below this a lead is cold
 export const MIN_COLD_SCORE = 50; // feature 021: cold leads need this to be stored
 
+// Feature 068: also "looking to", "in search of", "can anyone / does anybody", "any good <vendor>", "suggest", "link me", "where to get".
+// "no clear request" was the top X rejection (126 posts in 24 hours); the judgeIntent rules in intent.ts still decide if it is a real ask.
 const ACTION =
-  /\b(looking for|need|needs|wanted?|searching for|where (can|do) i|who (sells|can|does)|anyone (selling|who|know)|recommend|help me|please help|to buy|buy|hire|rent|repair|fix|price of|how much)\b/i;
+  /\b(looking for|looking to|in search of|in need of|need|needs|wanted?|searching for|where (can|do) i|where to (get|find|buy|rent|hire)|who (sells|can|does|has|offers)|anyone (selling|who|know)|(can|does|is there) (any ?one|anybody|someone|somebody)|any (good |reliable |trusted |affordable )?(vendors?|plugs?|suppliers?|dealers?|mechanics?|plumbers?|electricians?|caterers?|photographers?|designers?|tailors?|barbers?|technicians?|lawyers?|agents?)|recommend|suggest|link me|help me|please help|to buy|buy|hire|rent|repair|fix|price of|how much)\b/i;
 const URGENT =
   /\b(urgent|urgently|asap|immediately|today|tonight|right now|as soon as possible|this week|tomorrow)\b/i;
 
