@@ -17,6 +17,18 @@ const fetchText = async (u: string) => (await fetch(u)).text();
 // A deleted page (404 or 410) is not an engine fault: save it as rejected and move on.
 const isGone = (e: unknown) => /Firecrawl (404|410)\b/.test(e instanceof Error ? e.message : String(e));
 
+// Feature 038: one gentle plain request (no Firecrawl credit) to see if the page is already deleted.
+// Any other answer, an error or a timeout means "not known to be dead", so the page is scraped as before.
+async function isDeadPage(url: string): Promise<boolean> {
+  try {
+    const res = await fetch(url, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(8000) });
+    return res.status === 404 || res.status === 410;
+  } catch {
+    return false;
+  }
+}
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 async function allValues(table: 'leads' | 'rejected_items', col: 'source_url' | 'url') {
   const db = createAdminSupabase();
   const out = new Set<string>();
@@ -59,6 +71,12 @@ export async function runMarketSquareSlice(existingJobId?: string) {
     for (const url of urls) {
       halt = await haltReason(jobId); // owner pressed Pause or Stop
       if (halt) break;
+      await pause(300); // gentle on Market Square
+      if (await isDeadPage(url)) {
+        rejected += 1; // free: deleted pages cost no credit and are never fetched again
+        await db.from('rejected_items').insert({ url, reason: 'page gone (404 or 410)', job_id: jobId });
+        continue;
+      }
       if ((await creditsLeft('websites')) <= 0) {
         outOfBudget = true;
         break;

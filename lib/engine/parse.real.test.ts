@@ -16,8 +16,15 @@ const abujaJob = real('HR & recruitment', 'Abuja', 'Hiring an active content cre
 const ph = real('Fashion & beauty', 'Port Harcourt', 'Looking for where to buy 15% azelaic acid in Port Harcourt.', 'nomsae_', '2131088744140636657', '2026-12-10T18:08:00.000Z');
 const phJob = real('HR & recruitment', 'Port Harcourt', 'Hiring an active content creator in Port Harcourt.', 'IamKellyJoe', '2131063989480386998', '2026-12-10T16:30:00.000Z');
 
-test('real layout: Lagos page is rejected as not Port Harcourt', () => {
-  assert.deepEqual(parseRequestPage(URL, lagos, NOW), { ok: false, reason: 'not Port Harcourt' });
+test('real layout: Lagos page is kept with its real city (feature 038)', () => {
+  const r = parseRequestPage(URL, lagos, NOW);
+  assert.ok(r.ok);
+  if (!r.ok) return;
+  assert.equal(r.lead.city, 'Lagos');
+  const row = buildLead(r.lead, NOW);
+  assert.ok(row);
+  assert.equal(row.city, 'Lagos');
+  assert.equal(row.area, 'Lagos');
 });
 
 test('real layout: HR and recruitment is a job post', () => {
