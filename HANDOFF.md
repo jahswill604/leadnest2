@@ -46,7 +46,7 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 - Firecrawl agent runs cost credits: set `maxCredits`, and do not rerun a search that already ran. A plain scrape costs 1 credit.
 - The lead engine uses plain code, not AI, for parsing, filtering, scoring and dedupe.
 - **Exception (owner, 2026-12-11): for the lead engine, lead quantity and quality beat saving Firecrawl credits.** No daily credit cap. Skip only what is certainly useless.
-- **Firecrawl limit (owner, 2026-12-11): the limit resets every 12 hours.** If a run hits the limit, run again after 12 hours. If it still shows the limit, wait 1 more hour and try again. It will work after that.
+- **Firecrawl credits (checked against docs.firecrawl.dev/billing, 2026-12-11):** the free plan gives 1,000 credits per MONTH (monthly reset, no rollover), 10 requests per minute on scrape, map and search, no pay-as-you-go; at zero, requests return HTTP 402 until the reset. Paid plans: Hobby 5,000, Standard 100,000, Growth 500,000, Scale 1,000,000 credits a month. Search is 2 credits per 10 results; a scrape is 1; an x.com post or profile lookup is 5 per the billing page (the Alexandria X search cost is unverified). The owner first thought the limit resets every 12 hours; that does not match the docs, so **do not code or plan any 12-hour rule.** His plan is not known yet; ask.
 
 ## 5. Status snapshot
 
@@ -64,7 +64,7 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 | Social connect and notifications | Not started |
 | Production launch | Not started |
 
-**Next step:** (1) owner sets `ADMIN_USER_IDS` and checks `/admin`. (2) Chunk 27: `vercel.json` cron plus limit aware auto-resume (when Firecrawl says the limit is hit, pause with the reason, resume by itself after 13 hours). With 8 queries per slice a full pass of 96,000 takes months, so also raise the slices per hour or run searches in parallel (see feature 032, honest numbers). (3) Facebook excerpt parser (note 030, item 4), then source discovery and website batches per niche using `plan('web')`. (4) Per-job Restart on `/admin`. (5) Relabel by age (chunk 28). (6) Owner message by email or phone when the engine pauses (needs the owner to choose a channel).
+**Next step:** (1) owner tells the AI his Firecrawl plan and sets `ADMIN_USER_IDS`, then checks `/admin`. (2) Chunk 27: `vercel.json` cron plus credit aware running: on HTTP 402 or a credit alarm pause with the reason "Firecrawl credits used up" and wait for the owner (credits come back at the monthly reset or after an upgrade); add a monthly credit budget for the engine sized to his plan so it spends the best queries first. With 8 queries per slice a full pass of 96,000 takes months, so also raise the slices per hour or run searches in parallel (see feature 032, honest numbers). (3) Facebook excerpt parser (note 030, item 4), then source discovery and website batches per niche using `plan('web')`. (4) Per-job Restart on `/admin`. (5) Relabel by age (chunk 28). (6) Owner message by email or phone when the engine pauses (needs the owner to choose a channel).
 
 ## 6. Owner-only open tasks
 
@@ -79,13 +79,14 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 9. Optional: courtesy email to support@shopeen.com saying LeadNest reads its public request pages once a day.
 10. Decide on leads with niche `Other` (add niches such as Beauty and wellness, Pets, Gifts, or leave them out) and whether the 2 held health posts may be added (feature 020).
 11. Confirm the cold quality line (built at 50, rule said 30) and whether a lead exactly 28 days old should still show (feature 021).
+12. Tell the AI which Firecrawl plan he is on (free, Hobby, Standard...). If a limit clears after 12 hours, check the dashboard (firecrawl.dev/app, API keys page) for a per day key spend limit or a rate limit.
 
 ## 7. Known issues and risks
 
 - Still unverified on real pages: the BUDGET format, the exact way a Port Harcourt page writes its city, and whether the sitemap has `lastmod`. Verified in 026: URL pattern `/requests/x-<id>/<slug>`, `Category · City` line, `LOCATION **x**`, `POSTED **ISO**`, the X link, and `HR & recruitment` for job posts.
 - Market Square is nationwide. The 12 newest requests on the home page included none from Port Harcourt, so most scraped pages will be rejected. The runner does not pre-filter by slug yet.
 - Firecrawl may return cached copies; `firecrawl.ts` sends a 1 hour `maxAge`.
-- X search cost per call is unknown: Firecrawl docs say 30 credits, the tool showed 3. `scrape_jobs.credits_used` of the first live run shows the truth. The X slice alarm is 300 credits. **96,000 queries x 3 credits = about 288,000 credits per full pass (about 2.9 million at 30). At 8 queries per slice and one slice every 30 minutes (about 384 a day) one pass takes months; productive queries run first so the best ones repeat daily.**
+- X search cost per call is unverified: the billing page says 5 credits for an x.com post or profile lookup, a third-party article said 30, the tool once showed 3. `scrape_jobs.credits_used` of the first live run shows the truth. The X slice alarm is 300 credits. **At 5 credits, 96,000 queries are about 480,000 credits per full pass. At 8 queries per slice and one slice every 30 minutes (about 384 a day) one pass takes months; productive queries run first so the best ones repeat daily. The free plan has only 1,000 credits a month.**
 - `app/api/engine/run` has `maxDuration` 60 seconds; a slice of 20 sequential scrapes may run longer on a Hobby plan. Watch the first live run (feature 028).
 - Chunks 24 and 25 were built by two agents and the second overwrote the first. Fixed in 025. Note `023-lead-engine-library.md` is out of date; follow 022 (engine) and 025, 026.
 - Clerk dev secret key is in `.env.production` in a public repo (6.1).
@@ -107,7 +108,7 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 
 ## 8. OWNER DECISIONS: removed things and changed rules (read before building)
 
-**REMOVED, DO NOT BUILD:** the onboarding step "Tell us about your business" (budget range, what they sell, business name). Never add it back, never save `budget_min`, `budget_max`, `sells` or `business_name`.
+**REMOVED, DO NOT BUILD:** the onboarding step "Tell us about your business" (budget range, what they sell, business name). Never add it back, never save `budget_min`, `budget_max`, `sells` or `business_name`. Also removed: any 12-hour Firecrawl reset rule (it does not match Firecrawl's docs).
 
 **CHANGED RULES (owner), these replace anything older:**
 1. **Storage window is 28 days.** Leads are deleted after 28 days (a daily database job does this). No freshness choice anywhere (no 14 or 7 day options in onboarding, settings or filters).
@@ -117,7 +118,7 @@ The owner pays for AI usage. Spend as little as possible without lowering qualit
 5. **CONTACT RULE (updated 2026-12-11).** Facebook, Instagram, TikTok and X: the poster's profile link is enough (contact field); also list a phone number written in the post. Reddit and similar social or forum sites, and all public websites: list ONLY if the post has a direct contact (phone, WhatsApp or email); otherwise do not list. Market Square requests marked 'From X' count as social (contact = `https://x.com/<handle>`). Never look up or borrow a contact from elsewhere.
 6. **Owner brief for searches (2026-12-11):** search social media (posts, comments, reels, X) and public websites; list post content, intent, date and profile; Port Harcourt only; the owner's skill file is a guide, his instructions win; ask him when unclear.
 7. **BATCH ENGINE (owner, 2026-12-11).** Port Harcourt only for now. Work in batches per niche: social media first (all platforms: Facebook, Instagram, TikTok, X, Reddit and any other where people post), then public websites (1,000+ sources per niche), then the next niche; 2 or 3 jobs at once. Quality over credits: search to discover, scrape to read, scan comments (also under posts not about the niche); skip only what is certainly useless (already seen, clearly another city, job post) and keep a reason for every rejection; no daily credit cap. The `sources` list grows with every run; EVERY source is searched every cycle, sources with more leads first and quiet ones last. **PUBLIC content only: never log in, never read private pages or groups, never auto-join groups.** Owner control: the engine pauses itself on an alarm and alerts the owner; the owner chooses Pause, Resume or Stop on `/admin`; nothing is deleted. Later (Phase 8): users connect their OWN pages through an official connector; leads from a user's own page are shown only to that user.
-8. **QUERY VOLUME (owner, 2026-12-11).** Short queries: 10,000+ per niche, for social search, public page search and every other search; more are generated for each new state added later (feature 032: add a `PLACES` entry). Firecrawl's limit resets every 12 hours (see section 4).
+8. **QUERY VOLUME (owner, 2026-12-11).** Short queries: 10,000+ per niche, for social search, public page search and every other search; more are generated for each new state added later (feature 032: add a `PLACES` entry).
 Details: features `011`, `012`, `013`, `014`, `018`, `019`, `020`, `021`, `027`, `028`, `030`, `031`, `032`.
 
 ## 9. (reserved)
