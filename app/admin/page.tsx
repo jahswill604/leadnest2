@@ -2,22 +2,28 @@ import { requireAdmin } from '@/lib/admin';
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { pauseState } from '@/lib/engine/control';
 import { openEvents } from '@/lib/engine/events';
+import { budgetLeft } from '@/lib/engine/budget';
+import { researchState } from '@/lib/engine/research';
 import { pauseAction, resumeAction, stopAllAction, stopJobAction, dismissAction } from './actions';
+import { ResearchPanel } from './research-panel';
 import './admin.css';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60; // the Run research button calls steps from this page; each step needs up to a minute
 export const metadata = { title: 'Engine control', robots: { index: false, follow: false } };
 
 export default async function AdminPage() {
   await requireAdmin();
   const db = createAdminSupabase();
   const today = new Date().toISOString().slice(0, 10);
-  const [state, events, jobs, todays, leadCount] = await Promise.all([
+  const [state, events, jobs, todays, leadCount, research, budget] = await Promise.all([
     pauseState(),
     openEvents(),
     db.from('scrape_jobs').select('id, niche, batch, status, checked, saved, rejected, credits_used, created_at').order('created_at', { ascending: false }).limit(10),
     db.from('scrape_jobs').select('credits_used').gte('created_at', today),
     db.from('leads').select('id', { count: 'exact', head: true }),
+    researchState(),
+    budgetLeft().catch(() => null),
   ]);
   const credits = (todays.data ?? []).reduce((n, r) => n + (r.credits_used ?? 0), 0);
 
@@ -25,9 +31,24 @@ export default async function AdminPage() {
     <main className="container adm">
       <h1>Engine control</h1>
       <p className={state.paused ? 'adm-state adm-paused' : 'adm-state adm-running'}>
-        {state.paused ? `Paused. ${state.pause_reason ?? ''}` : 'Running. The daily run will go ahead.'}
+        {state.paused ? `Paused. ${state.pause_reason ?? ''}` : 'Running. Research starts when you press the button, or by itself if Automatic is on.'}
       </p>
       <p className="adm-muted">Credits used today: {credits}. Leads stored: {leadCount.count ?? 0}.</p>
+      {budget && (
+        <p className="adm-muted">
+          Today's credit allowance: {budget.allowance}. Counted so far: {budget.spent.websites + budget.spent.social} (Market Square {budget.spent.websites}, X {budget.spent.social}).
+        </p>
+      )}
+
+      <h2>Research</h2>
+      <ResearchPanel
+        auto={research.auto_mode}
+        active={research.research_active}
+        finishedAt={research.research_finished_at}
+        steps={research.research_steps}
+        credits={research.research_credits}
+        note={research.research_note}
+      />
 
       <div className="adm-row">
         {state.paused ? (
