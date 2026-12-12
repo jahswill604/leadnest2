@@ -1,11 +1,23 @@
 // Feature 047: clear-intent gate. A lead must be a real person asking to buy, hire, rent or find something.
 // Plain code, no AI (rule 21). Adverts, replies, opinions, essays and memes are rejected with a reason.
+// Feature 049: fixed the trailing \b bug that made "Price:" and "Size:" never match, and added announcements,
+// testimonials, marketing questions and WhatsApp-link adverts (the Stevia, SATL and "trustworthy plug" posts).
 export type Intent = { ok: true } | { ok: false; reason: string };
 
 const MAX_WORDS = 100;
 
 // Seller or business voice: someone offering, not asking.
-const SELLER = /\b(place (an? )?orders?|order now|dm (me |us )?(to|for) (order|book)|call\s*\/?\s*whatsapp|call or whatsapp|whatsapp (us|me)|book (now|today|your)|we (can|will|do) (supply|source|deliver|make|fix|install|offer|provide|get you|help you|bake|sell|handle|repair|tell you)|we (offer|provide|supply|sell|deliver|bake|are (a|an|into))|i (can|will) (make|supply|deliver|bake|sell|get you)|i (bake|create|sell|supply)\b|our (services?|team|shop|store|products?)|price\s*:|size\s*:|flavou?r\s*:|(show|support) my (small )?business|link in bio|click the link|follow us|delighted to|now (available|open|selling)|available (now|for|at|in))\b/i;
+const SELLER = /\b(place (an? )?orders?|order now|dm (me |us )?(to|for) (order|book)|call\s*\/?\s*whatsapp|call or whatsapp|whatsapp (us|me)|book (now|today|your)|we (can|will|do) (supply|source|deliver|make|fix|install|offer|provide|get you|help you|bake|sell|handle|repair|tell you)|we (offer|provide|supply|sell|deliver|bake|are (a|an|into))|i (can|will) (make|supply|deliver|bake|sell|get you)|i (bake|create|sell|supply)\b|our (services?|team|shop|store|products?)|(show|support) my (small )?business|link in bio|click the link|follow us|delighted to|now (available|open|selling)|available (now|for|at|in))\b/i;
+// Field labels of an advert. Kept apart from SELLER because a trailing \b after ":" never matches.
+const SELLER_FIELDS = /\b(price|size|flavou?r|delivery fee)\s*:/i;
+// WhatsApp order links and "Dm/Whatsapp" call-to-action lines.
+const SELLER_LINKS = /wa\.me\/|api\.whatsapp\.com|whatsapp\.com\/send|\bdm\s*\/\s*whats?app\b/i;
+// A seller talking to the crowd ("Are you looking for a sugar substitute?").
+const MARKETING = /\bare you (looking|searching|in need|tired|struggling|planning|in the market)\b|\bis (a|an) [^.?!]{0,60}\b(made for|designed for|perfect for|ideal for)\b|\bgrab yours\b/i;
+// A business announcing itself.
+const ANNOUNCE = /\b(proud|excited|happy|pleased|thrilled|delighted) to (announce|share|inform|introduce|unveil)\b|\bwe (started|began|launched|opened)\b|\bgrand opening\b|\bis finally in\b/i;
+// Praise for a seller or a thank-you post, not a request.
+const TESTIMONIAL = /\bi must (sincerely )?commend\b|\bexcellent customer (experience|service)\b|\bhighly recommended?\b|\bi (ordered|bought|got) [^.?!]{0,40}\bfrom (him|her|them)\b|\bpatronize\b|\btrustworthy (plug|vendor|seller)\b|\bshout ?out to\b/i;
 // Talking about people in general, not asking for oneself.
 const GENERAL = /\b(most people|many people|people (are|who)|hard to give|exact count|recent searches|according to)\b/i;
 // A reply or advice written to someone else.
@@ -35,7 +47,10 @@ export function judgeIntent(raw: string): Intent {
   const no = (reason: string): Intent => ({ ok: false, reason });
   if (words(text) > MAX_WORDS) return no('too long: reads like an essay or an advert');
   if ((text.match(/ \.\.\. /g) ?? []).length >= 2) return no('joined excerpts, not one full post');
-  if (SELLER.test(text)) return no('seller or business advert');
+  if (SELLER.test(text) || SELLER_FIELDS.test(text) || SELLER_LINKS.test(text)) return no('seller or business advert');
+  if (MARKETING.test(text)) return no('seller marketing to the crowd');
+  if (ANNOUNCE.test(text)) return no('business announcement');
+  if (TESTIMONIAL.test(text)) return no('praise or thank-you, not a request');
   if (GENERAL.test(text)) return no('general comment, not a request');
   if (ADVICE.test(text)) return no('a reply or advice, not a request');
   if (HYPOTHETICAL.test(text)) return no('opinion or story, not a request');

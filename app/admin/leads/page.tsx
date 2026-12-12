@@ -25,11 +25,16 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   let query = db.from('leads').select('id, source, source_url, post_text, contact, niche, area, score, posted_at').order('posted_at', { ascending: false }).limit(400);
   if (niche) query = query.eq('niche', niche);
   if (q) query = query.ilike('post_text', `%${q.replace(/[%_,()]/g, ' ')}%`);
-  const [{ data, error }, total, other] = await Promise.all([
+  const [{ data, error }, total, other, blocked] = await Promise.all([
     query,
     db.from('leads').select('id', { count: 'exact', head: true }),
     db.from('leads').select('id', { count: 'exact', head: true }).eq('niche', 'Other'),
+    db.from('deleted_leads').select('source_url', { count: 'exact', head: true }),
   ]);
+  // Feature 049: the admin total and the number a user sees differ by exactly the leads in category Other,
+  // because the sign-up form has no Other category, so no user can pick it.
+  const stored = total.count ?? 0;
+  const hidden = other.count ?? 0;
 
   const now = new Date();
   const rows = ((data ?? []) as Lead[])
@@ -47,7 +52,9 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   return (
     <main className="container adm">
       <h1>Leads</h1>
-      <p className="adm-muted">{total.count ?? 0} leads stored in all, {other.count ?? 0} of them in category Other (the app may not show Other to users). Showing the newest {rows.length} that match.</p>
+      <p className="adm-muted">
+        {stored} leads stored. {stored - hidden} can be shown to users (a user also only sees the categories they chose). {hidden} are in category Other: the sign-up form has no Other category, so no user can see them. {blocked.count ?? 0} deleted posts are blocked from coming back. Showing the newest {rows.length} that match.
+      </p>
       <QualityCheck />
 
       <form method="get" className="adm-search">
@@ -74,7 +81,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           <p>
             <span className={`adm-badge adm-${l.label}`}>{l.label}</span>{' '}
             <strong>{l.niche ?? 'Other'}</strong>
-            <span className="adm-muted"> / {l.area ?? 'Port Harcourt'} / score {l.score} / {l.age === 0 ? 'today' : `${l.age} day${l.age === 1 ? '' : 's'} old`}</span>
+            <span className="adm-muted"> / {l.area ?? 'Port Harcourt'} / score {l.score} / {l.age === 0 ? 'today' : `${l.age} day${l.age === 1 ? '' : 's'} old`}{!l.niche || l.niche === 'Other' ? ' / hidden from users (Other)' : ''}</span>
           </p>
           <p className="adm-clip">{l.post_text}</p>
           <p className="adm-muted">Contact: {l.contact} / {l.source}</p>

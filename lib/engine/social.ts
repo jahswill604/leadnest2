@@ -9,6 +9,8 @@ const PH = /port\s*harcourt|\bPH\b|\bphc\b|rumuokoro|rumuola|rumuomoi|trans[\s-]
 // Agents, brands and job posts: not real individuals asking (rule 8.8).
 const PROMO = /\b(my|our) clients?\b|\bwe (offer|provide|sell|deliver|supply|are (a|an|into))\b|\bnow (available|open|selling)\b|\bavailable (for|at|in)\b|\bcontact us\b|\b(dm|whatsapp|call|message) us\b|\bpromo\b|\bdiscount\b|\bgiveaway\b/i;
 const JOB = /\b(hiring|vacanc(y|ies)|job opening|we are recruiting|apply now)\b/i;
+// Feature 049: AI assistants answer people on X (for example @grok); an answer is never a lead.
+const BOT = /^(grok|chatgpt|metaai|meta_ai|perplexity_ai|askperplexity|geminiapp|claudeai)$/i;
 const BUDGET = /(?:₦|\bN)\s?\d[\d,.]*\s?(?:k|m|million)?(?:\s*(?:-|to)\s*(?:₦|N)?\s?\d[\d,.]*\s?(?:k|m|million)?)?|\bbudget(?: is| of)?\s*:?\s*[^\n.]{1,40}/i;
 const PHONE = /(?:\+?234[\s-]?|0)[789][01]\d[\s-]?\d{3}[\s-]?\d{4}/;
 
@@ -17,6 +19,7 @@ export function parseXPost(p: XPost, now: Date): ParseResult {
   const no = (reason: string): ParseResult => ({ ok: false, reason });
   const text = p.text.replace(/\s+/g, ' ').trim();
   if (/^RT @/.test(text)) return no('repost');
+  if (BOT.test(p.username)) return no('AI or bot account');
   if (JOB.test(text)) return no('job post');
   if (PROMO.test(text)) return no('agent, brand or advert');
   if (!PH.test(text)) return no('not Port Harcourt');
