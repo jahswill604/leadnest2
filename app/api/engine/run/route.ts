@@ -1,5 +1,6 @@
 import { NextResponse, after } from 'next/server';
 import { autoTick, chainStep } from '@/lib/engine/research';
+import { cycleTick } from '@/lib/engine/x-cycle';
 
 export const maxDuration = 60; // covers the background step that runs after the answer
 
@@ -23,6 +24,10 @@ export async function GET(req: Request) {
     });
     return NextResponse.json({ accepted: true }, { status: 202 });
   }
+  // Feature 060: the weekly X query cycle advances on the heartbeat (one small step), whatever the research mode is.
+  after(async () => {
+    await cycleTick();
+  });
   const tick = await autoTick();
   if (!tick.ran) return NextResponse.json(tick);
   after(async () => {

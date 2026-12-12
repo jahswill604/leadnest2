@@ -2,8 +2,11 @@ import { requireAdmin } from '@/lib/admin';
 import { pauseState } from '@/lib/engine/control';
 import { researchState } from '@/lib/engine/research';
 import { EngineSwitches } from './engine-switches';
+import { cycleRow, cycleStats } from '@/lib/engine/x-cycle';
+import { CyclePanel } from './cycle-panel';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60; // the query cycle runs as server actions of this page
 export const metadata = { title: 'Settings', robots: { index: false, follow: false } };
 
 // Names only. Values are never read out or shown.
@@ -14,6 +17,7 @@ const CHECKS: { name: string; why: string; any?: string[] }[] = [
   { name: 'FIRECRAWL_API_KEY', why: 'Older single Firecrawl key, kept as the last fallback', any: ['FIRECRAWL_API_KEYS', 'FIRECRAWL_API_KEY'] },
   { name: 'ENGINE_TRIGGER_SECRET', why: 'Lets the daily trigger start the engine (this or CRON_SECRET)', any: ['ENGINE_TRIGGER_SECRET', 'CRON_SECRET'] },
   { name: 'CRON_SECRET', why: 'Lets Vercel cron start the engine (this or ENGINE_TRIGGER_SECRET)', any: ['ENGINE_TRIGGER_SECRET', 'CRON_SECRET'] },
+  { name: 'GROQ_API_KEY', why: 'AI intent check, the listed-leads scan and the weekly X query cycle' },
   { name: 'ADMIN_USER_IDS', why: 'Who may open this admin area' },
 ];
 
@@ -27,7 +31,7 @@ const LINKS = [
 
 export default async function SettingsPage() {
   await requireAdmin();
-  const [state, research] = await Promise.all([pauseState(), researchState()]);
+  const [state, research, cycle, stats] = await Promise.all([pauseState(), researchState(), cycleRow(), cycleStats()]);
   const set = (n: string) => Boolean(process.env[n]?.trim());
   const admins = (process.env.ADMIN_USER_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean).length;
   const commit = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7);
@@ -38,6 +42,9 @@ export default async function SettingsPage() {
 
       <h2>Engine switches</h2>
       <EngineSwitches auto={research.auto_mode} paused={state.paused} pauseReason={state.pause_reason} />
+
+      <h2>X queries</h2>
+      <CyclePanel stats={stats} enabled={cycle.enabled} running={cycle.phase === 'running'} left={cycle.todo.length} lastRun={cycle.last_run_at} note={cycle.note} />
 
       <h2>Vercel variables</h2>
       <div className="adm-card">
