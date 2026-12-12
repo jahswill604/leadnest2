@@ -113,7 +113,8 @@ export async function searchXPosts(query: string, fromDate: string, toDate: stri
   await count('social', cost);
   const posts = findPosts(json);
   // When nothing is found, keep a short hint of the response shape so the live log can show it.
-  const shape = posts.length || !isObj(json) ? '' : `response keys: ${Object.keys(json).join(', ')}${isObj(json.data) ? ` / data: ${Object.keys(json.data).join(', ')}` : ''}`;
+  // Owner request 2026-12-12: also the first 300 characters of what Firecrawl actually answered, to see why a search is empty.
+  const shape = posts.length || !isObj(json) ? '' : `response keys: ${Object.keys(json).join(', ')}${isObj(json.data) ? ` / data: ${Object.keys(json.data).join(', ')}` : ''} / body: ${JSON.stringify(isObj(json.data) ? (json.data.alexandria ?? json.data) : json).slice(0, 300)}`;
   return { posts, credits: cost, shape };
 }
 
