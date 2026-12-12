@@ -2,21 +2,19 @@ import { createAdminSupabase } from '@/lib/supabase/admin';
 import { buildLead } from './lead';
 import { screenLead } from './check-intent';
 import { parseRequestPage } from './parse';
-import { readSitemapUrls, newRequestUrls } from './sitemap';
+import { listMarketSquare } from './ms-list';
 import { scrapeMarkdown, PageGoneError } from './firecrawl';
 import { isPaused, setPaused, haltReason } from './control';
 import { creditsLeft } from './budget';
 import { logActivity } from './activity';
 import { logEvent, type EventKind } from './events';
 
-const SITEMAP = 'https://marketsquare.africa/sitemap.xml';
 export const SLICE_PAGES = 12; // small enough to finish inside 60 seconds; the server chains the next slice
 const CREDIT_ALARM = 100;
 const ERROR_STREAK = 5;
 // Feature 053: stop starting new pages after this long, so the step always ends before the 60 second limit and never leaves a research stuck.
 const BUDGET_MS = 40_000;
 
-const fetchText = async (u: string) => (await fetch(u, { signal: AbortSignal.timeout(15_000) })).text();
 const errText = (e: unknown) => (e instanceof Error ? e.message : (e as { message?: string })?.message ?? String(e));
 // Feature 051: only a page that Firecrawl read and whose own status was 404 or 410 counts as deleted.
 const isGone = (e: unknown) => e instanceof PageGoneError;
@@ -46,7 +44,7 @@ async function knownUrls() {
   return out;
 }
 
-/** One slice of Market Square. Every page read is kept in market_listings; matches also become leads. New pages are read once. Feature 068a: it stops when its share of today's credits is used up (budget-calc WEBSITES_SHARE), so it cannot starve the X and other-platform searches. */
+/** One slice of Market Square. Every page read is kept in market_listings; matches also become leads. New pages are read once. Feature 068a: it stops when its share of today's credits is used up (budget-calc WEBSITES_SHARE), so it cannot starve the X and other-platform searches. Feature 070a: the list comes from ms-list.ts (sitemap with Firecrawl fallback, newest first, every count logged). */
 export async function runMarketSquareSlice(existingJobId?: string) {
   if (await isPaused()) return { ran: false, why: 'paused' };
   const db = createAdminSupabase();
@@ -73,11 +71,11 @@ export async function runMarketSquareSlice(existingJobId?: string) {
       await say("Market Square: its share of today's credits is used up. It carries on tomorrow.");
     }
     const known = outOfBudget ? new Set<string>() : await knownUrls();
-    const all = outOfBudget ? [] : newRequestUrls(await readSitemapUrls(SITEMAP, fetchText), known, 100000);
+    if (!outOfBudget) await say('Market Square: reading the list of all listings.');
+    const all = outOfBudget ? [] : await listMarketSquare(known, now, say);
     const urls = all.slice(0, SLICE_PAGES);
     if (!outOfBudget) {
-      await say('Market Square: reading the list of all listings.');
-      await say(urls.length ? `Market Square: ${all.length} listings still to read, taking ${urls.length} now.` : 'Market Square: nothing new, every listing is already saved.');
+      await say(urls.length ? `Market Square: ${all.length} listings still to read, taking ${urls.length} now.` : 'Market Square: nothing new to read right now.');
     }
     for (const url of urls) {
       halt = await haltReason(jobId);
