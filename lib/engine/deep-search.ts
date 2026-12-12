@@ -3,6 +3,7 @@
 // A hit becomes a lead only with a phone number written in its text (the website contact rule). Pages that are not behind a login
 // (Nairaland, forums, classifieds) are opened once (1 credit, at most 3 per search) to look for the phone number. Social walls use the snippet only.
 // Search state lives in the sources table (platform 'deep-web'), so winners, retired queries and the 20 hour rest work like every other channel.
+// Feature 070c: 4 searches per round; open searches carry item words (rent apartment, generator ...); every public site seen in a hit is saved as a candidate website source.
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { buildLead } from './lead';
 import { screenLead } from './check-intent';
@@ -13,14 +14,16 @@ import { haltReason } from './control';
 import { creditsLeft, recordCredits } from './budget';
 import { logActivity } from './activity';
 import { post, reportedCost, findWebHits, scrapeMarkdown, AllKeysSpentError, SEARCH_COST_FALLBACK } from './firecrawl';
-import { DEEP_HOSTS, WALL, queryFor, queryHost, hostOf, hitOk, tbsFor } from './deep-calc';
+import { DEEP_HOSTS, DEEP_ITEMS, WALL, queryFor, queryHost, hostOf, hitOk, tbsFor, discoverable } from './deep-calc';
+import { cleanDomain } from './site-calc';
 import type { Tally, Outcome } from './other-run';
 
 type Db = ReturnType<typeof createAdminSupabase>;
 type Due = { url: string; leads_found: number | null; status: Status | null; tries: number | null };
 const PLATFORM = 'deep-web';
 const PREFIX = 'deep:query:';
-const PER_ROUND = 2;
+const PER_ROUND = 4;
+const MAX_DISCOVER = 10; // new website sources saved per search
 const DEEP_READS = 3;
 const STALE_HOURS = 20;
 const MIN_CREDITS = 8;
@@ -40,6 +43,10 @@ async function seed(db: Db): Promise<number> {
   const rows: { url: string; platform: string; kind: string; niche: string; status: string; tries: number; generated_at: string }[] = [];
   for (const phrase of phrases) for (const city of cities) for (const h of DEEP_HOSTS) {
     rows.push({ url: `${PREFIX}${queryFor(h, phrase, city)}`, platform: PLATFORM, kind: 'query', niche: 'Deep web', status: 'trial', tries: 0, generated_at: at });
+  }
+  // Open searches with an item word reach many different sites.
+  for (const phrase of phrases.slice(0, 4)) for (const item of DEEP_ITEMS) {
+    rows.push({ url: `${PREFIX}${queryFor('', phrase, cities[0], item)}`, platform: PLATFORM, kind: 'query', niche: 'Deep web', status: 'trial', tries: 0, generated_at: at });
   }
   const { data, error } = await db.from('sources').upsert(rows, { onConflict: 'url', ignoreDuplicates: true }).select('id');
   if (error) throw new Error(error.message);
@@ -76,6 +83,17 @@ async function keep(db: Db, jobId: string, domain: string, url: string, text: st
   return 0;
 }
 
+/** Every public site that shows up in a deep search becomes a candidate source; sites.ts then checks it is real and searches it. */
+async function discover(db: Db, domains: string[]): Promise<number> {
+  const clean = [...new Set(domains.filter(discoverable).map(cleanDomain).filter((d): d is string => d !== null))].slice(0, MAX_DISCOVER);
+  if (!clean.length) return 0;
+  const at = new Date().toISOString();
+  const rows = clean.map((d) => ({ url: `https://${d}`, platform: 'web-site', kind: 'website', niche: 'Discovered', status: 'candidate', tries: 0, generated_at: at }));
+  const { data, error } = await db.from('sources').upsert(rows, { onConflict: 'url', ignoreDuplicates: true }).select('id');
+  if (error) throw new Error(error.message);
+  return data?.length ?? 0;
+}
+
 async function seenSet(db: Db, urls: string[]): Promise<Set<string>> {
   const seen = new Set<string>();
   for (let i = 0; i < urls.length; i += 30) {
@@ -110,6 +128,8 @@ async function run(db: Db, jobId: string, deadline: number, tally: Tally): Promi
       tally.credits += cost;
       tally.searched += 1;
       const hits = findWebHits(json).filter((h) => hitOk(h.url, host));
+      const added = await discover(db, hits.map((h) => hostOf(h.url))).catch(() => 0);
+      if (added > 0) await say(`  ${added} new websites saved as sources to check.`);
       const seen = await seenSet(db, hits.map((h) => h.url));
       let fresh = 0;
       let reads = 0;

@@ -24,11 +24,11 @@ test('allowance: keys add up, 10% reserve, each over its own days left', () => {
   assert.equal(dailyAllowance([], now), 0);
 });
 
-test('split (websites share 25%): websites are capped at their share, social takes the rest, nothing goes negative', () => {
-  assert.deepEqual(creditsLeftBySource(200, { websites: 0, social: 0 }), { websites: 50, social: 150 });
-  assert.deepEqual(creditsLeftBySource(200, { websites: 30, social: 0 }), { websites: 20, social: 150 });
-  assert.deepEqual(creditsLeftBySource(200, { websites: 0, social: 130 }), { websites: 50, social: 20 });
-  assert.deepEqual(creditsLeftBySource(200, { websites: 50, social: 0 }), { websites: 0, social: 150 });
+test('split (websites share 50%): websites are capped at their share, social takes the rest, nothing goes negative', () => {
+  assert.deepEqual(creditsLeftBySource(200, { websites: 0, social: 0 }), { websites: 100, social: 100 });
+  assert.deepEqual(creditsLeftBySource(200, { websites: 30, social: 0 }), { websites: 70, social: 100 });
+  assert.deepEqual(creditsLeftBySource(200, { websites: 0, social: 130 }), { websites: 70, social: 0 });
+  assert.deepEqual(creditsLeftBySource(200, { websites: 100, social: 0 }), { websites: 0, social: 100 });
   assert.deepEqual(creditsLeftBySource(0, { websites: 5, social: 5 }), { websites: 0, social: 0 });
 });
 

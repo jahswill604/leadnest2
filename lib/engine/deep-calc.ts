@@ -9,8 +9,17 @@ export const WALL = /(^|\.)(facebook|instagram|tiktok|threads|linkedin)\.(com|ne
 /** Hosts other searches already cover. */
 export const SKIP = /(^|\.)(marketsquare\.africa|x\.com|twitter\.com)$/;
 
-export function queryFor(host: string, phrase: string, city: string): string {
-  return host ? `site:${host} "${phrase}" "${city}"` : `"${phrase}" "${city}" Nigeria`;
+/** Things people ask for; each makes an open search of its own, so the search reaches many different sites. */
+export const DEEP_ITEMS = ['rent apartment', 'phone', 'generator', 'car', 'caterer', 'plumber', 'electrician', 'laptop', 'event hall', 'photographer'];
+
+export function queryFor(host: string, phrase: string, city: string, item = ''): string {
+  return host ? `site:${host} "${phrase}" "${city}"` : `"${phrase}" "${city}" ${item || 'Nigeria'}`;
+}
+
+const NOT_A_SOURCE = /(^|\.)(wikipedia|google|youtube|pinterest|reddit|medium|quora|jiji|olx|konga|jumia)\.[a-z.]+$/;
+/** A domain worth saving as a new website source: not a social wall, not covered already, not a giant. */
+export function discoverable(domain: string): boolean {
+  return !!domain && domain.includes('.') && !WALL.test(domain) && !SKIP.test(domain) && !NOT_A_SOURCE.test(domain);
 }
 
 export function hostOf(url: string): string {

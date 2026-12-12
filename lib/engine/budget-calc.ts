@@ -4,8 +4,9 @@ export type Spent = { websites: number; social: number };
 
 export const RESERVE = 0.1; // 10% of every key is never planned for
 // Feature 068a: was 0.35 and was not enforced. On 2026-12-12 Market Square took about 74% of the day and left X 355 of 1,378 credits.
-// This share is now a CAP for the websites bucket (Market Square and AI-suggested sites); social (X and other platforms) gets the rest.
-export const WEBSITES_SHARE = 0.25;
+// This share is a CAP for the websites bucket (Market Square and the sites job); social (X and other platforms) gets the rest.
+// Feature 070c (owner: widen website search to 1,000+ public sources): raised from 0.25 to 0.5.
+export const WEBSITES_SHARE = 0.5;
 export const FALLBACK_PER_KEY = 30; // used only when Firecrawl cannot be asked how many credits are left
 const DAY_MS = 86_400_000;
 
