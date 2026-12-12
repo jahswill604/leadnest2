@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, useTransition } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { setAutoAction, startResearchAction, stepResearchAction, stopResearchAction } from './actions';
 
@@ -24,8 +24,8 @@ export function ResearchPanel(p: Props) {
   const [auto, setAuto] = useState(p.auto);
   const [active, setActive] = useState(p.active);
   const [running, setRunning] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const [line, setLine] = useState(firstLine(p));
-  const [pending, startTransition] = useTransition();
   const stop = useRef(false);
 
   // Drives the research from this screen: one step after another until it finishes. Closing the page only pauses the watching.
@@ -73,12 +73,16 @@ export function ResearchPanel(p: Props) {
     router.refresh();
   }
 
-  function toggleMode() {
-    startTransition(async () => {
+  async function toggleMode() {
+    setSwitching(true);
+    try {
       const next = !auto;
       await setAutoAction(next);
       setAuto(next);
-    });
+    } catch (e) {
+      setLine(`Could not switch mode: ${e instanceof Error ? e.message : 'unknown error'}`);
+    }
+    setSwitching(false);
   }
 
   return (
@@ -90,7 +94,7 @@ export function ResearchPanel(p: Props) {
             ? 'One research starts by itself every 24 hours, and you can still press the button.'
             : 'Nothing runs by itself. Research starts only when you press the button.'}
         </p>
-        <button className="adm-btn" onClick={toggleMode} disabled={pending || running}>
+        <button className="adm-btn" onClick={toggleMode} disabled={switching || running}>
           {auto ? 'Switch to Manual' : 'Switch to Automatic'}
         </button>
       </div>
