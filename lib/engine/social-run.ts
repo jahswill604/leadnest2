@@ -14,6 +14,13 @@ const STALE_HOURS = 20; // a query is searched again after this long, so every q
 const DAY = 86_400_000;
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
+// Supabase errors are plain objects, not Error instances; this keeps their message readable in alerts.
+const errText = (e: unknown): string => {
+  if (e instanceof Error) return e.message;
+  if (typeof e === 'object' && e !== null && 'message' in e) return String((e as { message: unknown }).message);
+  try { return JSON.stringify(e); } catch { return String(e); }
+};
+
 /** One slice of the X batch (rule 9: all sources every cycle, productive ones first, quiet ones last). */
 export async function runXSlice(jobId: string) {
   if (await isPaused()) return { ran: false, why: 'paused' };
@@ -80,7 +87,7 @@ export async function runXSlice(jobId: string) {
       } catch (e) {
         failRun += 1; // a failed query is not marked as checked, so it runs again next time
         if (failRun >= ERROR_STREAK) {
-          await trip('error_streak', `${failRun} X searches failed in a row. Last: ${e instanceof Error ? e.message : String(e)}`);
+          await trip('error_streak', `${failRun} X searches failed in a row. Last: ${errText(e)}`);
           break;
         }
         continue;
@@ -96,7 +103,7 @@ export async function runXSlice(jobId: string) {
     await db.from('scrape_runs').insert({ source: 'x.com', finished_at: end, checked, saved, rejected });
     return { ran: true, status, queries: due?.length ?? 0, checked, saved, rejected, credits, outOfBudget };
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
+    const msg = errText(e);
     console.error('x slice failed', msg);
     await db.from('scrape_jobs').update({ status: 'failed', error: msg, checked, saved, rejected, credits_used: credits, updated_at: new Date().toISOString() }).eq('id', jobId);
     await logEvent('alarm', `An X slice failed: ${msg}`, jobId);
