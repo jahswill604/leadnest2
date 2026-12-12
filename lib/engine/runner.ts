@@ -14,6 +14,9 @@ const ERROR_STREAK = 5; // this many scrape failures in a row pauses the engine 
 
 const fetchText = async (u: string) => (await fetch(u)).text();
 
+// A deleted page (404 or 410) is not an engine fault: save it as rejected and move on.
+const isGone = (e: unknown) => /Firecrawl (404|410)\b/.test(e instanceof Error ? e.message : String(e));
+
 async function allValues(table: 'leads' | 'rejected_items', col: 'source_url' | 'url') {
   const db = createAdminSupabase();
   const out = new Set<string>();
@@ -66,7 +69,12 @@ export async function runMarketSquareSlice(existingJobId?: string) {
         page = await scrapeMarkdown(url);
         failRun = 0;
       } catch (e) {
-        failRun += 1; // a failed page is NOT saved as rejected, so it is tried again later
+        if (isGone(e)) {
+          rejected += 1; // page was deleted: remember it so it is never fetched again
+          await db.from('rejected_items').insert({ url, reason: 'page gone (404 or 410)', job_id: jobId });
+          continue;
+        }
+        failRun += 1; // any other failure is NOT saved as rejected, so it is tried again later
         if (failRun >= ERROR_STREAK) {
           await trip('error_streak', `${failRun} scrape failures in a row. Last: ${e instanceof Error ? e.message : String(e)}`);
           break;
