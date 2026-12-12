@@ -1,11 +1,12 @@
 // Feature 060: the weekly X cycle. Research, generate, clean, trial. One small step at a time (the owner button loops it,
 // the 30 minute heartbeat advances it), so no step goes near the 60 second limit.
+// 061 change: the AI writes only short ask phrases; phraseToQueries builds every query as "phrase" "Port Harcourt" (or "Portharcourt"),
+// the format that found real leads. One generation per cycle, stored under niche 'Ask phrases'.
 import { createAdminSupabase } from '@/lib/supabase/admin';
-import { ITEMS } from './query-items';
 import { searchWeb } from './firecrawl';
 import { creditsLeft } from './budget';
 import { generateQueries } from './ai-queries';
-import { cleanCandidates, cycleDue, queryKey, START_PER_NICHE, WEEKLY_PER_NICHE } from './x-cycle-calc';
+import { cleanCandidates, cycleDue, phraseToQueries, queryKey, START_PER_NICHE, WEEKLY_PER_NICHE } from './x-cycle-calc';
 import { logActivity } from './activity';
 import { logEvent } from './events';
 
@@ -13,6 +14,7 @@ const db = () => createAdminSupabase();
 const iso = () => new Date().toISOString();
 const PREFIX = 'x:query:';
 const MARGIN = 10; // ask for a few extra: the clean step throws some away
+const NICHE = 'Ask phrases';
 export const WEB_SEARCHES = [
   'how Nigerians ask for recommendations on Twitter "abeg who get" "in Port Harcourt"',
   'Nigerian twitter "please recommend" "in Port Harcourt" looking for',
@@ -36,16 +38,16 @@ export async function setCycleEnabled(on: boolean) {
   await db().from('x_cycle').update({ enabled: on, updated_at: iso() }).eq('id', 1);
 }
 
-/** Starts a cycle. `startup` makes the first big batch (30 per niche); otherwise the weekly size (20). False when one is running. */
+/** Starts a cycle. `startup` makes the bigger first batch; otherwise the weekly size. False when one is running. */
 export async function startCycle(startup: boolean): Promise<boolean> {
   const row = await cycleRow();
   if (row.phase === 'running') return false;
   const { error } = await db().from('x_cycle').update({
-    phase: 'running', target: startup ? START_PER_NICHE : WEEKLY_PER_NICHE, todo: Object.keys(ITEMS), examples: null, added: 0,
+    phase: 'running', target: startup ? START_PER_NICHE : WEEKLY_PER_NICHE, todo: [NICHE], examples: null, added: 0,
     started_at: iso(), note: null, updated_at: iso(),
   }).eq('id', 1);
   if (error) throw new Error(error.message);
-  await say(`started (${startup ? START_PER_NICHE : WEEKLY_PER_NICHE} new queries per niche).`);
+  await say(`started (about ${(startup ? START_PER_NICHE : WEEKLY_PER_NICHE) * 2} new queries).`);
   return true;
 }
 
@@ -94,7 +96,7 @@ async function names(niche: string, status: string, n: number): Promise<string[]
   return (data ?? []).map((r) => String(r.url).slice(PREFIX.length));
 }
 
-/** One step: research first, then one niche per step. Safe to call from two places: stored queries are never duplicated. */
+/** One step: research first, then one generation. Safe to call from two places: stored queries are never duplicated. */
 export async function cycleStep(): Promise<CycleStep> {
   const row = await cycleRow();
   const out = (state: CycleStep['state'], note: string, extra: Partial<CycleStep> = {}): CycleStep => ({ state, note, left: row.todo.length, added: row.added, wait: 0, ...extra });
@@ -109,24 +111,24 @@ export async function cycleStep(): Promise<CycleStep> {
 
   const niche = row.todo[0];
   if (!niche) return finish(row);
-  const [winners, general, retired, stored] = await Promise.all([names(niche, 'winner', 12), names('Ask phrases', 'winner', 8), names(niche, 'retired', 15), storedKeys()]);
+  const [winners, retired, stored] = await Promise.all([names(NICHE, 'winner', 20), names(NICHE, 'retired', 20), storedKeys()]);
   const gen = await generateQueries({
-    niche, want: row.target + MARGIN, winners, generalWinners: general, retired,
-    saved: row.examples.saved[niche] ?? [], web: row.examples.web,
+    niche, want: row.target + MARGIN, winners, generalWinners: [], retired,
+    saved: Object.values(row.examples.saved).flat().slice(0, 12), web: row.examples.web,
   });
   if (!gen.ok) {
     if (gen.status === 0) return stop(row, 'GROQ_API_KEY is not set in Vercel. The cycle was stopped; nothing was added.');
     if (gen.status === 429) return out('running', 'Groq limit reached, waiting.', { wait: Math.min(gen.retryAfter, 60) });
-    await say(`${niche}: Groq did not answer (${gen.status}); skipped.`);
-    return advance(row, niche, 0, `${niche}: Groq did not answer (${gen.status}), skipped.`);
+    await say(`Groq did not answer (${gen.status}); skipped.`);
+    return advance(row, niche, 0, `Groq did not answer (${gen.status}), skipped.`);
   }
-  const fresh = cleanCandidates(gen.queries, stored, row.target);
+  const fresh = cleanCandidates(phraseToQueries(gen.queries), stored, row.target * 2);
   if (fresh.length) {
-    const rows = fresh.map((q) => ({ url: `${PREFIX}${q}`, platform: 'x', kind: 'query', niche, status: 'trial', tries: 0, generated_at: iso() }));
+    const rows = fresh.map((q) => ({ url: `${PREFIX}${q}`, platform: 'x', kind: 'query', niche: NICHE, status: 'trial', tries: 0, generated_at: iso() }));
     const { error } = await db().from('sources').upsert(rows, { onConflict: 'url', ignoreDuplicates: true });
     if (error) throw new Error(error.message);
   }
-  const note = `${niche}: ${gen.queries.length} written, ${fresh.length} kept after cleaning.`;
+  const note = `${gen.queries.length} phrases written, ${fresh.length} new queries kept after cleaning.`;
   await say(note);
   return advance(row, niche, fresh.length, note);
 }
@@ -141,7 +143,7 @@ async function advance(row: CycleRow, niche: string, added: number, note: string
 }
 
 async function finish(row: CycleRow): Promise<CycleStep> {
-  const note = `Done. Added ${row.added} new queries (up to ${row.target} per niche).`;
+  const note = `Done. Added ${row.added} new queries.`;
   await db().from('x_cycle').update({ phase: 'idle', todo: [], examples: null, last_run_at: iso(), note, updated_at: iso() }).eq('id', 1);
   await say(note);
   await logEvent('info', `Weekly X cycle finished: ${row.added} new queries.`);
