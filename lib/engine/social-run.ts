@@ -12,15 +12,19 @@ export const QUERIES_PER_SLICE = 8; // each call can take about 5 seconds; the r
 const CREDIT_ALARM = 300; // an X slice using more than this pauses the engine and alerts the owner
 const ERROR_STREAK = 3; // this many failed searches in a row pauses the engine and alerts the owner
 const STALE_HOURS = 20; // a query is searched again after this long, so every query runs once a day
-// Feature 053: a query that found no posts rests 7 days, so slices go to queries that can find something.
-// It is stored as a later last_checked_at, because a query is due when last_checked_at is older than STALE_HOURS.
-const EMPTY_REST_HOURS = 7 * 24;
-// Feature 053: search only the last 2 days. A search returns a sample of at most 10 posts, so a short window fills it with fresh posts.
-const WINDOW_DAYS = 2;
+// Feature 056: an empty search no longer rests for 7 days. The window is now one day, so tomorrow the same query can find new posts.
+// (A query is due when last_checked_at is older than STALE_HOURS.)
+const EMPTY_REST_HOURS = STALE_HOURS;
+// Feature 056 (owner decision 2026-12-12): X is searched over the last 28 days on 2026-12-12 only (a one-off catch-up).
+// From the next day on, each run searches only the current day (from_date = to_date = today, UTC), so it picks up posts made that day.
+const BACKFILL_DAY = '2026-12-12';
+const BACKFILL_DAYS = 28;
 // Feature 053: stop starting new searches after this long, so the step always ends before the 60 second limit and never leaves a research stuck.
 const BUDGET_MS = 40_000;
 const DAY = 86_400_000;
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
+/** How many days back the X search window starts: 28 on the catch-up day, 0 (today only) after it. */
+export const windowDays = (d: Date) => (ymd(d) <= BACKFILL_DAY ? BACKFILL_DAYS : 0);
 const say = (m: string) => logActivity('x', m);
 
 // Supabase errors are plain objects, not Error instances; this keeps their message readable in alerts.
@@ -58,7 +62,8 @@ export async function runXSlice(jobId: string) {
       .order('leads_found', { ascending: false })
       .order('last_checked_at', { ascending: true, nullsFirst: true })
       .limit(QUERIES_PER_SLICE);
-    await say(`X: ${due?.length ?? 0} searches ready for this round (productive ones first).`);
+    const from = ymd(new Date(now.getTime() - windowDays(now) * DAY));
+    await say(`X: ${due?.length ?? 0} searches ready for this round (productive ones first). Window ${from} to ${ymd(now)}.`);
 
     for (const s of due ?? []) {
       halt = await haltReason(jobId);
@@ -77,7 +82,7 @@ export async function runXSlice(jobId: string) {
       let found = 0;
       try {
         await say(`X search: ${query}`);
-        const r = await searchXPosts(query, ymd(new Date(now.getTime() - WINDOW_DAYS * DAY)), ymd(now));
+        const r = await searchXPosts(query, from, ymd(now));
         failRun = 0;
         searched += 1;
         credits += r.credits;
