@@ -30,6 +30,24 @@ export const cycleDue = (lastRun: string | null, now = new Date()): boolean =>
 const norm = (q: string) => q.toLowerCase().replace(/\s+/g, ' ').trim();
 const PLACE = /port\s?harcourt|rivers state/i;
 
+/** The city spellings that found real leads. Every generated query is built with these, never with neighbourhood names. */
+export const CITY_FORMS = ['Port Harcourt', 'Portharcourt'];
+
+/**
+ * Strict builder (the format that found real leads: two quoted parts, ask phrase + city). The AI writes only the short ask
+ * phrases; the code builds the queries, so the format cannot drift. A phrase is kept only if it is 1 to 6 plain words
+ * (letters, apostrophe, comma, question mark, hyphen) and names no place.
+ */
+export function phraseToQueries(raw: string[]): string[] {
+  const out: string[] = [];
+  for (const r of raw) {
+    const p = String(r).replace(/["\u201c\u201d]/g, '').replace(/\s+/g, ' ').trim();
+    if (p.length < 3 || p.length > 40 || p.split(' ').length > 6 || !/^[A-Za-z' ,?-]+$/.test(p) || PLACE.test(p)) continue;
+    for (const c of CITY_FORMS) out.push(`"${p}" "${c}"`);
+  }
+  return out;
+}
+
 /**
  * Clean step: keep a generated query only if it is new. `stored` holds every query already in `sources`,
  * retired ones included, so a retired query is never generated again. Also drops queries that are too long, carry
