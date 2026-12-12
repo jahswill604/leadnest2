@@ -1,6 +1,6 @@
 # LeadNest handoff (index and current state)
 
-Updated 2026-12-12 after feature 049. This file is the short index. The complete single-file handoff (all sections, tables, history) is `LeadNest_Handoff25.md`, which the owner downloads from the chat and gives to any AI agent. Facts below are checked against the repo and the database on 2026-12-12. Details per feature are in `docs/features/NNN-*.md`.
+Updated 2026-12-12 after feature 050. This file is the short index. The complete single-file handoff (all sections, tables, history) is `LeadNest_Handoff26.md`, which the owner downloads from the chat and gives to any AI agent. Facts below are checked against the repo and the database on 2026-12-12. Details per feature are in `docs/features/NNN-*.md`.
 
 ## What the project is
 LeadNest finds fresh requests from real people in Port Harcourt, Nigeria and alerts signed-in users when a request matches their category. Sources: marketsquare.africa and public X posts (Facebook, Instagram, TikTok later), read with Firecrawl. Stack: Next.js 15, Clerk, Supabase, Vercel, plain CSS. Repo `jahswill604/leadnest2` branch `main`; site https://leadnest2.vercel.app. Owner: Clyde, iPhone only, dictates messages (wording can be rough).
@@ -13,12 +13,13 @@ LeadNest finds fresh requests from real people in Port Harcourt, Nigeria and ale
 5. Plain code, no AI call per lead. Public content only. Never log in, never read private pages.
 6. Never ask the owner to paste secret keys in chat. Say exactly what only he can do, with tap steps.
 
-## Current state (features 001 to 049)
+## Current state (features 001 to 050)
 - Engine: Market Square slice reader, X search batch (query generator, key pool, credit budget, research that runs on the server). Admin at `/admin` (owner only): Engine, API keys, Leads, Users, Activity, Settings.
 - Clear-intent gate `lib/engine/intent.ts` (047, strengthened in 049) runs inside `parseXPost`. Fresh-posts-only rule from 2026-12-13 (048, last 24 hours).
 - Dashboard `/dashboard` shows leads for the user's chosen categories, with counts per category.
-- Feature 049: deleted leads stay deleted (table `deleted_leads` plus trigger `leads_skip_deleted`; code `app/admin/remove-leads.ts`). Database now holds 32 leads, 11 blocked links. 26 of the 32 can be shown to the owner account; 6 are in category Other, which no sign-up category matches.
-- Not tested live: features 040 to 049. `tsc` and `next build` not run in the AI sandbox; Vercel builds on push.
+- Feature 049: deleted leads stay deleted (table `deleted_leads` plus trigger `leads_skip_deleted`; code `app/admin/remove-leads.ts`). Database held 32 leads and 11 blocked links after that cleanup; 6 leads are in category Other, which no sign-up category matches.
+- Feature 050: the Quality check on `/admin/leads` lists each flagged lead with full post, Open on X, Approve (`leads.owner_approved`) and Delete.
+- Not tested live: features 040 to 050. `tsc` and `next build` not run in the AI sandbox; Vercel builds on push.
 
 ## Open owner decisions
 - Category Other (6 leads: massage x2, dog, photocards, parasol, gold): add sign-up categories such as Beauty and wellness, Pets, Gifts, or leave them hidden.
@@ -26,7 +27,7 @@ LeadNest finds fresh requests from real people in Port Harcourt, Nigeria and ale
 - Alert channel for the owner; social connector choice (Ayrshare or Nango) before Phase 8.
 
 ## Next steps
-1. Owner opens `/admin/leads`, deletes one test lead, confirms it stays gone after the next research; sends a screenshot.
+1. Owner reviews the flagged leads on `/admin/leads` (approve or delete), then runs research and confirms deleted ones stay gone; sends a screenshot.
 2. Save the `reset_reading` SQL into `supabase/migrations/` (it exists only in Supabase). Note 042 is missing; write it.
 3. Market Square runs show `checked 0, rejected 12` many times in a row: find out why before the next paid run.
 4. Then: Facebook excerpt parser, website batches, relabel stored rows by age, lead detail and Save, alerts.
