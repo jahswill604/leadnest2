@@ -11,6 +11,6 @@ Automatic run: the GitHub Actions ping (`.github/workflows/engine-run.yml`, ever
 
 Files: `lib/engine/research-calc.ts` + test (4 tests, pure), `research.ts`, `app/api/engine/run/route.ts` (now calls `autoTick`), `app/admin/page.tsx`, `actions.ts`, `research-panel.tsx`, migration `20261212020000_research_mode.sql` (applied).
 
-The workflow file is NOT in the repo: the GitHub connector cannot write `.github/workflows` (403, tried twice with two different tools). The owner creates it by hand; the YAML is in the chat. The engine does nothing without it in Automatic mode, but Manual mode works without it.
+Workflow file: the GitHub connector cannot write `.github/workflows` (403, tried with two tools, again on 2026-12-12). The owner created `.github/workflows/engine-run.yml` by hand on GitHub (checked present on main). Update 2026-12-12: `ENGINE_TRIGGER_SECRET` in Vercel was replaced with a new value (production and preview); the production address is `https://leadnest2-lk9j.vercel.app`. The owner adds the same secret and `ENGINE_URL` as GitHub Actions secrets, then runs the workflow once by hand. Manual mode works without the workflow.
 
 Not run live. `tsc` and `next build` not run (sandbox has no network); Vercel builds are the check.
