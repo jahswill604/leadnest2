@@ -35,8 +35,9 @@ async function count(source: 'websites' | 'social', credits: number) {
 
 interface PageRead { status: number; body: string; markdown: string | null; pageStatus: number | null }
 
+// Feature 051b: Firecrawl removed /v1/scrape (it answers 410 ENDPOINT_REMOVED), so pages are read with /v2/scrape.
 async function readPage(url: string, maxAgeMs: number): Promise<PageRead> {
-  const res = await post('/v1/scrape', { url, formats: ['markdown'], onlyMainContent: true, maxAge: maxAgeMs });
+  const res = await post('/v2/scrape', { url, formats: ['markdown'], onlyMainContent: true, maxAge: maxAgeMs });
   if (!res.ok) {
     const body = (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200);
     return { status: res.status, body, markdown: null, pageStatus: null };
@@ -45,12 +46,13 @@ async function readPage(url: string, maxAgeMs: number): Promise<PageRead> {
   return { status: res.status, body: '', markdown: json.data?.markdown ?? '', pageStatus: json.data?.metadata?.statusCode ?? null };
 }
 
-const looksGone = (r: PageRead) => r.status === 404 || r.status === 410 || r.pageStatus === 404 || r.pageStatus === 410;
+const looksGone = (r: PageRead) =>
+  !/ENDPOINT_REMOVED/.test(r.body) && (r.status === 404 || r.status === 410 || r.pageStatus === 404 || r.pageStatus === 410);
 
 /**
- * Feature 051: a Firecrawl HTTP 404 is NOT proof the page is deleted (on 2026-12-12 live pages answered 404 to the
- * engine and 540 of them were blacklisted). On a 404 or 410 the page is asked for once more as a live copy
- * (maxAge 0), skipping any cached answer. Only the page's own status 404 or 410 in a successful read raises PageGoneError.
+ * Feature 051: a Firecrawl HTTP 404 or 410 is NOT proof the page is deleted (on 2026-12-12 live pages were blacklisted
+ * because /v1/scrape had been removed and answered 410). On a 404 or 410 the page is asked for once more as a live copy
+ * (maxAge 0). Only the page's own status 404 or 410 in a successful read raises PageGoneError.
  * Any other failure throws a normal error that carries Firecrawl's answer, so the live log shows the real cause.
  */
 export async function scrapeMarkdown(url: string, maxAgeMs = 3_600_000): Promise<string> {
