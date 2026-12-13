@@ -11,7 +11,7 @@ import { creditsLeft } from './budget';
 import { logActivity } from './activity';
 import { logEvent, type EventKind } from './events';
 import { heldFromXPost } from './held';
-import { detectCity } from './cities';
+import { namedCities, PORT_HARCOURT } from './cities';
 
 export const QUERIES_PER_SLICE = 8; // each call can take about 5 seconds; the route allows 60
 const CREDIT_ALARM = 300; // an X slice using more than this pauses the engine and alerts the owner
@@ -28,7 +28,7 @@ const errText = (e: unknown): string => {
   try { return JSON.stringify(e); } catch { return String(e); }
 };
 
-/** One slice of the X batch (rule 9: all sources every cycle, productive ones first, quiet ones last). Feature 072: a post rejected for doubt (no clear request, too old, weak) is kept as an Unclear lead; reposts, bots, adverts and sellers are still rejected. Feature 073d: a rejected post keeps its text and poster in rejected_items. Feature 078: a post that names one other Nigerian city is no longer thrown away as "not Port Harcourt"; it goes through the same checks and is stored with its real city. The feed only shows a user their own city, so it stays hidden from users. It does not count as a saved Port Harcourt lead and does not promote the search. */
+/** One slice of the X batch (rule 9: all sources every cycle, productive ones first, quiet ones last). Feature 072: a post rejected for doubt (no clear request, too old, weak) is kept as an Unclear lead; reposts, bots, adverts and sellers are still rejected. Feature 073d: a rejected post keeps its text and poster in rejected_items. Feature 079a (replaces 078): a post that names any known Nigerian city is accepted by the rules; the city is the one the post names, and a post that names several is settled by the same AI call that checks the intent (check-intent.ts). A clear post for another city is stored under that city and hidden from users (the feed shows a user only their own city); it does not count as a saved Port Harcourt lead and does not promote the search. A post that names no city at all is still rejected. */
 export async function runXSlice(jobId: string) {
   if (await isPaused()) return { ran: false, why: 'paused' };
   const db = createAdminSupabase();
@@ -84,51 +84,39 @@ export async function runXSlice(jobId: string) {
           seen.add(post.url);
           checked += 1;
           fresh += 1;
-          const parsed = parseXPost(post, now);
-          const lead = await screenLead(parsed.ok ? buildLead(parsed.lead, now) : null);
+          const parsed = parseXPost(post, now, { anyCity: true });
+          const lead = await screenLead(parsed.ok ? buildLead(parsed.lead, now) : null, { chooseCity: true });
           if (lead) {
             const { error } = await db.from('leads').upsert(lead, { onConflict: 'source_url', ignoreDuplicates: true });
             if (error) throw error;
             if (lead.intent_status === 'clear') {
-              saved += 1;
-              found += 1;
-              await say(`SAVED lead from X (${lead.temperature}, score ${lead.score}): ${post.url}`);
+              if (lead.city === PORT_HARCOURT) {
+                saved += 1;
+                found += 1;
+                await say(`SAVED lead from X (${lead.temperature}, score ${lead.score}): ${post.url}`);
+              } else {
+                otherKept += 1; // feature 079a: kept for the other city, hidden from Port Harcourt users; does not promote the search
+                await say(`KEPT for ${lead.city} (clear, hidden from Port Harcourt users): ${post.url}`);
+              }
             } else {
               await say(`UNCLEAR, waiting for you (${lead.intent_reason}): ${post.url}`);
             }
           } else {
             const why = parsed.ok ? 'too weak or too old' : parsed.reason;
-            // Feature 078: the post names one other Nigerian city. Run the same checks with that city; if it passes, keep it under that city.
-            let keptOther = false;
-            if (!parsed.ok && parsed.reason === 'not Port Harcourt') {
-              const otherCity = detectCity(post.text);
-              if (otherCity) {
-                const p2 = parseXPost(post, now, { cityKnown: true, city: otherCity });
-                const l2 = await screenLead(p2.ok ? buildLead(p2.lead, now) : null);
-                if (l2) {
-                  const { error } = await db.from('leads').upsert(l2, { onConflict: 'source_url', ignoreDuplicates: true });
-                  if (error) throw error;
-                  keptOther = true;
-                  otherKept += 1;
-                  await say(`KEPT for ${otherCity} (${l2.intent_status}, hidden from Port Harcourt users): ${post.url}`);
-                }
-              }
-            }
-            if (!keptOther) {
-              const held = heldFromXPost(post, now, why);
-              if (held) {
-                // Feature 072: doubt, not noise. Keep it for the owner to check.
-                const { error } = await db.from('leads').upsert(held, { onConflict: 'source_url', ignoreDuplicates: true });
-                if (error) throw error;
-                await say(`UNCLEAR, waiting for you (${held.intent_reason}): ${post.url}`);
-              } else {
-                rejected += 1;
-                rej += 1;
-                await db.from('rejected_items').insert({
-                  url: post.url, reason: why, job_id: jobId,
-                  post_text: post.text.replace(/\s+/g, ' ').trim().slice(0, 1000), poster: post.username, // feature 073d
-                });
-              }
+            const held = heldFromXPost(post, now, why);
+            if (held) {
+              // Feature 072: doubt, not noise. Keep it for the owner to check. Feature 079a: under the city the post names, not always Port Harcourt.
+              const c = namedCities(post.text)[0] ?? PORT_HARCOURT;
+              const { error } = await db.from('leads').upsert({ ...held, city: c, area: c }, { onConflict: 'source_url', ignoreDuplicates: true });
+              if (error) throw error;
+              await say(`UNCLEAR, waiting for you (${held.intent_reason}): ${post.url}`);
+            } else {
+              rejected += 1;
+              rej += 1;
+              await db.from('rejected_items').insert({
+                url: post.url, reason: why, job_id: jobId,
+                post_text: post.text.replace(/\s+/g, ' ').trim().slice(0, 1000), poster: post.username, // feature 073d
+              });
             }
           }
         }
