@@ -4,6 +4,7 @@
 // Feature 079a (owner, 2026-12-13): with `chooseCity` (X, other platforms, websites) a post that names MORE THAN ONE city is never rejected.
 // The same AI call that decides the intent also picks the one city it is about. If the AI cannot be reached, or cannot tell, the post is held as
 // unclear for the owner. A post that names one city keeps that city (decided by plain code, no extra AI cost).
+// Feature 079b: Market Square requests follow the same rule. The city written on the page is offered to the AI as one of the choices.
 import { ruleCheck, hasBusinessSign, type Verdict } from './business';
 import { aiCheck } from './ai-intent';
 import { namedCities } from './cities';
@@ -11,8 +12,11 @@ import type { LeadRow } from './lead';
 
 export async function screenLead(lead: LeadRow | null, opts: { chooseCity?: boolean } = {}) {
   if (!lead) return null;
-  const places = opts.chooseCity ? namedCities(lead.post_text) : [];
-  const many = places.length > 1;
+  const choose = opts.chooseCity ?? lead.source.startsWith('marketsquare');
+  const named = choose ? namedCities(lead.post_text) : [];
+  const many = named.length > 1;
+  // A Market Square page states its own city, which may not be in the text: it stays one of the choices.
+  const places = many && !named.includes(lead.city) ? [lead.city, ...named] : named;
   let v: Verdict = ruleCheck(lead.post_text, true);
   let city = lead.city;
   if (v.clear) {

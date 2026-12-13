@@ -15,5 +15,5 @@ test('unusedBonus: the day own allowance is spent first, the extra after it', ()
 test('extra credits raise what is left today, split the usual way', () => {
   const spent = { websites: 70, social: 130 }; // day of 200 fully used
   assert.deepEqual(creditsLeftBySource(200, spent), { websites: 0, social: 0 });
-  assert.deepEqual(creditsLeftBySource(200 + 100, spent), { websites: 35, social: 65 }); // 300 total, 100 left
+  assert.deepEqual(creditsLeftBySource(200 + 100, spent), { websites: 80, social: 20 }); // 300 total, 100 left; websites keep their half (WEBSITES_SHARE 0.5)
 });

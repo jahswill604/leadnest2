@@ -63,10 +63,20 @@ test('a two-city post the AI says is not a request stays unclear and is not move
   assert.equal(r?.city, 'Port Harcourt');
 });
 
-test('without chooseCity nothing changes (Market Square and comments keep their own city)', async () => {
+test('without chooseCity nothing changes (comments keep their own city)', async () => {
   const r = await withAi(null, () => screenLead(row(TWO, 'Port Harcourt')));
   assert.equal(r?.intent_status, 'clear');
   assert.equal(r?.city, 'Port Harcourt');
+});
+
+test('079b: a Market Square request that names two cities is settled the same way, and the page city stays a choice', async () => {
+  const page = (city: string) => ({ ...row('Please I need a generator moved from Lagos to Abuja', city), source: 'marketsquare.africa' });
+  const held = await withAi(null, () => screenLead(page('Ibadan')));
+  assert.equal(held?.intent_status, 'unclear');
+  assert.equal(held?.city, 'Ibadan');
+  const kept = await withAi('{"clear":true,"reason":"asks for a mover","city":"Ibadan"}', () => screenLead(page('Ibadan')));
+  assert.equal(kept?.intent_status, 'clear');
+  assert.equal(kept?.city, 'Ibadan');
 });
 
 test('screenLead of nothing is nothing', async () => {
