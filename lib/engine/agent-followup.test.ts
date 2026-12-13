@@ -8,18 +8,19 @@ const niches = [
   { name: 'Events', text: 'Venues, caterers, photographers, decorators and MCs.' },
 ];
 
-test('the follow-up brief names only the niches it is given and asks for more searches in Pidgin', () => {
+test('the follow-up brief names only the niches it is given, goes wide and asks for more searches', () => {
   const b = buildFollowUpBrief({ niches, now: NOW, days: 7, skip: [], credits: 400 });
   assert.match(b, /- Fashion:/);
   assert.match(b, /- Events:/);
   assert.doesNotMatch(b, /- Cars:/);
   assert.match(b, /at least 4 differently worded searches/);
+  assert.match(b, /Go wide, then deep/);
   assert.match(b, /Pidgin/);
-  assert.match(b, /site:/);
   assert.match(b, /about 400 credits/);
   assert.match(b, /2026-12-06/);
   assert.match(b, /the niche, exactly as named/);
   assert.match(b, /Never log in/);
+  assert.doesNotMatch(b, /site:/);
   assert.doesNotMatch(b, /ALREADY FOUND/);
   assert.ok(b.length < 6_000, `brief is ${b.length} characters`);
 });
