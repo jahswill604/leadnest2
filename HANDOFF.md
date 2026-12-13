@@ -1,8 +1,11 @@
 # LeadNest handoff (index and current state)
 
-Updated 2026-12-13 after feature 079b. The newest complete handoff is `docs/handoffs/LeadNest_Handoff52.md` (46 holds the agreed search plan). Read it first. Details per feature are in `docs/features/`.
+Updated 2026-12-13 after feature 081e. The newest complete handoff is `docs/handoffs/LeadNest_Handoff57.md`. Read it first. Details per feature are in `docs/features/`.
 
 ## Latest
+- 081e: on the test page "Search everywhere", results with no date are opened (1 credit each, up to 8 per source) and the real date is read from the page details or the first lines of text (`lib/engine/page-date.ts`). Test page only; main research unchanged. 6 date tests pass when run alone; full suite, type check and build not run by me. Note `081e-read-dates-from-pages.md`.
+- 081d: test page uses a 7-day rule, skips posts already saved, searches customer wording, shows only likely requests and Unclear posts, and has a Retry button per source. Read from code, not run by me.
+- 081a to 081c: owner-only `/admin/test-niches` page and "Search everywhere" over 7 sources (view only, nothing saved).
 - 079b: Market Square requests that name two or more cities follow the same AI city rule. 12 niche test searches added (`origin = 'niche-test'`), not yet run: X had 0 credits left. 130 of 130 tests pass. Note `079b-market-square-two-cities-and-niche-test.md`.
 - 079a: one city rule for X, Instagram, TikTok, Reddit, Facebook and websites. A post that names any known Nigerian city is accepted; a clear one for another city is stored under that city and hidden from users; a post that names two or more cities is settled by the same AI call that checks the intent (if the AI cannot choose, it goes to Unclear, never dropped); a post that names no city is still rejected. Replaces the 078 special case in `social-run.ts`. New: `namedCities` in `cities.ts`, option `anyCity` in `parseXPost`, option `chooseCity` in `screenLead`, tests `cities.test.ts` and `check-intent.test.ts`. Tests pass and Vercel built it; live behaviour not checked. Note `079a-one-city-rule-all-sources.md`.
 - 080: the daily credit cap is back on (`NO_DAILY_CAP = false` in `lib/engine/budget.ts`). Add credits raises today's allowance at once, so "Left" on the admin screen is a real number. Extra credits are for TODAY ONLY: the carry-over to tomorrow was removed, and the carry switch is gone from the screen. Tests pass and Vercel built it; screen not checked. Note `080-daily-cap-on-bonus-today-only.md`.
@@ -21,13 +24,15 @@ Updated 2026-12-13 after feature 079b. The newest complete handoff is `docs/hand
 - Every source except Market Square passes through `parseXPost` (city, advert, job, freshness, intent rules) and then `screenLead` (AI intent). That is why the city rule could be changed in one place (079a).
 - The dashboard shows a user only leads whose `city` equals their profile city (Port Harcourt by default). Other cities are stored but hidden. Not checked: whether onboarding or settings lets a user choose another city.
 - Owner goal (2026-12-13): search other states and other niches, keep what is found in the database, show users only Port Harcourt and their own niches for now. A niche that is not on the site but has many relevant posts can be added later by the owner. Owner will raise the daily credits when the other-niche search is built.
+- Owner decision (2026-12-13): accept posts up to 7 days old, reject older, never save the same post twice; open undated web results to read the real date. Built on the test page only so far; the main research still uses 24 hours.
 
 ## Next steps
-1. Owner adds credits and starts a research; read the niche test results.
-2. Owner decides the website share (25% recommended).
-3. Keep the text of rejected Instagram posts so rejections can be checked (needs "go").
-4. Check onboarding and settings so no user can pick a city other than Port Harcourt.
-5. Lead detail and Save, Saved page, in-app then email alerts, more sources.
+1. Owner runs "Search everywhere" on the test page and sends the results.
+2. Owner says whether to move the main research to the 7-day rule.
+3. Owner decides the website share (25% recommended).
+4. Keep the text of rejected Instagram posts so rejections can be checked (needs "go").
+5. Check onboarding and settings so no user can pick a city other than Port Harcourt.
+6. Lead detail and Save, Saved page, in-app then email alerts, more sources.
 
 ## What the project is
 LeadNest finds fresh requests from real people in Port Harcourt, Nigeria and alerts signed-in users by category. Stack: Next.js 15, Clerk, Supabase, Vercel, Firecrawl, Groq, plain CSS. Repo `jahswill604/leadnest2` branch `main`; site https://leadnest2-lk9j.vercel.app. Owner: Clyde, iPhone only, dictates messages.
@@ -44,7 +49,7 @@ LeadNest finds fresh requests from real people in Port Harcourt, Nigeria and ale
 ## Open owner decisions
 - Websites credit share: 25% or 50%. Trial searches filling every slot.
 - Category Other; alert channel; social connector (Ayrshare or Nango).
-- 24 hour freshness rule versus 28 day lead life.
+- 24 hour freshness rule versus 7 days versus 28 day lead life (main research).
 
 ## Money and keys
 Firecrawl free plan with a key pool (`FIRECRAWL_API_KEYS`). Secrets live in Vercel variables. The Clerk dev secret key in the repo must be replaced before launch.
