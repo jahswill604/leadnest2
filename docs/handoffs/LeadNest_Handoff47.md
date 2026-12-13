@@ -114,7 +114,7 @@ After that, return to the order in Handoff 45: run research and check results, l
 
 ## For the next AI agent
 - App: finds fresh requests from real people in Port Harcourt and alerts users by category. The owner wants it to work for any state.
-- Repo `jahswill604/leadnest2`, branch `main` (public). Site https://leadnest2.vercel.app. Supabase ref `ppnarptiwftdgkwstklt`. Never touch the owner's other projects.
+- Repo `jahswill604/leadnest2`, branch `main` (public). Site https://leadnest2-lk9j.vercel.app. Supabase ref `ppnarptiwftdgkwstklt`. Never touch the owner's other projects.
 - Stack: Next.js 15, Clerk, Supabase, Vercel, Firecrawl, Groq.
 - Read `HANDOFF.md` and `docs/features/` first. Check the database too: it can be ahead of the repo.
 - Owner: Clyde, iPhone only, dictates messages (so words can be misheard; confirm the meaning if a sentence is unclear). Use plain words.

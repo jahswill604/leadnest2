@@ -8,12 +8,11 @@ What was made:
 - `kickResearch` is removed. `chainStep` is now `runOneStep` (`lib/engine/research.ts`): it takes the lease, runs one step, drops the lease and stops. The app never calls itself.
 - `app/api/engine/run/route.ts`: `?chain=1` now means "run one step". Answers 202 at once as before.
 - `startResearchAction` (`app/admin/actions.ts`) only starts the research (and logs). The panel messages say the first step runs within a minute (`research-panel.tsx`).
-- Migration `20261213104052_engine_minute_tick.sql` (applied): enables `pg_net`; function `public.engine_tick()`; pg_cron job `engine-tick` every minute; job `engine-tick-cleanup` daily (keeps 2 days of cron logs). `engine_tick` calls the route only when `research_active` is true, `paused` is false and no step holds the lease. It reads two Vault secrets: `engine_url` (saved, `https://leadnest2.vercel.app`) and `engine_trigger_secret` (the owner saves it, never in chat).
+- Migration `20261213104052_engine_minute_tick.sql` (applied): enables `pg_net`; function `public.engine_tick()`; pg_cron job `engine-tick` every minute; job `engine-tick-cleanup` daily (keeps 2 days of cron logs). `engine_tick` calls the route only when `research_active` is true, `paused` is false and no step holds the lease. It reads two Vault secrets: `engine_url` (saved, `https://leadnest2-lk9j.vercel.app`) and `engine_trigger_secret` (the owner saves it, never in chat).
 - GitHub heartbeat (`engine-run.yml`, every 30 minutes) is unchanged: backup, and the daily start in Automatic mode.
 
-Owner must do (one time, in the Supabase SQL editor, using the same value as `ENGINE_TRIGGER_SECRET` in Vercel):
-`select vault.create_secret('PASTE_THE_SECRET_HERE', 'engine_trigger_secret');`
-Until this is done `engine_tick` answers `secrets missing` and calls nothing.
+Secret (done 2026-12-13): a new `ENGINE_TRIGGER_SECRET` was generated at the owner's request and saved in Vercel (production and preview; redeployed) and in Vault as `engine_trigger_secret`. The owner must put the same value in the GitHub Actions secret `ENGINE_TRIGGER_SECRET`, or the 30 minute heartbeat gets 401. The real site address is `https://leadnest2-lk9j.vercel.app` (`leadnest2.vercel.app` is not this project); Vault `engine_url` holds it.
+Live check: after the fix the timer call answered 202 and the research went from step 8 to step 9 (credits 145 to 165).
 
 Trade-off: at most one step per minute (about 60 an hour). Steps near Vercel's 60 second limit may be cut off; the lease frees after 90 seconds and the next minute tick runs again.
 

@@ -13,7 +13,7 @@ Updated 2026-12-13 after feature 075. The newest complete handoff is `docs/hando
 3. Lead detail and Save, Saved page, in-app then email alerts, more sources.
 
 ## What the project is
-LeadNest finds fresh requests from real people in Port Harcourt, Nigeria and alerts signed-in users by category. Stack: Next.js 15, Clerk, Supabase, Vercel, Firecrawl, Groq, plain CSS. Repo `jahswill604/leadnest2` branch `main`; site https://leadnest2.vercel.app. Owner: Clyde, iPhone only, dictates messages.
+LeadNest finds fresh requests from real people in Port Harcourt, Nigeria and alerts signed-in users by category. Stack: Next.js 15, Clerk, Supabase, Vercel, Firecrawl, Groq, plain CSS. Repo `jahswill604/leadnest2` branch `main`; site https://leadnest2-lk9j.vercel.app. Owner: Clyde, iPhone only, dictates messages.
 
 ## Owner rules
 1. One small chunk at a time. Say what you will build, wait for "go", push to `main`.
