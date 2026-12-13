@@ -109,6 +109,8 @@ test('traceLines turns run events into plain lines, oldest first', () => {
     { type: 'usage.recorded' },
   ] });
   assert.deepEqual(lines.map((l) => l.id), ['1', '2', '3', '4', '5']);
+  const usage = traceLines({ events: [{ eventId: 'u1', occurredAt: '2026-12-13T10:00:06Z', type: 'usage.recorded', agent, credits: 12 }] });
+  assert.match(usage[0].text, /Usage: .*"credits":12/);
   assert.equal(lines[0].text, 'planning: Listing search angles');
   assert.equal(lines[1].kind, 'search');
   assert.equal(lines[1].who, 'Facebook helper');
@@ -130,7 +132,9 @@ test('the all-niches brief names every niche, the budget, the niche field and st
   const b = buildAllNichesBrief({ niches, now: NOW, days: 7, skip: [], credits: 200 });
   for (const n of niches) assert.match(b, new RegExp(`- ${n.name}:`));
   assert.match(b, /about 200 credits/);
-  assert.match(b, /at least 3 differently worded searches for each niche/);
+  assert.match(b, /PASS 1/);
+  assert.match(b, /EVERY platform group/);
+  for (const w of ['Instagram', 'TikTok', 'Reddit', 'Nairaland', 'Quora', 'classifieds']) assert.match(b, new RegExp(w));
   assert.match(b, /2026-12-06/);
   assert.match(b, /the niche, exactly as named/);
   assert.match(b, /Never log in/);

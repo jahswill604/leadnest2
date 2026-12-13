@@ -19,6 +19,7 @@ export function Deep() {
   const [log, setLog] = useState<string[]>([]);
   const [live, setLive] = useState<TraceLine[]>([]);
   const [working, setWorking] = useState('');
+  const [meter, setMeter] = useState('');
   const [rows, setRows] = useState<(Found & { niche?: string })[]>([]);
   const [more, setMore] = useState(false);
   const seen = useRef<Set<string>>(new Set());
@@ -45,6 +46,7 @@ export function Deep() {
     let kept = 0;
     setBusy(true);
     setMore(false);
+    setMeter('');
     if (fresh) { seen.current = new Set(); liveIds.current = new Set(); setRows([]); setLog([]); setLive([]); }
     let used = 0;
     let why = '';
@@ -64,6 +66,7 @@ export function Deep() {
           misses = 0;
           addLines(r.lines);
           setWorking(`Round ${round} working: ${clock(Date.now() - began)}`);
+          setMeter(`Credits used: ${used + r.status.credits} (this job: ${r.status.credits} of ${s.cap})`);
           if (r.status.state !== 'working') { st = r.status; break; }
         } catch {
           misses += 1;
@@ -77,6 +80,7 @@ export function Deep() {
       const tail = await pollDeepAction(s.jobId, since.current, true).catch(() => null);
       if (tail) addLines(tail.lines);
       used += st.credits;
+      setMeter(`Credits used: ${used} (job ended)`);
       say(`Round ${round}: ${st.state === 'failed' ? `failed (${st.error})` : st.state === 'stopped' ? 'stopped at its credit cap' : 'finished'} after ${clock(Date.now() - began)}. ${st.items.length} found, ${st.credits} credits.`);
       if (st.note) say(`Round ${round}: ${st.note}`);
       if (all && st.state === 'stopped') say(`Capped run check: the job stopped at its credit cap and the ${st.items.length} results it had gathered were kept.`);
@@ -130,6 +134,7 @@ export function Deep() {
         {more && <button disabled={busy} onClick={() => press(false)}>Continue</button>}
       </p>
       {working && <p><strong>{working}</strong></p>}
+      {meter && <p><strong>{meter}</strong></p>}
       {live.length > 0 && (
         <div ref={box} style={{ maxHeight: 320, overflowY: 'auto', fontSize: 14, border: '1px solid #8884', borderRadius: 8, padding: 8, marginBottom: 12 }}>
           {live.map((l) => (
