@@ -1,12 +1,11 @@
 'use server';
 
-import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/admin';
 import { setPaused, stopAll, stopJob } from '@/lib/engine/control';
 import { logEvent, resolveEvent } from '@/lib/engine/events';
 import { logActivity, recentActivity, progress } from '@/lib/engine/activity';
-import { beginResearch, endResearch, kickResearch, researchState, setAutoMode } from '@/lib/engine/research';
+import { beginResearch, endResearch, researchState, setAutoMode } from '@/lib/engine/research';
 
 // Every action checks the owner again. Nothing here deletes leads or history.
 async function done(message: string) {
@@ -53,15 +52,10 @@ export async function activityAction() {
 
 // ---- Research (features 036 and 037) ----
 
-async function siteOrigin(): Promise<string | null> {
-  const h = await headers();
-  const host = h.get('x-forwarded-host') ?? h.get('host');
-  return host ? `https://${host}` : null;
-}
-
 /**
- * Starts a research if none is open, then asks the server to run the first step. The steps then chain on the server,
- * so the phone can lock. Also used by 'Continue research' to restart a chain that stopped.
+ * Starts a research if none is open. Feature 075: it no longer calls the app's own address (that gave 508 errors).
+ * The Supabase minute timer sees the open research and runs the first step within a minute, then one step a minute,
+ * so the phone can lock. Also used by 'Continue research' (the timer carries on a research that stopped moving).
  */
 export async function startResearchAction() {
   await requireAdmin();
@@ -71,13 +65,11 @@ export async function startResearchAction() {
     await logEvent('owner_action', 'Owner started a research.');
     await logActivity('research', 'Research started by you.');
   } else {
-    await logActivity('research', 'Continue pressed: asking the server for the next step.');
+    await logActivity('research', 'Continue pressed: the minute timer carries on the open research.');
   }
-  const origin = await siteOrigin();
-  const kicked = origin ? await kickResearch(origin) : false;
-  await logActivity('research', kicked ? 'The server accepted the step and is working.' : 'The server did not accept the step right now. The 30 minute heartbeat will retry.');
+  await logActivity('research', 'The next step is picked up by the minute timer within about a minute.');
   revalidatePath('/admin');
-  return { ok: true, kicked };
+  return { ok: true };
 }
 
 export async function stopResearchAction() {

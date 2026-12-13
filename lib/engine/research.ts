@@ -3,9 +3,10 @@ import { runQueue } from './queue';
 import { autoDecision, judgeStep, runIsStale, type QueueResult, type ResearchRow, type StallRow } from './research-calc';
 
 // Features 036 and 037. One research = several queue steps spread over the day's credit allowance (feature 034).
-// The steps run on the SERVER as a chain: each step, when done, pings the route for the next one. The phone is not needed.
+// The steps run on the SERVER, one per call of the route. The phone is not needed.
+// Feature 075: the next step is asked for by the Supabase minute timer (`engine_tick`), not by the app calling itself.
 // Manual (default): only the admin button starts a research. Automatic: the schedule ping starts one every 24 hours.
-// The 30 minute heartbeat is the safety net: it carries on any open research whose chain broke.
+// The 30 minute GitHub heartbeat is the safety net: it carries on any open research the minute timer missed.
 // Feature 053: updated_at and the lease are read too, so the page can tell a research that is really running from one that stalled.
 export type ResearchState = ResearchRow & StallRow & {
   research_finished_at: string | null;
@@ -19,7 +20,6 @@ export type TickResult = { ran: false; why: string } | { ran: true; action: 'sta
 const LEASE_MS = 90_000; // one step may run at a time; a step is cut off at 60 seconds, so 90 seconds is safe
 const db = () => createAdminSupabase();
 const iso = () => new Date().toISOString();
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const COLS = 'auto_mode, research_active, research_started_at, research_finished_at, research_steps, research_credits, research_note, updated_at, research_lease_until';
 const EMPTY: ResearchState = {
   auto_mode: false,
@@ -87,42 +87,22 @@ export async function researchStep(): Promise<StepResult> {
   return { ran: true, state: j.finished ? 'finished' : 'running', note: j.note, steps, credits };
 }
 
-/** Asks the route to run the next step. The route answers 202 at once and works in the background, so this returns fast. Three tries (feature 053): one failed ping used to end the chain silently. */
-export async function kickResearch(origin: string): Promise<boolean> {
-  const secret = process.env.ENGINE_TRIGGER_SECRET || process.env.CRON_SECRET;
-  if (!secret) return false;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    try {
-      const res = await fetch(`${origin}/api/engine/run?chain=1`, {
-        headers: { Authorization: `Bearer ${secret}` },
-        cache: 'no-store',
-        signal: AbortSignal.timeout(10_000),
-      });
-      if (res.status === 202) return true;
-      console.error('research kick answered', res.status);
-    } catch (e) {
-      console.error('research kick failed', e instanceof Error ? e.message : e);
-    }
-    if (attempt < 2) await wait(2000 * (attempt + 1));
-  }
-  return false;
-}
-
-/** Runs one step under the lease, then asks for the next one while the research is still open. */
-export async function chainStep(origin: string): Promise<void> {
+/**
+ * Feature 075: runs ONE step under the lease and stops. It no longer calls the app's own address for the next step
+ * (Vercel answered those self-calls with 508, loop detected). The next step is asked for from OUTSIDE the app:
+ * the Supabase minute timer (`engine_tick`, only while a research is open and not paused), with the GitHub heartbeat as backup.
+ */
+export async function runOneStep(): Promise<void> {
   if (!(await takeLease())) return;
-  let again = false;
   try {
-    const r = await researchStep();
-    again = r.state === 'running';
+    await researchStep();
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'unknown error';
     console.error('research step failed', msg);
-    await db().from('engine_control').update({ research_note: `A step failed: ${msg}. The page restarts it, or the next heartbeat does.`, updated_at: iso() }).eq('id', 1);
+    await db().from('engine_control').update({ research_note: `A step failed: ${msg}. The minute timer tries again.`, updated_at: iso() }).eq('id', 1);
   } finally {
     await dropLease();
   }
-  if (again) await kickResearch(origin);
 }
 
 /** What the schedule ping decides. It starts a research (Automatic only) but does not run the step: the route does that. */

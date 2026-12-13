@@ -1,5 +1,5 @@
 import { NextResponse, after } from 'next/server';
-import { autoTick, chainStep } from '@/lib/engine/research';
+import { autoTick, runOneStep } from '@/lib/engine/research';
 import { cycleTick } from '@/lib/engine/x-cycle';
 
 export const maxDuration = 60; // covers the background step that runs after the answer
@@ -8,7 +8,8 @@ export const maxDuration = 60; // covers the background step that runs after the
 // Two callers:
 //  - the GitHub Actions heartbeat (every 30 minutes, no query): in Manual mode it does nothing unless a research is open;
 //    in Automatic mode it also starts one research every 24 hours;
-//  - the research chain itself (?chain=1): runs the next step of the open research.
+//  - the Supabase minute timer (?chain=1, feature 075): runs ONE step of the open research. The database only calls
+//    while a research is open and the engine is not paused. The app never calls itself (that gave Vercel 508 errors).
 // Both answer 202 at once and do the step in the background, so a caller never waits for a whole step.
 export async function GET(req: Request) {
   const secrets = [process.env.ENGINE_TRIGGER_SECRET, process.env.CRON_SECRET].filter((s): s is string => !!s);
@@ -17,10 +18,9 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
   const url = new URL(req.url);
-  const origin = url.origin;
   if (url.searchParams.get('chain') === '1') {
     after(async () => {
-      await chainStep(origin);
+      await runOneStep();
     });
     return NextResponse.json({ accepted: true }, { status: 202 });
   }
@@ -31,7 +31,7 @@ export async function GET(req: Request) {
   const tick = await autoTick();
   if (!tick.ran) return NextResponse.json(tick);
   after(async () => {
-    await chainStep(origin);
+    await runOneStep();
   });
   return NextResponse.json({ ...tick, accepted: true }, { status: 202 });
 }

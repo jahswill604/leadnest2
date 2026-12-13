@@ -60,12 +60,8 @@ export function ResearchPanel(p: Props) {
     setBusy(true);
     setMsg(null);
     try {
-      const r = await startResearchAction();
-      setMsg(
-        r.kicked
-          ? 'Started. The server is doing the work now, so you can lock your phone.'
-          : 'Started, but the first step could not be triggered. The 30 minute heartbeat will pick it up.',
-      );
+      await startResearchAction();
+      setMsg('Started. The first step runs within a minute, then one step a minute. You can lock your phone.');
     } catch (e) {
       setMsg(`Could not start: ${e instanceof Error ? e.message : 'unknown error'}`);
     }
@@ -92,8 +88,8 @@ export function ResearchPanel(p: Props) {
     setLocal(false);
     try {
       await resumeAction();
-      const r = await startResearchAction();
-      setMsg(r.kicked ? 'Resumed. The server is working again.' : 'Resumed. The first step could not be triggered; the 30 minute heartbeat will pick it up.');
+      await startResearchAction();
+      setMsg('Resumed. The next step runs within a minute.');
     } catch (e) {
       setLocal(null);
       setMsg(`Could not resume: ${e instanceof Error ? e.message : 'unknown error'}`);
