@@ -1,6 +1,9 @@
 # LeadNest handoff (index and current state)
 
-Updated 2026-12-12 after feature 060. This file is the short index. The complete single-file handoff is `LeadNest_Handoff33.md`, which the owner downloads from the chat. Details per feature are in `docs/features/NNN-*.md`.
+Updated 2026-12-13 after feature 071 (the repo is also ahead with 061 to 070c, see `docs/features/` and `docs/handoffs/`). This file is the short index. The newest complete single-file handoff is `LeadNest_Handoff40.md` (also in `docs/handoffs/`), which the owner downloads from the chat. Details per feature are in `docs/features/NNN-*.md`.
+
+## Latest (071, 2026-12-13)
+- Zero-results check: Market Square 0 new is correct; X winners work; one post lost to the old city check (`Port-harcourt`), already fixed, test added in `lib/engine/social.test.ts`. Only about 212 trial searches ever ran (not 39,648). Open owner decisions: websites credit share (25% in 068a, 50% in 070c) and whether trials fill every slot when no winner is due. Read `docs/features/071-zero-results-check.md`.
 
 ## What the project is
 LeadNest finds fresh requests from real people in Port Harcourt, Nigeria and alerts signed-in users when a request matches their category. Sources: marketsquare.africa and public X posts (Facebook, Instagram, TikTok later), read with Firecrawl. Stack: Next.js 15, Clerk, Supabase, Vercel, plain CSS. Repo `jahswill604/leadnest2` branch `main`; site https://leadnest2.vercel.app. Owner: Clyde, iPhone only, dictates messages (wording can be rough).
@@ -27,6 +30,7 @@ LeadNest finds fresh requests from real people in Port Harcourt, Nigeria and ale
 - Category Other: add sign-up categories or leave hidden.
 - Score line for cold leads and delete edge (28 days versus day 29).
 - Alert channel; social connector choice (Ayrshare or Nango).
+- Websites credit share: 25% (068a) or 50% (070c). Trial searches: may they fill every slot when no winner is due (rule 062)?
 
 ## Next steps
 0. Owner applies migrations `20261212180000` and `20261212190000`, checks `GROQ_API_KEY`, runs the start-up batch in `/admin/settings`, scans listed leads in `/admin/unclear`, then runs research and reports the yield.
@@ -34,9 +38,10 @@ LeadNest finds fresh requests from real people in Port Harcourt, Nigeria and ale
 1. Leave unclear posts out of the `/admin/leads` list and counts.
 2. Save the `reset_reading` SQL into `supabase/migrations/`. Note 042 is missing.
 3. Then: Facebook excerpt parser, website batches, lead detail and Save, alerts.
+4. Write feature notes for 068 to 070c (none exist) after reading commits `2c231d1` to `d0d1679`.
 
 ## Money and keys
-Firecrawl free plan with a key pool (`FIRECRAWL_API_KEYS`). Secrets live only in Vercel variables. The Clerk dev secret key in `.env.production` must be rolled before launch.
+Firecrawl free plan with a key pool (`FIRECRAWL_API_KEYS`). Secrets live only in Vercel variables. The Clerk dev secret key in `.env.production` must be rolled before launch. Save Firecrawl credits: read the database before calling Firecrawl.
 
 ## Accounts
 GitHub `jahswill604/leadnest2` (public). Clerk app `LeadNest` (development). Supabase project `leadnest`, ref `ppnarptiwftdgkwstklt`. Other projects of the owner: never touch.
