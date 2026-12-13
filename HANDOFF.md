@@ -1,8 +1,16 @@
 # LeadNest handoff (index and current state)
 
-Updated 2026-12-13 after feature 071 (the repo is also ahead with 061 to 070c, see `docs/features/` and `docs/handoffs/`). This file is the short index. The newest complete single-file handoff is `LeadNest_Handoff40.md` (also in `docs/handoffs/`), which the owner downloads from the chat. Details per feature are in `docs/features/NNN-*.md`.
+Updated 2026-12-13 after feature 073g (the repo is also ahead with 061 to 070c, see `docs/features/` and `docs/handoffs/`). This file is the short index. The newest complete single-file handoff is `LeadNest_Handoff43.md` (also in `docs/handoffs/`), which the owner downloads from the chat. Details per feature are in `docs/features/NNN-*.md`.
 
-## Latest (071, 2026-12-13)
+## Latest (072 to 073g, 2026-12-13)
+- 072: doubtful Market Square and X posts go to Unclear (not deleted). Notes `072-keep-doubtful-in-unclear.md`.
+- 073a to 073d: `/admin/unclear` has filters (source, reason, city, category, age, has contact, text search), best-first ranking, 50 per page, bulk List and Delete, and rejected X posts keep their text. Notes `073-unclear-filters-bulk-text.md`.
+- 073e: bulk actions (tick boxes, List ticked, Delete ticked, Delete all job posts) are hidden until the owner taps Show bulk actions. Notes `073e-hide-bulk-actions.md`.
+- 073f: filter menus apply at once on change (`filter-auto.tsx`); Job seeker and job request reasons count as Job post; X (public post) counts as X; Instagram and TikTok are their own sources. Notes `073f-unclear-filters-auto-apply.md`.
+- 073g: the numbers in the filter menus narrow by the other active filters (`narrowFacets`). Notes `073g-narrowing-menu-counts.md`.
+- Only the pure logic test (6 of 6) was run. Vercel build and live page for 073a to 073g are NOT checked yet.
+
+## Earlier (071, 2026-12-13)
 - Zero-results check: Market Square 0 new is correct; X winners work; one post lost to the old city check (`Port-harcourt`), already fixed, test added in `lib/engine/social.test.ts`. Only about 212 trial searches ever ran (not 39,648). Open owner decisions: websites credit share (25% in 068a, 50% in 070c) and whether trials fill every slot when no winner is due. Read `docs/features/071-zero-results-check.md`.
 
 ## What the project is
@@ -31,10 +39,14 @@ LeadNest finds fresh requests from real people in Port Harcourt, Nigeria and ale
 - Score line for cold leads and delete edge (28 days versus day 29).
 - Alert channel; social connector choice (Ayrshare or Nango).
 - Websites credit share: 25% (068a) or 50% (070c). Trial searches: may they fill every slot when no winner is due (rule 062)?
+- 24 hour rule (`freshness.ts`, 048) versus the 28 day life: old doubtful posts now go to Unclear. Owner may want a wider window for clear leads.
+- Review the Unclear AI unsure group and the job posts (about 237).
 
 ## Next steps
 0. Owner applies migrations `20261212180000` and `20261212190000`, checks `GROQ_API_KEY`, runs the start-up batch in `/admin/settings`, scans listed leads in `/admin/unclear`, then runs research and reports the yield.
+0a. Check the Vercel build of commits `e612cea`, `a60c6d7` and the 073g commit, then `/admin/unclear` on the iPhone (Show bulk actions, filters applying at once, narrowing numbers).
 0b. Then build more sources: Reddit and Nairaland first, then other sites, then Facebook, Instagram and TikTok (owner plan, 2026-12-12).
+0c. Rest of the 28 day X check (Firecrawl credits ran out; refresh about 12 hours after 2026-12-13 06:00 UTC): weekly windows 15 Nov to 13 Dec, phrases "looking for", "I need", "where can I".
 1. Leave unclear posts out of the `/admin/leads` list and counts.
 2. Save the `reset_reading` SQL into `supabase/migrations/`. Note 042 is missing.
 3. Then: Facebook excerpt parser, website batches, lead detail and Save, alerts.

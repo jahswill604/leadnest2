@@ -108,3 +108,9 @@ export function topKeys(c: Counts, pin?: string, max = 15): string[] {
   if (pin && c[pin] && !keys.includes(pin)) keys.unshift(pin);
   return pin && keys.includes(pin) ? [pin, ...keys.filter((k) => k !== pin)] : keys;
 }
+
+/** Menu counts that narrow as the owner filters: each menu counts the posts that pass every OTHER filter, so its numbers say what picking that option would give. */
+export function narrowFacets(rows: UnclearRow[], f: Filters, now: Date) {
+  const part = (k: keyof Filters) => facets(rows.filter((r) => matches(r, { ...f, [k]: undefined }, now)), now);
+  return { source: part('source').source, why: part('why').why, city: part('city').city, cat: part('cat').cat, age: part('age').age, contact: part('contact').contact };
+}

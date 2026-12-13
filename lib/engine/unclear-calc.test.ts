@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { whysOf, sourceOf, hasContact, rank, arrange, facets, topKeys, type UnclearRow } from './unclear-calc';
+import { whysOf, sourceOf, hasContact, rank, arrange, facets, narrowFacets, topKeys, type UnclearRow } from './unclear-calc';
 
 const now = new Date('2026-12-13T12:00:00Z');
 const row = (o: Partial<UnclearRow>): UnclearRow => ({
@@ -49,4 +49,22 @@ test('filters narrow the list and counts cover all posts', () => {
   assert.equal(f.city['Port Harcourt'], 2);
   assert.equal(f.age['1'], 2);
   assert.deepEqual(topKeys(f.city, 'Port Harcourt'), ['Port Harcourt', 'Lagos']);
+});
+
+test('menu counts narrow by the other filters but not by their own', () => {
+  const rows = [
+    row({ id: '1' }),
+    row({ id: '2', city: 'Lagos' }),
+    row({ id: '3', source: 'marketsquare.africa', city: 'Lagos' }),
+    row({ id: '4', source: 'marketsquare.africa', city: 'Abuja', posted_at: '2026-12-01T00:00:00Z' }),
+  ];
+  const n = narrowFacets(rows, { source: 'X' }, now);
+  assert.equal(n.source.X, 2);
+  assert.equal(n.source['Market Square'], 2);
+  assert.equal(n.city['Port Harcourt'], 1);
+  assert.equal(n.city.Lagos, 1);
+  assert.equal(n.city.Abuja, undefined);
+  assert.equal(n.age['1'], 2);
+  assert.equal(narrowFacets(rows, {}, now).city.Lagos, 2);
+  assert.equal(narrowFacets(rows, { city: 'Lagos', age: '1' }, now).source['Market Square'], 1);
 });

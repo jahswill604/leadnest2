@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requireAdmin } from '@/lib/admin';
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { countUnscanned } from '@/lib/engine/rescan';
-import { arrange, facets, topKeys, sourceOf, whysOf, hasContact, AGES, AGE_LABEL, PAGE_SIZE, SOURCES, WHY_LIST, type UnclearRow, type Filters } from '@/lib/engine/unclear-calc';
+import { arrange, facets, narrowFacets, topKeys, sourceOf, whysOf, hasContact, AGES, AGE_LABEL, PAGE_SIZE, SOURCES, WHY_LIST, type UnclearRow, type Filters } from '@/lib/engine/unclear-calc';
 import { DeleteLead } from '../leads/delete-lead';
 import { approveUnclearAction } from './actions';
 import { BulkTools } from './bulk-bar';
@@ -40,7 +40,8 @@ export default async function UnclearPage({ searchParams }: { searchParams: Prom
   const page = Math.max(1, Number(one(sp.page)) || 1);
   const now = new Date();
   const [{ rows, error }, left] = await Promise.all([loadAll(), countUnscanned()]);
-  const fc = facets(rows, now);
+  const fc = facets(rows, now); // which options exist (over all waiting posts)
+  const nc = narrowFacets(rows, f, now); // the numbers shown beside each option (073g)
   const list = arrange(rows, f, now);
   const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   const cur = Math.min(page, pages);
@@ -67,15 +68,15 @@ export default async function UnclearPage({ searchParams }: { searchParams: Prom
       <form id={FILTER} method="get" className="adm-card">
         <p><strong>Filter</strong><span className="adm-muted"> / {list.length} of {rows.length} shown{active ? '' : ', best first'}</span></p>
         <div className="adm-row" style={{ flexWrap: 'wrap', gap: 8 }}>
-          <select name="source" defaultValue={f.source ?? ''} style={sel} aria-label="Source"><option value="">All sources</option>{opt(fc.source, SOURCES.filter((s) => fc.source[s]))}</select>
-          <select name="why" defaultValue={f.why ?? ''} style={sel} aria-label="Reason"><option value="">All reasons</option>{opt(fc.why, WHY_LIST.filter((w) => fc.why[w]))}</select>
-          <select name="city" defaultValue={f.city ?? ''} style={sel} aria-label="City"><option value="">All cities</option>{opt(fc.city, topKeys(fc.city, 'Port Harcourt'))}</select>
-          <select name="cat" defaultValue={f.cat ?? ''} style={sel} aria-label="Category"><option value="">All categories</option>{opt(fc.cat, topKeys(fc.cat))}</select>
-          <select name="age" defaultValue={f.age ?? ''} style={sel} aria-label="Age"><option value="">Any age</option>{AGES.map((d) => <option key={d} value={d}>{`${AGE_LABEL[d]} (${fc.age[d] ?? 0})`}</option>)}</select>
+          <select name="source" defaultValue={f.source ?? ''} style={sel} aria-label="Source"><option value="">All sources</option>{opt(nc.source, SOURCES.filter((s) => fc.source[s]))}</select>
+          <select name="why" defaultValue={f.why ?? ''} style={sel} aria-label="Reason"><option value="">All reasons</option>{opt(nc.why, WHY_LIST.filter((w) => fc.why[w]))}</select>
+          <select name="city" defaultValue={f.city ?? ''} style={sel} aria-label="City"><option value="">All cities</option>{opt(nc.city, topKeys(fc.city, 'Port Harcourt'))}</select>
+          <select name="cat" defaultValue={f.cat ?? ''} style={sel} aria-label="Category"><option value="">All categories</option>{opt(nc.cat, topKeys(fc.cat))}</select>
+          <select name="age" defaultValue={f.age ?? ''} style={sel} aria-label="Age"><option value="">Any age</option>{AGES.map((d) => <option key={d} value={d}>{`${AGE_LABEL[d]} (${nc.age[d] ?? 0})`}</option>)}</select>
           <select name="sort" defaultValue={f.sort ?? 'best'} style={sel} aria-label="Order"><option value="best">Best first</option><option value="new">Newest first</option></select>
         </div>
         <div className="adm-row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-          <label><input type="checkbox" name="contact" value="1" defaultChecked={f.contact === '1'} /> Has a way to contact ({fc.contact})</label>
+          <label><input type="checkbox" name="contact" value="1" defaultChecked={f.contact === '1'} /> Has a way to contact ({nc.contact})</label>
           <input type="search" name="q" defaultValue={f.q ?? ''} placeholder="Search the text" style={{ ...sel, flex: 1, minWidth: 140 }} />
           <button className="adm-btn adm-primary">Apply</button>
           {active && <Link className="adm-btn adm-link" href="/admin/unclear">Clear</Link>}
