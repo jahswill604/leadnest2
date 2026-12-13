@@ -4,6 +4,7 @@
 // the city rotates through CITY_FORMS, and only hits whose host is the site itself (or a subdomain) are read, each page once.
 // Feature 070c (owner: 1,000+ public sources): up to 125 AI-suggested sites per niche (8 niches), 4 sites searched and 4 candidates checked per round.
 // Sites found by the deep web search (deep-search.ts) arrive here as candidates with niche 'Discovered' and go through the same checks.
+// Feature 079a: a block for another city is kept under that city (hidden from Port Harcourt users) and does not promote the site.
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { buildLead } from './lead';
 import { screenLead } from './check-intent';
@@ -14,6 +15,7 @@ import { haltReason } from './control';
 import { creditsLeft, recordCredits } from './budget';
 import { logActivity } from './activity';
 import { post, reportedCost, findWebHits, scrapeMarkdown, AllKeysSpentError, PageGoneError, SEARCH_COST_FALLBACK } from './firecrawl';
+import { PORT_HARCOURT } from './cities';
 import type { Tally, Outcome } from './other-run';
 
 type Db = ReturnType<typeof createAdminSupabase>;
@@ -154,11 +156,14 @@ export async function runSites(db: Db, jobId: string, deadline: number, tally: T
           seen.add(bl.url);
           tally.checked += 1;
           const parsed = parseSiteBlock(domain, bl.url, bl.t, now);
-          const lead = await screenLead(parsed.ok ? buildLead(parsed.lead, now) : null);
+          const lead = await screenLead(parsed.ok ? buildLead(parsed.lead, now) : null, { chooseCity: true });
           if (lead) {
             const { error } = await db.from('leads').upsert(lead, { onConflict: 'source_url', ignoreDuplicates: true });
             if (error) throw new Error(error.message);
-            if (lead.intent_status === 'clear') { tally.saved += 1; found += 1; await say(`SAVED lead from ${domain}: ${bl.url}`); }
+            if (lead.intent_status === 'clear') {
+              if (lead.city === PORT_HARCOURT) { tally.saved += 1; found += 1; await say(`SAVED lead from ${domain}: ${bl.url}`); }
+              else await say(`KEPT for ${lead.city} (clear, hidden from Port Harcourt users): ${bl.url}`);
+            }
           } else {
             tally.rejected += 1;
             await db.from('rejected_items').insert({ url: bl.url, reason: parsed.ok ? 'too weak or too old' : parsed.reason, job_id: jobId });
