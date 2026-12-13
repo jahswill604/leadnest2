@@ -8,6 +8,7 @@ import { isPaused, setPaused, haltReason } from './control';
 import { creditsLeft } from './budget';
 import { logActivity } from './activity';
 import { logEvent, type EventKind } from './events';
+import { heldFromMarketPage, reconcileMarketSquare } from './held';
 
 export const SLICE_PAGES = 12; // small enough to finish inside 60 seconds; the server chains the next slice
 const CREDIT_ALARM = 100;
@@ -44,7 +45,7 @@ async function knownUrls() {
   return out;
 }
 
-/** One slice of Market Square. Every page read is kept in market_listings; matches also become leads. New pages are read once. Feature 068a: it stops when its share of today's credits is used up (budget-calc WEBSITES_SHARE), so it cannot starve the X and other-platform searches. Feature 070a: the list comes from ms-list.ts (sitemap with Firecrawl fallback, newest first, every count logged). */
+/** One slice of Market Square. Every page read is kept in market_listings; matches also become leads. New pages are read once. Feature 068a: it stops when its share of today's credits is used up (budget-calc WEBSITES_SHARE), so it cannot starve the X and other-platform searches. Feature 070a: the list comes from ms-list.ts (sitemap with Firecrawl fallback, newest first, every count logged). Feature 072: a page the rules would drop (too old, weak, job post, no contact) is kept as an Unclear lead instead, and pages kept earlier but missing from leads are added to Unclear at the start of each slice. */
 export async function runMarketSquareSlice(existingJobId?: string) {
   if (await isPaused()) return { ran: false, why: 'paused' };
   const db = createAdminSupabase();
@@ -65,6 +66,8 @@ export async function runMarketSquareSlice(existingJobId?: string) {
   };
 
   try {
+    // Feature 072: costs no credits. Every saved page must be in leads (clear or unclear) or deleted by the owner.
+    try { await reconcileMarketSquare(db, now, say); } catch (e) { await say(`Market Square check failed: ${errText(e)}`); }
     // Feature 068a: check the share BEFORE the sitemap is read, so a used-up day costs nothing.
     if ((await creditsLeft('websites')) <= 0) {
       outOfBudget = true;
@@ -97,7 +100,9 @@ export async function runMarketSquareSlice(existingJobId?: string) {
         const page = await scrapeMarkdown(url);
         checked += 1;
         const parsed = parseRequestPage(url, page, now);
-        const lead = await screenLead(parsed.ok ? buildLead(parsed.lead, now) : null);
+        let lead = await screenLead(parsed.ok ? buildLead(parsed.lead, now) : null);
+        // Feature 072: the rules said no, but the owner wants to see it: keep it as Unclear with the reason.
+        if (!lead) lead = heldFromMarketPage(url, page, now, parsed.ok ? 'too weak or too old' : parsed.reason);
         if (lead) {
           const { error } = await db.from('leads').upsert(lead, { onConflict: 'source_url', ignoreDuplicates: true });
           if (error) throw error;
@@ -111,7 +116,7 @@ export async function runMarketSquareSlice(existingJobId?: string) {
         } else if (lead) {
           await say(`UNCLEAR, waiting for you (${lead.intent_reason}): ${short(url)}`);
         } else {
-          await say(`Kept in database, not a match (${parsed.ok ? 'too weak or too old' : parsed.reason}): ${short(url)}`);
+          await say(`Kept in database, older than 28 days or no text (${parsed.ok ? 'too weak or too old' : parsed.reason}): ${short(url)}`);
         }
       } catch (e) {
         if (isGone(e)) {
