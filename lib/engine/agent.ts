@@ -139,7 +139,7 @@ function describe(j: Record<string, unknown>, from: unknown, rows: { found: numb
   return `Agent answer held ${rows.found} rows, none usable. Fields: ${keys}. Answer starts: ${raw.slice(0, 300)}`;
 }
 
-/** Turns Firecrawl's job answer into one plain state. A run stopped by its credit cap is "stopped", with what it had gathered. */
+/** Turns Firecrawl's job answer into one plain state. A run stopped by its credit cap is "stopped", with what it had gathered (082e: read `partial`, and `data` if `partial` is empty). */
 export function readStatus(json: unknown): AgentStatus {
   const j = isObj(json) ? json : {};
   const credits = typeof j.creditsUsed === 'number' ? j.creditsUsed : typeof j.credits_used === 'number' ? j.credits_used : 0;
@@ -149,10 +149,15 @@ export function readStatus(json: unknown): AgentStatus {
     return { state: 'done', credits, items: rows.items, note: describe(j, j.data, rows) };
   }
   if (s === 'processing' || s === 'pending' || s === 'queued' || s === 'running' || s === '') return { state: 'working', credits, items: [] };
-  const rows = readRows(j.partial);
+  let from: unknown = j.partial;
+  let rows = readRows(from);
+  if (!rows.items.length) {
+    const d = readRows(j.data); // a run stopped at its cap may hand back what it gathered under `data`
+    if (d.items.length) { from = j.data; rows = d; }
+  }
   const msg = String(j.error ?? '');
   if (s === 'credit_limit_reached' || j.stopReason === 'credit_limit_reached' || rows.items.length || /credit/i.test(msg)) {
-    return { state: 'stopped', credits, items: rows.items, note: describe(j, j.partial, rows) };
+    return { state: 'stopped', credits, items: rows.items, note: describe(j, from, rows) };
   }
   return { state: 'failed', credits, items: [], error: msg || `Agent ${s}` };
 }
