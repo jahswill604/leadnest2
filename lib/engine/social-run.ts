@@ -10,6 +10,7 @@ import { isPaused, setPaused, haltReason } from './control';
 import { creditsLeft } from './budget';
 import { logActivity } from './activity';
 import { logEvent, type EventKind } from './events';
+import { heldFromXPost } from './held';
 
 export const QUERIES_PER_SLICE = 8; // each call can take about 5 seconds; the route allows 60
 const CREDIT_ALARM = 300; // an X slice using more than this pauses the engine and alerts the owner
@@ -26,7 +27,7 @@ const errText = (e: unknown): string => {
   try { return JSON.stringify(e); } catch { return String(e); }
 };
 
-/** One slice of the X batch (rule 9: all sources every cycle, productive ones first, quiet ones last). */
+/** One slice of the X batch (rule 9: all sources every cycle, productive ones first, quiet ones last). Feature 072: a post rejected for doubt (no clear request, too old, weak) is kept as an Unclear lead; reposts, bots, adverts, sellers and non-Port Harcourt posts are still rejected. */
 export async function runXSlice(jobId: string) {
   if (await isPaused()) return { ran: false, why: 'paused' };
   const db = createAdminSupabase();
@@ -95,9 +96,18 @@ export async function runXSlice(jobId: string) {
               await say(`UNCLEAR, waiting for you (${lead.intent_reason}): ${post.url}`);
             }
           } else {
-            rejected += 1;
-            rej += 1;
-            await db.from('rejected_items').insert({ url: post.url, reason: parsed.ok ? 'too weak or too old' : parsed.reason, job_id: jobId });
+            const why = parsed.ok ? 'too weak or too old' : parsed.reason;
+            const held = heldFromXPost(post, now, why);
+            if (held) {
+              // Feature 072: doubt, not noise. Keep it for the owner to check.
+              const { error } = await db.from('leads').upsert(held, { onConflict: 'source_url', ignoreDuplicates: true });
+              if (error) throw error;
+              await say(`UNCLEAR, waiting for you (${held.intent_reason}): ${post.url}`);
+            } else {
+              rejected += 1;
+              rej += 1;
+              await db.from('rejected_items').insert({ url: post.url, reason: why, job_id: jobId });
+            }
           }
         }
         if (r.posts.length === 0) empty += 1;
