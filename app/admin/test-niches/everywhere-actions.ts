@@ -7,7 +7,8 @@ import { creditsLeft, recordCredits } from '@/lib/engine/budget';
 import { parseXPost } from '@/lib/engine/social';
 import { buildLead } from '@/lib/engine/lead';
 import { screenLead } from '@/lib/engine/check-intent';
-import { pageDate } from '@/lib/engine/page-date';
+import { dateFromUrl, dateFromPage } from '@/lib/engine/page-read';
+import { thingFromAsk } from '@/lib/engine/ask-phrase';
 
 // Features 081d and 081e. Test page only: nothing is saved, and the main research keeps its own age rule.
 const SITES: Record<string, string> = {
@@ -22,39 +23,13 @@ export type SourceResult = { ok: boolean; message: string; rows: Found[] };
 
 const norm = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
 
-// TikTok video ids and Instagram post codes carry the time they were made.
-function dateFromUrl(url: string): number | null {
-  const tt = url.match(/tiktok\.com\/.*\/video\/(\d{15,})/);
-  if (tt) return Number(BigInt(tt[1]) / BigInt(4294967296)) * 1000;
-  const ig = url.match(/instagram\.com\/(?:[^/]+\/)?(?:p|reel|tv)\/([A-Za-z0-9_-]{10,})/);
-  if (!ig) return null;
-  const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-  let id = BigInt(0);
-  for (const c of ig[1].slice(0, 11)) id = id * BigInt(64) + BigInt(abc.indexOf(c));
-  return Number(id / BigInt(8388608)) + 1314220021721;
-}
-
-// Opens the page (1 credit) and reads its date from the page details, then from the first lines of its text.
-async function dateFromPage(url: string, now: number): Promise<{ at: number; how: 'details' | 'text' } | null> {
-  try {
-    const res = await post('/v2/scrape', { url, formats: ['markdown'], onlyMainContent: false });
-    if (!res.ok) return null;
-    await recordCredits('social', 1);
-    const json = (await res.json()) as { data?: { markdown?: string; metadata?: Record<string, unknown> } };
-    return pageDate(json.data?.metadata ?? {}, json.data?.markdown ?? '', now);
-  } catch {
-    return null;
-  }
-}
-
 export async function searchSourceAction(source: string, ask: string): Promise<SourceResult> {
   await requireAdmin();
   const rows: Found[] = [];
   try {
     if ((await creditsLeft('social')) <= 0) return { ok: false, message: "Today's social search credits are used up.", rows };
     const now = new Date();
-    const typed = ask.replace(/"/g, '').trim().slice(0, 40);
-    const thing = typed.replace(/^(please\s+)?(i\s+)?(need|want|looking for|recommend|who knows|where can i (get|find))\s+((a|an|the)\s+)?/i, '') || typed;
+    const thing = thingFromAsk(ask);
     const a = /^[aeiou]/i.test(thing) ? 'an' : 'a';
     // The way customers talk, not sellers.
     const wants = [`i need ${a} ${thing}`, `looking for ${a} ${thing}`, `who knows ${a} ${thing}`];

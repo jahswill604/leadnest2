@@ -1,0 +1,76 @@
+'use server';
+
+import { requireAdmin } from '@/lib/admin';
+import { createAdminSupabase } from '@/lib/supabase/admin';
+import { creditsLeft, recordCredits } from '@/lib/engine/budget';
+import { parseXPost } from '@/lib/engine/social';
+import { buildLead } from '@/lib/engine/lead';
+import { screenLead } from '@/lib/engine/check-intent';
+import { dateFromPage } from '@/lib/engine/page-read';
+import { thingFromAsk } from '@/lib/engine/ask-phrase';
+import { buildBrief, roundCap, startAgent, agentStatus, type AgentItem, type AgentStatus } from '@/lib/engine/agent';
+import { PRESS_CAP, MIN_CAP } from '@/lib/engine/agent-limits';
+import type { Found } from './everywhere-actions';
+
+// Feature 082. Deep search on the test page. Nothing is saved. The screen starts each agent round, checks on it,
+// then sends the results here in small batches (each server step must finish inside the page's 60 seconds).
+const DAYS = 7;
+const WEEK = DAYS * 86_400_000;
+const norm = (s: string) => s.trim().toLowerCase();
+
+export type StartResult = { ok: true; jobId: string; cap: number } | { ok: false; message: string };
+export type ScreenResult = { rows: Found[]; dup: number; old: number; hidden: number; unknown: number };
+
+export async function startDeepAction(ask: string, skip: string[], pressLeft: number): Promise<StartResult> {
+  await requireAdmin();
+  try {
+    const thing = thingFromAsk(ask);
+    if (!thing) return { ok: false, message: 'Type what you are looking for first, for example: need a plumber.' };
+    const cap = roundCap(await creditsLeft('social'), Math.min(Math.max(0, Number(pressLeft) || 0), PRESS_CAP));
+    if (cap < MIN_CAP) return { ok: false, message: `Only ${cap} credits are left for this. Add credits on the admin page (they last for today only) and press again.` };
+    const links = (Array.isArray(skip) ? skip : []).filter((u) => typeof u === 'string').map((u) => u.slice(0, 300)).slice(0, 300);
+    const { id } = await startAgent(buildBrief({ thing, now: new Date(), days: DAYS, skip: links }), cap);
+    return { ok: true, jobId: id, cap };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : 'The agent could not start.' };
+  }
+}
+
+/** One look at a job. When it has ended, the credits it used are counted here, once. */
+export async function pollDeepAction(jobId: string): Promise<AgentStatus> {
+  await requireAdmin();
+  const st = await agentStatus(String(jobId));
+  if (st.state !== 'working' && st.credits > 0) await recordCredits('social', st.credits);
+  return st;
+}
+
+/** Checks up to 6 results: skips saved and old ones, runs the request check, then reads the real date from the page. */
+export async function screenDeepAction(items: AgentItem[]): Promise<ScreenResult> {
+  await requireAdmin();
+  const now = new Date();
+  const list = (Array.isArray(items) ? items : []).slice(0, 6);
+  const out: ScreenResult = { rows: [], dup: 0, old: 0, hidden: 0, unknown: 0 };
+  const { data, error } = await createAdminSupabase().from('leads').select('source_url').in('source_url', list.map((i) => i.url));
+  if (error) throw new Error(error.message);
+  const have = new Set((data ?? []).map((x) => norm(x.source_url as string)));
+  for (const it of list) {
+    if (have.has(norm(it.url))) { out.dup += 1; continue; }
+    const told = it.posted_at ? Date.parse(it.posted_at) : NaN; // the agent's own date: not trusted, only used to skip old ones early
+    if (!Number.isNaN(told) && now.getTime() - told > WEEK) { out.old += 1; continue; }
+    const parsed = parseXPost({ id: it.url, url: it.url, username: 'web', text: it.quote, created_at: now.toISOString() }, now, { anyCity: true });
+    const lead = await screenLead(parsed.ok ? buildLead(parsed.lead, now) : null, { chooseCity: true });
+    if (!lead) { out.hidden += 1; continue; }
+    // Real scraping: open the page and read the date from it. The page date wins over the agent's date.
+    const page = await dateFromPage(it.url, now.getTime());
+    const at: number | null = page ? page.at : Number.isNaN(told) ? null : told;
+    const how = page ? 'page date' : at ? 'agent date, not confirmed' : '';
+    if (at && now.getTime() - at > WEEK) { out.old += 1; continue; }
+    if (!at) out.unknown += 1;
+    out.rows.push({
+      url: it.url,
+      verdict: `${lead.intent_status === 'clear' ? 'Looks like a request' : 'Unclear'} (${lead.city})`,
+      text: `${at ? `${new Date(at).toISOString().slice(0, 10)} (${how})` : 'date unknown'}${it.platform ? ` [${it.platform}]` : ''}: ${it.quote.slice(0, 250)}`,
+    });
+  }
+  return out;
+}
