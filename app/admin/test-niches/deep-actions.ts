@@ -2,7 +2,7 @@
 
 import { requireAdmin } from '@/lib/admin';
 import { createAdminSupabase } from '@/lib/supabase/admin';
-import { creditsLeft, recordCredits } from '@/lib/engine/budget';
+import { recordCredits } from '@/lib/engine/budget';
 import { parseXPost } from '@/lib/engine/social';
 import { buildLead } from '@/lib/engine/lead';
 import { screenLead } from '@/lib/engine/check-intent';
@@ -18,8 +18,11 @@ import type { Found } from './everywhere-actions';
 // Feature 082. Agent search on the test page. Nothing is saved. The screen starts each agent round, checks on it (and shows its live activity),
 // then sends the results here in small batches (each server step must finish inside the page's 60 seconds).
 // 082g: every button now sends an OPEN brief (agent-open.ts): the agent chooses its own sites and goes wide.
+// 082h: the app's daily credit budget no longer limits an agent round (it had cut rounds to 189 and then 46 credits). Only the per-round and per-press caps in agent-limits.ts apply.
+// Credits used are still counted (recordCredits) so the daily meter stays true.
 const DAYS = 7;
 const WEEK = DAYS * 86_400_000;
+const NO_DAILY_LIMIT = Number.MAX_SAFE_INTEGER;
 const norm = (s: string) => s.trim().toLowerCase();
 
 export type StartResult = { ok: true; jobId: string; cap: number } | { ok: false; message: string };
@@ -30,8 +33,8 @@ export async function startDeepAction(ask: string, skip: string[], pressLeft: nu
   try {
     const thing = thingFromAsk(ask);
     if (!thing) return { ok: false, message: 'Type what you are looking for first, for example: need a plumber.' };
-    const cap = roundCap(await creditsLeft('social'), Math.min(Math.max(0, Number(pressLeft) || 0), PRESS_CAP));
-    if (cap < MIN_CAP) return { ok: false, message: `Only ${cap} credits are left for this. Add credits on the admin page (they last for today only) and press again.` };
+    const cap = roundCap(NO_DAILY_LIMIT, Math.min(Math.max(0, Number(pressLeft) || 0), PRESS_CAP));
+    if (cap < MIN_CAP) return { ok: false, message: `Only ${cap} credits are left for this press. Press the button again to start a new one.` };
     const links = (Array.isArray(skip) ? skip : []).filter((u) => typeof u === 'string').map((u) => u.slice(0, 300)).slice(0, 300);
     const { id } = await startAgent(buildOpenBrief({ thing, now: new Date(), days: DAYS, skip: links }), cap);
     return { ok: true, jobId: id, cap };
@@ -45,8 +48,8 @@ export async function startDeepAction(ask: string, skip: string[], pressLeft: nu
 export async function startAllNichesAction(skip: string[], pressLeft: number, only: string[] = []): Promise<StartResult> {
   await requireAdmin();
   try {
-    const cap = roundCap(await creditsLeft('social'), Math.min(Math.max(0, Number(pressLeft) || 0), PRESS_CAP), ALL_CAP);
-    if (cap < MIN_CAP) return { ok: false, message: `Only ${cap} credits are left for this. Add credits on the admin page (they last for today only) and press again.` };
+    const cap = roundCap(NO_DAILY_LIMIT, Math.min(Math.max(0, Number(pressLeft) || 0), PRESS_CAP), ALL_CAP);
+    if (cap < MIN_CAP) return { ok: false, message: `Only ${cap} credits are left for this press. Press the button again to start a new one.` };
     const links = (Array.isArray(skip) ? skip : []).filter((u) => typeof u === 'string').map((u) => u.slice(0, 300)).slice(0, 300);
     const want = new Set((Array.isArray(only) ? only : []).filter((n) => typeof n === 'string'));
     const picked = NICHES.filter((n) => want.has(n.name)).map((n) => ({ name: n.name, text: n.text }));
