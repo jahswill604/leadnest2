@@ -5,7 +5,7 @@ import { countUnscanned } from '@/lib/engine/rescan';
 import { arrange, facets, topKeys, sourceOf, whysOf, hasContact, AGES, AGE_LABEL, PAGE_SIZE, SOURCES, WHY_LIST, type UnclearRow, type Filters } from '@/lib/engine/unclear-calc';
 import { DeleteLead } from '../leads/delete-lead';
 import { approveUnclearAction } from './actions';
-import { BulkBar, DeleteJobPosts } from './bulk-bar';
+import { BulkTools } from './bulk-bar';
 import { ScanButton } from './scan-button';
 
 export const dynamic = 'force-dynamic';
@@ -81,14 +81,13 @@ export default async function UnclearPage({ searchParams }: { searchParams: Prom
       </form>
 
       <form id={BULK} />
-      {shown.length > 0 && <BulkBar formId={BULK} />}
-      <DeleteJobPosts count={fc.why['Job post'] ?? 0} />
+      <BulkTools formId={BULK} hasPosts={shown.length > 0} jobCount={fc.why['Job post'] ?? 0} />
 
       {!error && shown.length === 0 && <div className="adm-card"><p>{rows.length === 0 ? 'Nothing to review.' : 'No post matches these filters.'}</p></div>}
       {shown.map((l) => (
         <div className="adm-card" key={l.id}>
           <p>
-            <input type="checkbox" name="ids" value={l.id} form={BULK} aria-label="Tick this post" style={{ marginRight: 8 }} />
+            <input type="checkbox" className="bulk-tick" name="ids" value={l.id} form={BULK} aria-label="Tick this post" style={{ marginRight: 8 }} />
             <strong>{l.intent_reason ?? 'Not sure'}</strong>
             <span className="adm-muted"> / {sourceOf(l.source)} / {l.city ?? 'Unknown city'} / {l.niche ?? 'No category'} / {new Date(l.posted_at).toISOString().slice(0, 10)}{hasContact(l) ? ' / has contact' : ''}{whysOf(l.intent_reason).includes('AI unsure') ? ' / checked by AI' : ''}</span>
           </p>

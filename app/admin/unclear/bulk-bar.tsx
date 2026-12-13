@@ -3,6 +3,31 @@
 import { useState, useTransition } from 'react';
 import { bulkListAction, bulkDeleteAction, deleteAllJobPostsAction } from './bulk-actions';
 
+/** Feature 073e: every bulk control (tick boxes and bulk buttons) stays hidden until the owner taps Show bulk actions. */
+export function BulkTools({ formId, hasPosts, jobCount }: { formId: string; hasPosts: boolean; jobCount: number }) {
+  const [open, setOpen] = useState(false);
+  const hide = () => {
+    document.querySelectorAll<HTMLInputElement>(`input[name="ids"][form="${formId}"]`).forEach((c) => { c.checked = false; });
+    setOpen(false);
+  };
+  return (
+    <>
+      {!open && <style>{'.bulk-tick{display:none}'}</style>}
+      <div className="adm-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <button type="button" className="adm-btn adm-link" onClick={() => (open ? hide() : setOpen(true))}>
+          {open ? 'Hide bulk actions' : 'Show bulk actions'}
+        </button>
+      </div>
+      {open && (
+        <>
+          {hasPosts && <BulkBar formId={formId} />}
+          <DeleteJobPosts count={jobCount} />
+        </>
+      )}
+    </>
+  );
+}
+
 /** Feature 073b: select posts with the tick boxes (they belong to the form with this id), then list or delete them together. */
 export function BulkBar({ formId }: { formId: string }) {
   const toggle = (on: boolean) =>
