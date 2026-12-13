@@ -4,6 +4,7 @@ import { createAdminSupabase } from '@/lib/supabase/admin';
 import { generateQueries } from './ai-queries';
 import { cleanCandidates, phraseToQueries, queryKey } from './x-cycle-calc';
 import { logActivity } from './activity';
+import { AUTO_TOPUP } from './switches';
 
 const db = () => createAdminSupabase();
 const PREFIX = 'x:query:';
@@ -32,6 +33,7 @@ async function names(status: 'winner' | 'retired', n: number): Promise<string[]>
 /** Returns how many new queries were added. Never throws: a failed top-up just means the round runs with what is due. */
 export async function topUpQueries(): Promise<number> {
   try {
+    if (!AUTO_TOPUP) return 0; // feature 076: new searches come once a day, not during a round
     if (!process.env.GROQ_API_KEY) return 0;
     const since = new Date(Date.now() - COOLDOWN_MS).toISOString();
     const recent = await db().from('sources').select('id', { count: 'exact', head: true }).eq('platform', 'x').eq('kind', 'query').gt('generated_at', since);

@@ -10,6 +10,7 @@ import { searchPlatform, PLATFORM_COST, type Platform } from './other-search';
 import { parseOtherPost } from './other-parse';
 import { nextStatus, trialSlots, cleanCandidates, phraseToQueries, queryKey, type Status } from './x-cycle-calc';
 import { generateQueries } from './ai-queries';
+import { AUTO_TOPUP } from './switches';
 import { haltReason } from './control';
 import { creditsLeft } from './budget';
 import { logActivity } from './activity';
@@ -88,7 +89,7 @@ async function pickDue(db: Db, p: Platform, cutoff: string, size: number): Promi
   const first = await pull();
   if (first.length >= size) return first;
   let added = 0;
-  try { added = (await seedFromX(db, p)) || (await aiTopUp(db, p)); } catch (e) { await say(`${p}: top-up failed (${errText(e)})`); }
+  try { if (AUTO_TOPUP) added = (await seedFromX(db, p)) || (await aiTopUp(db, p)); } catch (e) { await say(`${p}: top-up failed (${errText(e)})`); } // feature 076: off
   return added > 0 ? pull() : first;
 }
 
