@@ -15,7 +15,7 @@ export type UnclearRow = {
 
 export const WHY_LIST = ['Job post', 'No clear request', 'AI unsure', 'No buy sign', 'No contact', 'Too old or weak', 'Other'] as const;
 export type Why = (typeof WHY_LIST)[number];
-export const SOURCES = ['X', 'Market Square', 'Other'] as const;
+export const SOURCES = ['X', 'Market Square', 'Instagram', 'TikTok', 'Other'] as const;
 export type SourceGroup = (typeof SOURCES)[number];
 export const AGES = ['1', '7', '28'] as const;
 export const AGE_LABEL: Record<string, string> = { '1': 'Last 24 hours', '7': 'Last 7 days', '28': 'Last 28 days' };
@@ -26,7 +26,7 @@ const DAY = 86_400_000;
 export function whysOf(reason: string | null): Why[] {
   const r = reason ?? '';
   const out: Why[] = [];
-  if (/job post/i.test(r)) out.push('Job post');
+  if (/job post|job seeker|work seeker|job request/i.test(r)) out.push('Job post');
   if (/no clear (first-person )?request|points at a picture|joined excerpts|general comment|not a (product|request)|info request|seeking (purchase info|recommendation)/i.test(r)) out.push('No clear request');
   if (/^AI:|AI could not/i.test(r)) out.push('AI unsure');
   if (/no clear sign|no purchase intent|not a purchase/i.test(r)) out.push('No buy sign');
@@ -36,8 +36,10 @@ export function whysOf(reason: string | null): Why[] {
 }
 
 export function sourceOf(source: string): SourceGroup {
-  if (/^x\.com/i.test(source)) return 'X';
+  if (/^(x\.com|x \()/i.test(source)) return 'X';
   if (/^marketsquare/i.test(source)) return 'Market Square';
+  if (/^instagram/i.test(source)) return 'Instagram';
+  if (/^tiktok/i.test(source)) return 'TikTok';
   return 'Other';
 }
 

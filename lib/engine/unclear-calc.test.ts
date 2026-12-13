@@ -16,9 +16,19 @@ test('reasons are grouped, a post can be in several groups', () => {
   assert.deepEqual(whysOf(null), ['Other']);
 });
 
+test('job seekers and job requests count as job posts', () => {
+  assert.deepEqual(whysOf('Job seeker'), ['Job post']);
+  assert.deepEqual(whysOf('Job or work seeker'), ['Job post']);
+  assert.deepEqual(whysOf('AI: Job request, not a paying lead'), ['Job post', 'AI unsure']);
+});
+
 test('source groups and contact check', () => {
   assert.equal(sourceOf('marketsquare.africa (from X)'), 'Market Square');
   assert.equal(sourceOf('x.com'), 'X');
+  assert.equal(sourceOf('X (public post)'), 'X');
+  assert.equal(sourceOf('instagram.com'), 'Instagram');
+  assert.equal(sourceOf('tiktok.com'), 'TikTok');
+  assert.equal(sourceOf('example.org'), 'Other');
   assert.equal(hasContact({ contact: 'https://marketsquare.africa/requests/x-1/abc' }), false);
   assert.equal(hasContact({ contact: '08031234567' }), true);
 });

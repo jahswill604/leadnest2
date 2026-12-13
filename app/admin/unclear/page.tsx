@@ -6,6 +6,7 @@ import { arrange, facets, topKeys, sourceOf, whysOf, hasContact, AGES, AGE_LABEL
 import { DeleteLead } from '../leads/delete-lead';
 import { approveUnclearAction } from './actions';
 import { BulkTools } from './bulk-bar';
+import { AutoApply } from './filter-auto';
 import { ScanButton } from './scan-button';
 
 export const dynamic = 'force-dynamic';
@@ -16,6 +17,7 @@ type Params = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
 const COLUMNS = 'id, source, source_url, post_text, city, niche, intent_reason, posted_at, contact';
 const BULK = 'bulk';
+const FILTER = 'unclear-filter';
 
 /** Feature 073a: every waiting post is loaded (the list is small), then filtered, ranked and paged in code. */
 async function loadAll() {
@@ -62,7 +64,7 @@ export default async function UnclearPage({ searchParams }: { searchParams: Prom
       <ScanButton left={left} />
       {error && <div className="adm-card"><p className="adm-error">Could not load the list.</p><p className="adm-muted">{error}</p></div>}
 
-      <form method="get" className="adm-card">
+      <form id={FILTER} method="get" className="adm-card">
         <p><strong>Filter</strong><span className="adm-muted"> / {list.length} of {rows.length} shown{active ? '' : ', best first'}</span></p>
         <div className="adm-row" style={{ flexWrap: 'wrap', gap: 8 }}>
           <select name="source" defaultValue={f.source ?? ''} style={sel} aria-label="Source"><option value="">All sources</option>{opt(fc.source, SOURCES.filter((s) => fc.source[s]))}</select>
@@ -79,6 +81,7 @@ export default async function UnclearPage({ searchParams }: { searchParams: Prom
           {active && <Link className="adm-btn adm-link" href="/admin/unclear">Clear</Link>}
         </div>
       </form>
+      <AutoApply formId={FILTER} />
 
       <form id={BULK} />
       <BulkTools formId={BULK} hasPosts={shown.length > 0} jobCount={fc.why['Job post'] ?? 0} />
