@@ -1,9 +1,10 @@
 # LeadNest handoff (index and current state)
 
-Updated 2026-12-13 after feature 081e. The newest complete handoff is `docs/handoffs/LeadNest_Handoff57.md`. Read it first. Details per feature are in `docs/features/`.
+Updated 2026-12-13 after feature 082. The newest complete handoff is `docs/handoffs/LeadNest_Handoff58.md` (short copy; the full text was given to the owner as a download, and Handoff 57 in the same folder is the last full one). Read it first. Details per feature are in `docs/features/`.
 
 ## Latest
-- 081e: on the test page "Search everywhere", results with no date are opened (1 credit each, up to 8 per source) and the real date is read from the page details or the first lines of text (`lib/engine/page-date.ts`). Test page only; main research unchanged. 6 date tests pass when run alone; full suite, type check and build not run by me. Note `081e-read-dates-from-pages.md`.
+- 082: "Deep search (agent)" on the owner-only test page `/admin/test-niches`. A Firecrawl agent job searches many sites in rounds (800 credits per round, 1,500 per press, 3 rounds, daily cap still on). Results are checked like Search everywhere (skip saved, 7-day rule, request and city checks, real date read from the page). Nothing is saved; main research unchanged. Files: `lib/engine/agent.ts`, `agent-limits.ts`, `page-read.ts`, `ask-phrase.ts`, `app/admin/test-niches/deep-actions.ts`, `deep.tsx`. Previous session reported its tests pass; I did not run them; build and live run not seen. Risks: a capped run may report `failed` and lose partial results; button name clashes with the 070b deep web search. Note `082-deep-search-agent.md`.
+- 081e: on the test page "Search everywhere", results with no date are opened (1 credit each, up to 8 per source) and the real date is read from the page details or the first lines of text (`lib/engine/page-date.ts`, used through `page-read.ts`). Test page only; main research unchanged. 6 date tests pass when run alone; full suite, type check and build not run by me. Note `081e-read-dates-from-pages.md`.
 - 081d: test page uses a 7-day rule, skips posts already saved, searches customer wording, shows only likely requests and Unclear posts, and has a Retry button per source. Read from code, not run by me.
 - 081a to 081c: owner-only `/admin/test-niches` page and "Search everywhere" over 7 sources (view only, nothing saved).
 - 079b: Market Square requests that name two or more cities follow the same AI city rule. 12 niche test searches added (`origin = 'niche-test'`), not yet run: X had 0 credits left. 130 of 130 tests pass. Note `079b-market-square-two-cities-and-niche-test.md`.
@@ -25,21 +26,23 @@ Updated 2026-12-13 after feature 081e. The newest complete handoff is `docs/hand
 - The dashboard shows a user only leads whose `city` equals their profile city (Port Harcourt by default). Other cities are stored but hidden. Not checked: whether onboarding or settings lets a user choose another city.
 - Owner goal (2026-12-13): search other states and other niches, keep what is found in the database, show users only Port Harcourt and their own niches for now. A niche that is not on the site but has many relevant posts can be added later by the owner. Owner will raise the daily credits when the other-niche search is built.
 - Owner decision (2026-12-13): accept posts up to 7 days old, reject older, never save the same post twice; open undated web results to read the real date. Built on the test page only so far; the main research still uses 24 hours.
+- Firecrawl agent (082): a run that reaches its credit cap is reported as `failed` by the status call, per Firecrawl's docs. Check on the first capped run that partial results are kept. Free plan: 2 agent requests per minute.
 
 ## Next steps
-1. Owner runs "Search everywhere" on the test page and sends the results.
-2. Owner says whether to move the main research to the 7-day rule.
-3. Owner decides the website share (25% recommended).
-4. Keep the text of rejected Instagram posts so rejections can be checked (needs "go").
-5. Check onboarding and settings so no user can pick a city other than Port Harcourt.
-6. Lead detail and Save, Saved page, in-app then email alerts, more sources.
+1. Owner runs "Deep search" and "Search everywhere" on the test page and sends the results and the credits used.
+2. Rename the new Deep search button (clash with the 070b deep web search) and check capped-run results.
+3. Owner says whether to move the main research to the 7-day rule.
+4. Owner decides the website share (25% recommended).
+5. Keep the text of rejected Instagram posts so rejections can be checked (needs "go").
+6. Check onboarding and settings so no user can pick a city other than Port Harcourt.
+7. Lead detail and Save, Saved page, in-app then email alerts, more sources.
 
 ## What the project is
 LeadNest finds fresh requests from real people in Port Harcourt, Nigeria and alerts signed-in users by category. Stack: Next.js 15, Clerk, Supabase, Vercel, Firecrawl, Groq, plain CSS. Repo `jahswill604/leadnest2` branch `main`; site https://leadnest2-lk9j.vercel.app. Owner: Clyde, iPhone only, dictates messages.
 
 ## Owner rules
 1. One small chunk at a time. Say what you will build, wait for "go", push to `main`.
-2. After every feature: a note in `docs/features/`, update this file, and give a downloadable handoff that follows the layout of `LeadNest_Handoff45.md` (next and done, findings, what was built, status table, order, open items). Say what was built, not what is planned.
+2. After every feature: a note in `docs/features/`, update this file, and give a downloadable handoff that follows the layout of `LeadNest_Handoff45.md` (next and done, findings, what was built, status table, order, open items). Say what was built, not what is planned. Do this without being asked.
 3. Only short searches. Delete long ones; do not park them.
 4. Plain words. Never claim a build or test that was not run.
 5. Plain code first; AI (Groq) for intent checks and writing ask phrases. Public content only. Never log in or read private pages.
