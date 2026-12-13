@@ -3,13 +3,14 @@
 Updated 2026-12-13 after feature 075. The newest complete handoff is `docs/handoffs/LeadNest_Handoff47.md` (46 holds the agreed search plan). Read it first. Details per feature are in `docs/features/`.
 
 ## Latest
+- 076 part 1: only the 21 winning searches remain (18 X, 3 Instagram), plus 2 engine cursor rows and 124 website rows. Backup in table `sources_backup_20261213`. Automatic search generators are off (`AUTO_TOPUP=false`). Next: the daily 5 new searches across all states (needs owner "go"). Note `076-winners-only.md`.
 - 075: the 508 fix. The app no longer calls itself; a Supabase minute timer (`engine_tick`, pg_cron) runs one step a minute while a research is open. **Owner must save `engine_trigger_secret` in Supabase Vault** or the timer does nothing. Note `075-engine-minute-timer.md`.
 - 074: only short searches. Long or unfinished ones were deleted on all platforms and are blocked by the trigger `block_long_query`. Note `074-short-searches-only.md`.
 - 072 to 073h: doubtful posts go to Unclear; filters and bulk actions on `/admin/unclear`. Deployed; live page not checked.
 
 ## Next steps
 1. Owner saves the Vault secret; check one research runs a step a minute.
-2. New search plan, features 076 to 080 (see Handoff 46/47). Run research and check what the short searches find.
+2. Daily 5 new searches in the winners' shape across all states, blacklist the empty ones (076 part 2; replaces the 32,000-search import in Handoff 46). Run research and check what the short searches find.
 3. Lead detail and Save, Saved page, in-app then email alerts, more sources.
 
 ## What the project is
