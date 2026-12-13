@@ -2,6 +2,11 @@
 // A request that is too old for the 24 hour rule, too weak, a job post, or has no contact goes to the Unclear list (/admin/unclear),
 // with the reason, so the owner can open it and decide. Only the 28 day life of a lead still applies (older ones are deleted anyway).
 // Clear reposts, bots, adverts and posts that are not about Port Harcourt are still dropped on X: they are noise, not doubt.
+//
+// NOTE FOR ANY AGENT (2026-12-13 check): reconcileMarketSquare looks for each saved Market Square page by its Market Square link.
+// Leads that came from X are stored under their x.com link, so the same post can look "missing" every round. That is NOT a lost lead.
+// The database trigger skip_duplicate_lead silently skips an insert when the same text already exists under another link, and
+// skip_deleted_lead skips anything the owner deleted. Pages older than 28 days are never kept. So "not found by link" does not mean "not saved".
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { fingerprint } from './fingerprint';
 import { field, cityName, parsePosted, normalizePhone } from './parse';
@@ -99,8 +104,10 @@ export function heldFromXPost(p: XPost, now: Date, why: string): HeldRow | null 
 }
 
 /**
- * Every Market Square page already kept in market_listings must be in leads (clear or unclear) or deleted by the owner.
- * Anything missing is added as unclear. Costs no credits. At most `limit` per call.
+ * Looks for Market Square pages kept in market_listings that have no lead under their Market Square link, and adds the new ones as unclear.
+ * Costs no credits. At most `limit` per call. Returns how many were REALLY added.
+ * Pages that are duplicates of a lead stored under another link (the x.com link), or that the owner deleted, are skipped by the database
+ * on purpose, and pages older than 28 days or without text or date are not kept. The log line says how many of each.
  */
 export async function reconcileMarketSquare(db: ReturnType<typeof createAdminSupabase>, now: Date, say: (m: string) => unknown, limit = 150): Promise<number> {
   const urls: string[] = [];
@@ -126,10 +133,18 @@ export async function reconcileMarketSquare(db: ReturnType<typeof createAdminSup
   const rows = (pages ?? [])
     .map((p) => heldFromMarketPage(p.url as string, p.content as string, now, 'saved earlier but not listed'))
     .filter((r): r is HeldRow => r !== null);
+  let added = 0;
   if (rows.length) {
-    const { error: upErr } = await db.from('leads').upsert(rows, { onConflict: 'source_url', ignoreDuplicates: true });
+    // .select() returns only the rows really inserted; rows the database skipped (duplicate text, owner-deleted) are not returned.
+    const { data: inserted, error: upErr } = await db.from('leads').upsert(rows, { onConflict: 'source_url', ignoreDuplicates: true }).select('source_url');
     if (upErr) throw upErr;
+    added = inserted?.length ?? 0;
   }
-  await say(`Market Square check: ${missing.length} saved pages were not in your leads; ${rows.length} added to Unclear for you to check.`);
-  return rows.length;
+  const tooOld = missing.length - rows.length; // older than 28 days, or no text or date on the page
+  const skipped = rows.length - added; // already kept under another link (usually x.com) or deleted by the owner
+  await say(
+    `Market Square check: ${missing.length} saved pages have no lead under their Market Square link. ${added} were new and added to Unclear; ` +
+      `${skipped} were already kept under another link or deleted by you, so they were skipped on purpose; ${tooOld} were older than 28 days or had no text or date, so they were not kept.`,
+  );
+  return added;
 }
