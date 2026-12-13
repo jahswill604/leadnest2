@@ -1,22 +1,54 @@
 'use server';
 
 import { requireAdmin } from '@/lib/admin';
+import { createAdminSupabase } from '@/lib/supabase/admin';
 import { post, reportedCost, findWebHits, searchXPosts, type XPost } from '@/lib/engine/firecrawl';
 import { creditsLeft, recordCredits } from '@/lib/engine/budget';
 import { parseXPost } from '@/lib/engine/social';
 import { buildLead } from '@/lib/engine/lead';
 import { screenLead } from '@/lib/engine/check-intent';
 
-// Feature 081b/081c. View only: nothing found here is saved as a lead.
+// Feature 081d. Test page only: nothing is saved, and the main research keeps its own age rule.
 const SITES: Record<string, string> = {
   TikTok: 'site:tiktok.com', Instagram: 'site:instagram.com', Reddit: 'site:reddit.com', Facebook: 'site:facebook.com',
   'Forums and Q&A': '(site:nairaland.com OR site:quora.com)', 'Other websites': '',
 };
+const WEEK = 7 * 86_400_000;
+const MAX_OPEN = 4; // pages opened per source to find a date
 
 export type Found = { url: string; text: string; verdict: string };
 export type SourceResult = { ok: boolean; message: string; rows: Found[] };
 
 const norm = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
+
+// TikTok video ids and Instagram post codes carry the time they were made.
+function dateFromUrl(url: string): number | null {
+  const tt = url.match(/tiktok\.com\/.*\/video\/(\d{15,})/);
+  if (tt) return Number(BigInt(tt[1]) / BigInt(4294967296)) * 1000;
+  const ig = url.match(/instagram\.com\/(?:[^/]+\/)?(?:p|reel|tv)\/([A-Za-z0-9_-]{10,})/);
+  if (!ig) return null;
+  const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  let id = BigInt(0);
+  for (const c of ig[1].slice(0, 11)) id = id * BigInt(64) + BigInt(abc.indexOf(c));
+  return Number(id / BigInt(8388608)) + 1314220021721;
+}
+
+async function dateFromPage(url: string): Promise<number | null> {
+  try {
+    const res = await post('/v2/scrape', { url, formats: ['markdown'], onlyMainContent: true });
+    if (!res.ok) return null;
+    await recordCredits('social', 1);
+    const json = (await res.json()) as { data?: { metadata?: Record<string, unknown> } };
+    const m = json.data?.metadata ?? {};
+    for (const k of ['publishedTime', 'article:published_time', 'datePublished', 'og:published_time']) {
+      const t = Date.parse(String(m[k] ?? ''));
+      if (!Number.isNaN(t)) return t;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 export async function searchSourceAction(source: string, ask: string): Promise<SourceResult> {
   await requireAdmin();
@@ -24,45 +56,59 @@ export async function searchSourceAction(source: string, ask: string): Promise<S
   try {
     if ((await creditsLeft('social')) <= 0) return { ok: false, message: "Today's social search credits are used up.", rows };
     const now = new Date();
-    const phrase = ask.replace(/"/g, '').trim().slice(0, 40);
-    // The thing wanted, e.g. "need a plumber" gives "plumber".
-    const thing = phrase.replace(/^(i\s+)?(need|want|looking for|recommend|who knows|where can i (get|find))\s+((a|an|the)\s+)?/i, '') || phrase;
+    const typed = ask.replace(/"/g, '').trim().slice(0, 40);
+    const thing = typed.replace(/^(please\s+)?(i\s+)?(need|want|looking for|recommend|who knows|where can i (get|find))\s+((a|an|the)\s+)?/i, '') || typed;
+    const a = /^[aeiou]/i.test(thing) ? 'an' : 'a';
+    // The way customers talk, not sellers.
+    const wants = [`i need ${a} ${thing}`, `looking for ${a} ${thing}`, `who knows ${a} ${thing}`];
     let posts: XPost[] = [];
+    let musts = [...wants, `i need ${thing}`, `recommend ${a} ${thing}`];
     let credits = 0;
-    let used = '';
-    let must = phrase;
     if (source === 'X') {
       const day = (back: number) => new Date(now.getTime() - back * 86_400_000).toISOString().slice(0, 10);
-      // X returns only a small sample, so try the exact phrase first, then wider wordings.
-      for (const q of [`"${phrase}" "Port Harcourt"`, `"${thing}" "Port Harcourt"`, `${thing} Portharcourt`]) {
+      for (const q of [`"${wants[0]}" "Port Harcourt"`, `"${wants[1]}" "Port Harcourt"`, `"${thing}" "Port Harcourt"`, `${thing} Portharcourt`]) {
         const r = await searchXPosts(q, day(7), day(0));
         credits += r.credits;
         posts = r.posts;
-        used = ` Tried up to: ${q}.`;
         if (posts.length) break;
       }
-      must = thing;
+      musts = [thing];
     } else {
       if (!(source in SITES)) return { ok: false, message: 'Unknown source.', rows };
-      const res = await post('/v2/search', { query: `"${phrase}" "Port Harcourt" ${SITES[source]}`.trim(), limit: 8, sources: ['web'], tbs: 'qdr:w' });
+      const query = `(${wants.map((w) => `"${w}"`).join(' OR ')}) "Port Harcourt" ${SITES[source]}`.trim();
+      const res = await post('/v2/search', { query, limit: 8, sources: ['web'], tbs: 'qdr:w' });
       if (!res.ok) throw new Error(`Search failed (${res.status})`);
       const json: unknown = await res.json();
       credits = reportedCost(json) ?? 2;
       await recordCredits('social', credits);
-      // Web results carry no reliable date, so today is used only to run the request rules.
-      posts = findWebHits(json).map((h) => ({ id: h.url, url: h.url, username: 'web', text: `${h.title}. ${h.description}`, created_at: now.toISOString() }));
+      posts = findWebHits(json).map((h) => ({ id: h.url, url: h.url, username: 'web', text: `${h.title}. ${h.description}`, created_at: '' }));
     }
-    const matching = posts.filter((p) => norm(p.text).includes(norm(must)));
-    for (const p of matching) {
-      const parsed = parseXPost(p, now, { anyCity: true });
+    const { data, error } = await createAdminSupabase().from('leads').select('source_url').in('source_url', posts.map((p) => p.url));
+    if (error) throw new Error(error.message);
+    const have = new Set((data ?? []).map((x) => x.source_url as string));
+    let dup = 0, old = 0, hidden = 0, opened = 0;
+    for (const p of posts) {
+      if (have.has(p.url)) { dup += 1; continue; }
+      if (!musts.some((m) => norm(p.text).includes(norm(m)))) { hidden += 1; continue; }
+      let at: number | null = p.created_at ? Date.parse(p.created_at) : dateFromUrl(p.url);
+      if (at && now.getTime() - at > WEEK) { old += 1; continue; }
+      // Age is checked here (7 days), so the request rules are run as if the post is new.
+      const parsed = parseXPost({ ...p, created_at: now.toISOString() }, now, { anyCity: true });
       const lead = await screenLead(parsed.ok ? buildLead(parsed.lead, now) : null, { chooseCity: true });
-      const verdict = lead
-        ? `${lead.intent_status === 'clear' ? 'Looks like a request' : 'Unclear'} (${lead.city})`
-        : `Rejected: ${parsed.ok ? 'too weak or too old' : parsed.reason}`;
-      const date = source === 'X' ? p.created_at : 'date unknown';
-      rows.push({ url: p.url, text: `${date}: ${p.text.slice(0, 250)}`, verdict });
+      if (!lead) { hidden += 1; continue; }
+      if (!at && opened < MAX_OPEN) {
+        opened += 1;
+        credits += 1;
+        at = await dateFromPage(p.url);
+        if (at && now.getTime() - at > WEEK) { old += 1; continue; }
+      }
+      rows.push({
+        url: p.url,
+        verdict: `${lead.intent_status === 'clear' ? 'Looks like a request' : 'Unclear'} (${lead.city})`,
+        text: `${at ? new Date(at).toISOString().slice(0, 10) : 'date unknown'}: ${p.text.slice(0, 250)}`,
+      });
     }
-    return { ok: true, message: `${posts.length} found, ${matching.length} contain "${must}", ${credits} credits.${used}`, rows };
+    return { ok: true, rows, message: `${posts.length} found, ${rows.length} to check. Left out: ${hidden} not requests, ${old} older than 7 days, ${dup} already saved. About ${credits} credits.` };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : 'The search failed.', rows };
   }
