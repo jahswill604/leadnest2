@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { startDeepAction, pollDeepAction, screenDeepAction } from './deep-actions';
+import { startDeepAction, startAllNichesAction, pollDeepAction, screenDeepAction } from './deep-actions';
 import type { Found } from './everywhere-actions';
 import type { AgentItem, AgentStatus, TraceLine } from '@/lib/engine/agent';
-import { PRESS_CAP, MAX_ROUNDS, MIN_CAP } from '@/lib/engine/agent-limits';
+import { PRESS_CAP, MAX_ROUNDS, MIN_CAP, ALL_CAP } from '@/lib/engine/agent-limits';
+import { NICHES } from '@/lib/site';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const POLL_MS = 4_000; // how often the live activity refreshes
@@ -18,7 +19,7 @@ export function Deep() {
   const [log, setLog] = useState<string[]>([]);
   const [live, setLive] = useState<TraceLine[]>([]);
   const [working, setWorking] = useState('');
-  const [rows, setRows] = useState<Found[]>([]);
+  const [rows, setRows] = useState<(Found & { niche?: string })[]>([]);
   const [more, setMore] = useState(false);
   const seen = useRef<Set<string>>(new Set());
   const liveIds = useRef<Set<string>>(new Set());
@@ -36,14 +37,19 @@ export function Deep() {
     setLive((x) => [...x, ...fresh]);
   };
 
-  async function press(fresh: boolean) {
+  async function press(fresh: boolean, mode: 'one' | 'all' = 'one') {
+    const all = mode === 'all';
+    const rounds = all ? 1 : MAX_ROUNDS;
+    const gotBy: Record<string, number> = {};
+    const keptBy: Record<string, number> = {};
+    let kept = 0;
     setBusy(true);
     setMore(false);
     if (fresh) { seen.current = new Set(); liveIds.current = new Set(); setRows([]); setLog([]); setLive([]); }
     let used = 0;
     let why = '';
-    for (let round = 1; round <= MAX_ROUNDS; round++) {
-      const s = await startDeepAction(ask, [...seen.current], PRESS_CAP - used).catch(() => ({ ok: false as const, message: 'Could not start the agent.' }));
+    for (let round = 1; round <= rounds; round++) {
+      const s = await (all ? startAllNichesAction([...seen.current], PRESS_CAP - used) : startDeepAction(ask, [...seen.current], PRESS_CAP - used)).catch(() => ({ ok: false as const, message: 'Could not start the agent.' }));
       if (!s.ok) { say(s.message); why = 'error'; break; }
       say(`Round ${round}: agent started with up to ${s.cap} credits. Watch its live activity below. Keep this screen open.`);
       since.current = '';
@@ -73,13 +79,16 @@ export function Deep() {
       used += st.credits;
       say(`Round ${round}: ${st.state === 'failed' ? `failed (${st.error})` : st.state === 'stopped' ? 'stopped at its credit cap' : 'finished'} after ${clock(Date.now() - began)}. ${st.items.length} found, ${st.credits} credits.`);
       if (st.note) say(`Round ${round}: ${st.note}`);
+      if (all && st.state === 'stopped') say(`Capped run check: the job stopped at its credit cap and the ${st.items.length} results it had gathered were kept.`);
+      if (all && st.state === 'failed' && /credit|max/i.test(st.error ?? '')) say('Capped run check: the job failed at its cap and its results were NOT kept. Tell Claude so the status reader can be fixed.');
       const fresh_: AgentItem[] = [];
-      for (const it of st.items) if (!seen.current.has(it.url)) { seen.current.add(it.url); fresh_.push(it); }
+      for (const it of st.items) if (!seen.current.has(it.url)) { seen.current.add(it.url); fresh_.push(it); const n = it.niche || 'Not tagged'; gotBy[n] = (gotBy[n] ?? 0) + 1; }
       let dup = 0, old = 0, hidden = 0, unknown = 0, shown = 0;
       for (let i = 0; i < fresh_.length; i += 6) {
         const r = await screenDeepAction(fresh_.slice(i, i + 6)).catch(() => null);
         if (!r) { say('A batch could not be checked.'); continue; }
         dup += r.dup; old += r.old; hidden += r.hidden; unknown += r.unknown; shown += r.rows.length;
+        for (const row of r.rows) { const n = row.niche || 'Not tagged'; keptBy[n] = (keptBy[n] ?? 0) + 1; kept += 1; }
         setRows((x) => [...x, ...r.rows]);
       }
       say(`Round ${round}: ${fresh_.length} new, ${shown} to check. Left out: ${hidden} not requests, ${old} older than 7 days, ${dup} already saved.${unknown ? ` ${unknown} with no date found.` : ''}`);
@@ -87,7 +96,7 @@ export function Deep() {
       if (fresh_.length === 0) { why = 'nothing new'; break; }
       if (st.state === 'stopped') { why = 'cap'; break; }
       if (PRESS_CAP - used < MIN_CAP) { why = 'press cap'; break; }
-      if (round === MAX_ROUNDS) why = 'rounds';
+      if (round === rounds) why = all ? 'one job' : 'rounds';
     }
     const end: Record<string, string> = {
       'nothing new': 'Done: the last round found nothing new.',
@@ -95,9 +104,18 @@ export function Deep() {
       'press cap': `Stopped: this press used about ${used} credits. Press Continue to spend more.`,
       rounds: `Stopped after ${MAX_ROUNDS} rounds. Press Continue if you want more.`,
       error: 'Stopped because of the problem above.',
+      'one job': 'Done: the all-niches job finished.',
     };
+    if (all) end.cap = 'Done: the all-niches job stopped at its credit cap.';
     say(`${end[why] ?? 'Done.'} About ${used} credits used.`);
-    setMore(why === 'cap' || why === 'press cap' || why === 'rounds');
+    if (all) {
+      say(`Tally: ${used} credits, ${kept} requests kept to check, ${kept ? `${Math.round(used / kept)} credits per kept request` : 'no kept requests'}.`);
+      for (const n of NICHES) say(`${n.name}: ${gotBy[n.name] ?? 0} found, ${keptBy[n.name] ?? 0} kept to check`);
+      if (gotBy['Not tagged']) say(`Not tagged with a niche: ${gotBy['Not tagged']} found, ${keptBy['Not tagged'] ?? 0} kept to check`);
+      const none = NICHES.filter((n) => !gotBy[n.name]).map((n) => n.name);
+      if (none.length) say(`No results at all for: ${none.join(', ')}. The agent may have skipped them.`);
+    }
+    setMore(!all && (why === 'cap' || why === 'press cap' || why === 'rounds'));
     setBusy(false);
   }
 
@@ -108,6 +126,7 @@ export function Deep() {
       <p>
         <input value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="need a plumber" />{' '}
         <button disabled={busy || !ask.trim()} onClick={() => press(true)}>Agent search</button>{' '}
+        <button disabled={busy} onClick={() => press(true, 'all')}>All niches, Port Harcourt (up to {ALL_CAP} credits)</button>{' '}
         {more && <button disabled={busy} onClick={() => press(false)}>Continue</button>}
       </p>
       {working && <p><strong>{working}</strong></p>}

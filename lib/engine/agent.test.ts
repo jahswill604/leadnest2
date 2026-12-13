@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { roundCap, buildBrief, readItems, readRows, readStatus, traceLines } from './agent';
+import { roundCap, buildBrief, buildAllNichesBrief, readItems, readRows, readStatus, traceLines } from './agent';
 import { ROUND_CAP } from './agent-limits';
 
 const NOW = new Date('2026-12-13T12:00:00Z');
@@ -119,4 +119,29 @@ test('traceLines turns run events into plain lines, oldest first', () => {
   assert.match(lines[4].text, /refused/);
   assert.deepEqual(traceLines(null), []);
   assert.deepEqual(traceLines({ events: 'x' }), []);
+});
+
+test('the all-niches brief names every niche, the budget, the niche field and stays inside the prompt limit', () => {
+  const niches = [
+    { name: 'Real estate', text: 'People looking to rent, buy or sell a home.' },
+    { name: 'Jobs and hiring', text: 'People hiring staff.' },
+    { name: 'Food and catering', text: 'Orders for meals.' },
+  ];
+  const b = buildAllNichesBrief({ niches, now: NOW, days: 7, skip: [], credits: 200 });
+  for (const n of niches) assert.match(b, new RegExp(`- ${n.name}:`));
+  assert.match(b, /about 200 credits/);
+  assert.match(b, /at least 3 differently worded searches for each niche/);
+  assert.match(b, /2026-12-06/);
+  assert.match(b, /the niche, exactly as named/);
+  assert.match(b, /Never log in/);
+  assert.ok(b.length < 5_800, `brief is ${b.length} characters`);
+  const skip = Array.from({ length: 400 }, (_, i) => `https://example.com/post/${i}-${'x'.repeat(40)}`);
+  const long = buildAllNichesBrief({ niches, now: NOW, days: 7, skip, credits: 200 });
+  assert.match(long, /ALREADY FOUND/);
+  assert.ok(long.length < 10_000);
+});
+
+test('readItems keeps the niche the agent tagged', () => {
+  const r = readItems({ requests: [{ url: 'https://example.com/1', quote: 'need a driver', niche: 'Cars' }, { url: 'https://example.com/2', quote: 'need a flat', category: 'Real estate' }, { url: 'https://example.com/3', quote: 'need a plumber' }] });
+  assert.deepEqual(r.map((x) => x.niche), ['Cars', 'Real estate', '']);
 });

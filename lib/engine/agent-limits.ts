@@ -2,4 +2,5 @@
 export const ROUND_CAP = 800; // most credits one agent round may use
 export const PRESS_CAP = 1500; // most credits one button press may use, all rounds together
 export const MAX_ROUNDS = 3;
+export const ALL_CAP = 200; // credits for one all-niches job (one city, every niche)
 export const MIN_CAP = 50; // below this a round is not worth starting

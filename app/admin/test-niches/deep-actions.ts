@@ -8,8 +8,9 @@ import { buildLead } from '@/lib/engine/lead';
 import { screenLead } from '@/lib/engine/check-intent';
 import { dateFromPage } from '@/lib/engine/page-read';
 import { thingFromAsk } from '@/lib/engine/ask-phrase';
-import { buildBrief, roundCap, startAgent, agentPoll, type AgentItem, type Poll } from '@/lib/engine/agent';
-import { PRESS_CAP, MIN_CAP } from '@/lib/engine/agent-limits';
+import { buildBrief, buildAllNichesBrief, roundCap, startAgent, agentPoll, type AgentItem, type Poll } from '@/lib/engine/agent';
+import { PRESS_CAP, MIN_CAP, ALL_CAP } from '@/lib/engine/agent-limits';
+import { NICHES } from '@/lib/site';
 import type { Found } from './everywhere-actions';
 
 // Feature 082. Agent search on the test page. Nothing is saved. The screen starts each agent round, checks on it (and shows its live activity),
@@ -19,7 +20,7 @@ const WEEK = DAYS * 86_400_000;
 const norm = (s: string) => s.trim().toLowerCase();
 
 export type StartResult = { ok: true; jobId: string; cap: number } | { ok: false; message: string };
-export type ScreenResult = { rows: Found[]; dup: number; old: number; hidden: number; unknown: number };
+export type ScreenResult = { rows: (Found & { niche: string })[]; dup: number; old: number; hidden: number; unknown: number };
 
 export async function startDeepAction(ask: string, skip: string[], pressLeft: number): Promise<StartResult> {
   await requireAdmin();
@@ -30,6 +31,21 @@ export async function startDeepAction(ask: string, skip: string[], pressLeft: nu
     if (cap < MIN_CAP) return { ok: false, message: `Only ${cap} credits are left for this. Add credits on the admin page (they last for today only) and press again.` };
     const links = (Array.isArray(skip) ? skip : []).filter((u) => typeof u === 'string').map((u) => u.slice(0, 300)).slice(0, 300);
     const { id } = await startAgent(buildBrief({ thing, now: new Date(), days: DAYS, skip: links }), cap);
+    return { ok: true, jobId: id, cap };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : 'The agent could not start.' };
+  }
+}
+
+/** One agent job for Port Harcourt that covers every niche, with a small credit cap. Test page only: nothing is saved. */
+export async function startAllNichesAction(skip: string[], pressLeft: number): Promise<StartResult> {
+  await requireAdmin();
+  try {
+    const cap = roundCap(await creditsLeft('social'), Math.min(Math.max(0, Number(pressLeft) || 0), PRESS_CAP), ALL_CAP);
+    if (cap < MIN_CAP) return { ok: false, message: `Only ${cap} credits are left for this. Add credits on the admin page (they last for today only) and press again.` };
+    const links = (Array.isArray(skip) ? skip : []).filter((u) => typeof u === 'string').map((u) => u.slice(0, 300)).slice(0, 300);
+    const brief = buildAllNichesBrief({ niches: NICHES.map((n) => ({ name: n.name, text: n.text })), now: new Date(), days: DAYS, skip: links, credits: cap });
+    const { id } = await startAgent(brief, cap);
     return { ok: true, jobId: id, cap };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : 'The agent could not start.' };
@@ -70,6 +86,7 @@ export async function screenDeepAction(items: AgentItem[]): Promise<ScreenResult
     out.rows.push({
       url: it.url,
       verdict: `${lead.intent_status === 'clear' ? 'Looks like a request' : 'Unclear'} (${lead.city})`,
+      niche: it.niche,
       text: `${at ? `${new Date(at).toISOString().slice(0, 10)} (${how})` : 'date unknown'}${it.platform ? ` [${it.platform}]` : ''}: ${it.quote.slice(0, 250)}`,
     });
   }

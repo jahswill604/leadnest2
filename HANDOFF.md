@@ -1,8 +1,9 @@
 # LeadNest handoff (index and current state)
 
-Updated 2026-12-13 after feature 082. The newest complete handoff is `docs/handoffs/LeadNest_Handoff58.md` (short copy; the full text was given to the owner as a download, and Handoff 57 in the same folder is the last full one). Read it first. Details per feature are in `docs/features/`.
+Updated 2026-12-13 after feature 082c. The newest complete handoff is `docs/handoffs/LeadNest_Handoff59.md` (short copy; the full text was given to the owner as a download, and Handoff 57 in the same folder is the last full one). Read it first. Details per feature are in `docs/features/`.
 
 ## Latest
+- 082c: test page button "All niches, Port Harcourt (up to 200 credits)": one agent job for all 9 niches (`buildAllNichesBrief`, `ALL_CAP = 200`), results tagged with their niche, and a tally after the run (credits, kept requests, credits per kept request, found and kept per niche, niches with no result) plus a capped-run check line. Test page only, nothing saved. 147 of 147 tests pass locally (Node 22); type check shows only the old `business.test.ts` error; build and live run not seen. Plan agreed with the owner: daily pool of 800 credits, 200 per job with rollover, one job = one city with all niches, stop after several empty jobs; scheduler not built yet. Note `082c-all-niches-job.md`.
 - 082: "Deep search (agent)" on the owner-only test page `/admin/test-niches`. A Firecrawl agent job searches many sites in rounds (800 credits per round, 1,500 per press, 3 rounds, daily cap still on). Results are checked like Search everywhere (skip saved, 7-day rule, request and city checks, real date read from the page). Nothing is saved; main research unchanged. Files: `lib/engine/agent.ts`, `agent-limits.ts`, `page-read.ts`, `ask-phrase.ts`, `app/admin/test-niches/deep-actions.ts`, `deep.tsx`. Previous session reported its tests pass; I did not run them; build and live run not seen. Risks: a capped run may report `failed` and lose partial results; button name clashes with the 070b deep web search. Note `082-deep-search-agent.md`.
 - 081e: on the test page "Search everywhere", results with no date are opened (1 credit each, up to 8 per source) and the real date is read from the page details or the first lines of text (`lib/engine/page-date.ts`, used through `page-read.ts`). Test page only; main research unchanged. 6 date tests pass when run alone; full suite, type check and build not run by me. Note `081e-read-dates-from-pages.md`.
 - 081d: test page uses a 7-day rule, skips posts already saved, searches customer wording, shows only likely requests and Unclear posts, and has a Retry button per source. Read from code, not run by me.
@@ -29,7 +30,8 @@ Updated 2026-12-13 after feature 082. The newest complete handoff is `docs/hando
 - Firecrawl agent (082): a run that reaches its credit cap is reported as `failed` by the status call, per Firecrawl's docs. Check on the first capped run that partial results are kept. Free plan: 2 agent requests per minute.
 
 ## Next steps
-1. Owner runs "Deep search" and "Search everywhere" on the test page and sends the results and the credits used.
+1. Owner presses "All niches, Port Harcourt" on the test page and sends the log (tally lines, capped-run check, live feed). Then decide the cap and whether jobs need a bigger Port Harcourt cap.
+1b. After that, the daily scheduler (server cron, state in the database): 800 credits a day, 200 per job with rollover and a ceiling per job, skip empty cities, stop the day after several empty jobs (needs owner "go").
 2. Rename the new Deep search button (clash with the 070b deep web search) and check capped-run results.
 3. Owner says whether to move the main research to the 7-day rule.
 4. Owner decides the website share (25% recommended).
