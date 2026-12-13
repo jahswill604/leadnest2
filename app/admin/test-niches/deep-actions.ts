@@ -8,11 +8,11 @@ import { buildLead } from '@/lib/engine/lead';
 import { screenLead } from '@/lib/engine/check-intent';
 import { dateFromPage } from '@/lib/engine/page-read';
 import { thingFromAsk } from '@/lib/engine/ask-phrase';
-import { buildBrief, roundCap, startAgent, agentStatus, type AgentItem, type AgentStatus } from '@/lib/engine/agent';
+import { buildBrief, roundCap, startAgent, agentPoll, type AgentItem, type Poll } from '@/lib/engine/agent';
 import { PRESS_CAP, MIN_CAP } from '@/lib/engine/agent-limits';
 import type { Found } from './everywhere-actions';
 
-// Feature 082. Deep search on the test page. Nothing is saved. The screen starts each agent round, checks on it,
+// Feature 082. Agent search on the test page. Nothing is saved. The screen starts each agent round, checks on it (and shows its live activity),
 // then sends the results here in small batches (each server step must finish inside the page's 60 seconds).
 const DAYS = 7;
 const WEEK = DAYS * 86_400_000;
@@ -36,12 +36,13 @@ export async function startDeepAction(ask: string, skip: string[], pressLeft: nu
   }
 }
 
-/** One look at a job. When it has ended, the credits it used are counted here, once. */
-export async function pollDeepAction(jobId: string): Promise<AgentStatus> {
+/** One look at a job: its state and the new lines of its live activity. When it has ended, the credits it used are counted here, once
+ *  (`tail` is the extra look taken after the end to catch late lines; it counts nothing). */
+export async function pollDeepAction(jobId: string, since: string, tail: boolean): Promise<Poll> {
   await requireAdmin();
-  const st = await agentStatus(String(jobId));
-  if (st.state !== 'working' && st.credits > 0) await recordCredits('social', st.credits);
-  return st;
+  const r = await agentPoll(String(jobId), String(since ?? ''));
+  if (!tail && r.status.state !== 'working' && r.status.credits > 0) await recordCredits('social', r.status.credits);
+  return r;
 }
 
 /** Checks up to 6 results: skips saved and old ones, runs the request check, then reads the real date from the page. */

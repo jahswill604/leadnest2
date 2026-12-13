@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { roundCap, buildBrief, readItems, readRows, readStatus } from './agent';
+import { roundCap, buildBrief, readItems, readRows, readStatus, traceLines } from './agent';
 import { ROUND_CAP } from './agent-limits';
 
 const NOW = new Date('2026-12-13T12:00:00Z');
@@ -20,6 +20,9 @@ test('the brief names the thing, the 7 day start date, the city and the rules', 
   assert.match(b, /Never guess a date/);
   assert.match(b, /Never log in/);
   assert.match(b, /RETURN EVERYTHING YOU FIND/);
+  assert.match(b, /CONTEXT: LeadNest/);
+  assert.match(b, /WHAT IS NOT A LEAD/);
+  assert.ok(b.length < 5_800, `brief is ${b.length} characters`);
   assert.doesNotMatch(b, /ALREADY FOUND/);
   assert.ok(b.length < 10_000);
 });
@@ -91,4 +94,29 @@ test('an empty answer explains itself and credits are read from either field nam
   ] } });
   assert.equal(dropped.items.length, 1);
   assert.match(dropped.note ?? '', /1 of 2 rows dropped/);
+});
+
+test('traceLines turns run events into plain lines, oldest first', () => {
+  const agent = { id: 'a', role: 'orchestrator', name: 'main' };
+  const sub = { id: 'b', role: 'subagent', name: 'Facebook helper' };
+  const ev = (eventId: string, occurredAt: string, type: string, more: object, ag = agent) => ({ eventId, occurredAt, type, agent: ag, producerSequence: 1, ...more });
+  const lines = traceLines({ events: [
+    ev('5', '2026-12-13T10:00:05Z', 'run.finished', { outcome: 'refused', error: { message: 'Task refused' } }),
+    ev('1', '2026-12-13T10:00:01Z', 'progress.reported', { phase: 'planning', message: 'Listing search angles' }),
+    ev('2', '2026-12-13T10:00:02Z', 'tool_call.started', { toolName: 'search', parameters: { query: 'need a plumber Port Harcourt' } }, sub),
+    ev('3', '2026-12-13T10:00:03Z', 'tool_call.started', { toolName: 'scrape', parameters: { url: 'https://example.com/a' } }),
+    ev('4', '2026-12-13T10:00:04Z', 'tool_call.finished', { toolName: 'search', result: { web: [1, 2, 3] } }, sub),
+    { type: 'usage.recorded' },
+  ] });
+  assert.deepEqual(lines.map((l) => l.id), ['1', '2', '3', '4', '5']);
+  assert.equal(lines[0].text, 'planning: Listing search angles');
+  assert.equal(lines[1].kind, 'search');
+  assert.equal(lines[1].who, 'Facebook helper');
+  assert.equal(lines[1].text, 'Searching: need a plumber Port Harcourt');
+  assert.equal(lines[2].text, 'Opening: https://example.com/a');
+  assert.equal(lines[3].text, 'search finished: 3 results');
+  assert.equal(lines[4].kind, 'problem');
+  assert.match(lines[4].text, /refused/);
+  assert.deepEqual(traceLines(null), []);
+  assert.deepEqual(traceLines({ events: 'x' }), []);
 });
