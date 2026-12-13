@@ -28,8 +28,10 @@ export const BUYER_COMMENT =
  * Feature 068: opts.cityKnown skips the "text names Port Harcourt" check, for a post whose city was already settled by where it was
  * found (an Instagram comment under a Port Harcourt reel). Feature 069: opts.buyerComment lets a short buyer question pass the
  * "clear request" checks; the seller and advert rules still apply and the AI still decides.
+ * Feature 078: opts.city is the real city of a post about another state (from cities.ts). It is only used with cityKnown.
+ * Without it the city stays Port Harcourt, as before.
  */
-export function parseXPost(p: XPost, now: Date, opts: { cityKnown?: boolean; buyerComment?: boolean } = {}): ParseResult {
+export function parseXPost(p: XPost, now: Date, opts: { cityKnown?: boolean; buyerComment?: boolean; city?: string } = {}): ParseResult {
   const no = (reason: string): ParseResult => ({ ok: false, reason });
   const text = p.text.replace(/\s+/g, ' ').trim();
   if (/^RT @/.test(text)) return no('repost');
@@ -48,15 +50,16 @@ export function parseXPost(p: XPost, now: Date, opts: { cityKnown?: boolean; buy
   if (!intent.ok && !(opts.buyerComment && /no clear first-person request|points at a picture/.test(intent.reason))) return no(intent.reason);
   if (!/^[A-Za-z0-9_]{1,15}$/.test(p.username)) return no('no poster profile');
   const budgetRaw = text.match(BUDGET)?.[0]?.trim();
+  const city = opts.cityKnown && opts.city ? opts.city : 'Port Harcourt';
   return {
     ok: true,
     lead: {
       sourceUrl: p.url,
       category: '',
-      city: 'Port Harcourt',
+      city,
       title: text,
       text,
-      location: 'Port Harcourt',
+      location: city,
       budget: budgetRaw ?? 'Not found',
       postedAt,
       contact: `https://x.com/${p.username}`, // profile link is enough on X (rule 8.9)
