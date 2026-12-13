@@ -55,7 +55,7 @@ export default async function AdminPage() {
 
       <KeyStatus />
 
-      {budget && <CreditPanel base={budget.base} bonus={budget.bonus} spent={budget.spent.websites + budget.spent.social} carry={budget.carry} />}
+      {budget && <CreditPanel base={budget.base} bonus={budget.bonus} spent={budget.spent.websites + budget.spent.social} />}
 
       <h2>Leads by category</h2>
       <LeadCounts />
