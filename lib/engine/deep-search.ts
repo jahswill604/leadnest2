@@ -10,6 +10,7 @@ import { screenLead } from './check-intent';
 import { parseSiteBlock } from './other-parse';
 import { leadBlocks, blockUrl } from './site-calc';
 import { nextStatus, CITY_FORMS, type Status } from './x-cycle-calc';
+import { AUTO_TOPUP } from './switches';
 import { haltReason } from './control';
 import { creditsLeft, recordCredits } from './budget';
 import { logActivity } from './activity';
@@ -63,7 +64,7 @@ async function pickDue(db: Db, cutoff: string): Promise<Due[]> {
   };
   const first = await pull();
   if (first.length >= PER_ROUND) return first;
-  const added = await seed(db);
+  const added = AUTO_TOPUP ? await seed(db) : 0; // feature 076: off; new searches come once a day
   return added > 0 ? pull() : first;
 }
 
