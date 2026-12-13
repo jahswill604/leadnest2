@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { roundCap, buildBrief, readItems, readStatus } from './agent';
+import { roundCap, buildBrief, readItems, readRows, readStatus } from './agent';
 import { ROUND_CAP } from './agent-limits';
 
 const NOW = new Date('2026-12-13T12:00:00Z');
@@ -19,6 +19,7 @@ test('the brief names the thing, the 7 day start date, the city and the rules', 
   assert.match(b, /Port Harcourt/);
   assert.match(b, /Never guess a date/);
   assert.match(b, /Never log in/);
+  assert.match(b, /RETURN EVERYTHING YOU FIND/);
   assert.doesNotMatch(b, /ALREADY FOUND/);
   assert.ok(b.length < 10_000);
 });
@@ -44,6 +45,19 @@ test('readItems finds the requests wherever they sit and drops bad rows', () => 
   assert.deepEqual(readItems('text'), []);
 });
 
+test('readRows reads close field names and counts the rows it could not use', () => {
+  const r = readRows({ results: [
+    { link: 'https://nairaland.com/1', text: 'who knows a plumber', site: 'Nairaland', date: '2026-12-10' },
+    { link: 'https://example.com/2' },
+  ] });
+  assert.equal(r.found, 2);
+  assert.equal(r.items.length, 1);
+  assert.equal(r.items[0].quote, 'who knows a plumber');
+  assert.equal(r.items[0].platform, 'Nairaland');
+  assert.equal(r.items[0].posted_at, '2026-12-10');
+  assert.deepEqual(readRows({ requests: [] }), { found: 0, items: [] });
+});
+
 test('readStatus maps the job answer to working, done, stopped or failed', () => {
   const req = { url: 'https://example.com/1', quote: 'who knows a plumber', platform: 'web', posted_at: '' };
   assert.equal(readStatus({ status: 'processing' }).state, 'working');
@@ -51,11 +65,30 @@ test('readStatus maps the job answer to working, done, stopped or failed', () =>
   assert.equal(done.state, 'done');
   assert.equal(done.credits, 412);
   assert.equal(done.items.length, 1);
+  assert.equal(done.note, undefined);
   const stopped = readStatus({ status: 'failed', creditsUsed: 800, error: 'maxCredits reached', partial: { requests: [req] } });
   assert.equal(stopped.state, 'stopped');
   assert.equal(stopped.items.length, 1);
   assert.equal(readStatus({ status: 'failed', creditsUsed: 800, error: 'Credit limit reached' }).state, 'stopped');
+  assert.equal(readStatus({ status: 'failed', stopReason: 'credit_limit_reached' }).state, 'stopped');
   const failed = readStatus({ status: 'failed', error: 'site blocked' });
   assert.equal(failed.state, 'failed');
   assert.equal(failed.error, 'site blocked');
+});
+
+test('an empty answer explains itself and credits are read from either field name', () => {
+  const empty = readStatus({ status: 'completed', success: true, data: { requests: [] }, credits_used: 7 });
+  assert.equal(empty.state, 'done');
+  assert.equal(empty.credits, 7);
+  assert.equal(empty.items.length, 0);
+  assert.match(empty.note ?? '', /0 rows/);
+  assert.match(empty.note ?? '', /Fields: status, success, data, credits_used/);
+  assert.match(empty.note ?? '', /"requests":\[\]/);
+  const noData = readStatus({ status: 'completed' });
+  assert.match(noData.note ?? '', /null/);
+  const dropped = readStatus({ status: 'completed', data: { requests: [
+    { url: 'https://example.com/1', quote: 'need a plumber' }, { url: 'oops', quote: 'need a plumber' },
+  ] } });
+  assert.equal(dropped.items.length, 1);
+  assert.match(dropped.note ?? '', /1 of 2 rows dropped/);
 });

@@ -43,9 +43,11 @@ export function Deep() {
           if (misses >= 6) break;
         }
       }
-      if (!st) { say(`Round ${round}: lost track of the agent job. Press Deep search again; the credits it used show on your Firecrawl dashboard.`); why = 'error'; break; }
+      if (!st) { say(`Round ${round}: lost track of the agent job. Press Agent search again; the credits it used show on your Firecrawl dashboard.`); why = 'error'; break; }
       used += st.credits;
-      say(`Round ${round}: ${st.state === 'failed' ? `failed (${st.error})` : st.state === 'stopped' ? 'stopped at its credit cap' : 'finished'}. ${st.items.length} found, ${st.credits} credits.`);
+      const secs = Math.round((Date.now() - began) / 1000);
+      say(`Round ${round}: ${st.state === 'failed' ? `failed (${st.error})` : st.state === 'stopped' ? 'stopped at its credit cap' : 'finished'} after ${secs} seconds. ${st.items.length} found, ${st.credits} credits.`);
+      if (st.note) say(`Round ${round}: ${st.note}`);
       const fresh_: AgentItem[] = [];
       for (const it of st.items) if (!seen.current.has(it.url)) { seen.current.add(it.url); fresh_.push(it); }
       let dup = 0, old = 0, hidden = 0, unknown = 0, shown = 0;
@@ -76,11 +78,11 @@ export function Deep() {
 
   return (
     <section className="container">
-      <h2>Deep search (agent)</h2>
+      <h2>Agent search</h2>
       <p>An AI agent searches many sites in rounds, up to {MAX_ROUNDS} rounds and {PRESS_CAP} credits per press. Nothing is saved. Keep this screen open: each round takes a few minutes.</p>
       <p>
         <input value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="need a plumber" />{' '}
-        <button disabled={busy || !ask.trim()} onClick={() => press(true)}>Deep search</button>{' '}
+        <button disabled={busy || !ask.trim()} onClick={() => press(true)}>Agent search</button>{' '}
         {more && <button disabled={busy} onClick={() => press(false)}>Continue</button>}
       </p>
       {log.map((l, i) => <p key={i}>{l}</p>)}

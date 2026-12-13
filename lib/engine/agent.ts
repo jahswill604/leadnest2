@@ -7,7 +7,8 @@ const SKIP_CHARS = 4500; // room in the 10,000 character prompt for links alread
 
 export type AgentItem = { url: string; quote: string; platform: string; posted_at: string };
 export type AgentState = 'working' | 'done' | 'stopped' | 'failed';
-export type AgentStatus = { state: AgentState; credits: number; items: AgentItem[]; error?: string };
+/** `note` explains an empty or partly dropped answer, so the screen can show it. */
+export type AgentStatus = { state: AgentState; credits: number; items: AgentItem[]; error?: string; note?: string };
 
 /** Credits this round may use: the round cap, what is left of this press, and what is left today. */
 export function roundCap(todayLeft: number, pressLeft: number, perRound = ROUND_CAP): number {
@@ -49,6 +50,7 @@ export function buildBrief(opts: { thing: string; now: Date; days: number; skip:
   return [
     `TASK: Find real people in Port Harcourt, Rivers State, Nigeria who are asking for: ${thing}. These are people who WANT to buy or hire it (potential customers), not people who sell or offer it.`,
     `TODAY: ${day(now.getTime())}. FRESHNESS RULE: only posts made on or after ${from} (the last ${days} days). If you cannot confirm the date on the page itself, return posted_at as an empty string. Never guess a date.`,
+    'RETURN EVERYTHING YOU FIND: return every request you find, even if there are only one or two, and even if you are not sure it is recent (then leave posted_at empty). The app checks each one afterwards. Do not return an empty list only because some sites need a login: use search engine results, public posts, public comments, forum threads, classifieds and any other page you can open and read.',
     'HOW CUSTOMERS WRITE (search many variations, including Nigerian wording and Pidgin): "I need a ...", "looking for a ...", "who knows a ...", "please recommend a ...", "anyone know a good ...", "abeg who fit ...", "where can I get ...", "how much is ...", "any recommendation for ...". Also try the thing with Port Harcourt, PH, Portharcourt, Rumuola, Rumuokoro, Trans-Amadi, GRA, Eleme, Obio-Akpor, Diobu, Woji, Peter Odili, Ada George, Rumuigbo.',
     'WHERE TO LOOK (cover every one, do not skip any): X (Twitter), Facebook (public posts, groups and pages), Instagram (captions and comments), TikTok (captions and comments), Reddit, Nairaland, Quora, other forums and Q&A sites, classifieds with a "wanted" section, review and comment sections, and any other website where people post requests. Search deeply, follow links, open the actual page and read the comments. Keep going until a new search stops turning up new requests.',
     'FOR EACH REQUEST RETURN: the direct link to that exact post, comment or thread; the exact words of the person asking, copied from the page; the platform; the date posted, only if confirmed on the page.',
@@ -60,30 +62,64 @@ export function buildBrief(opts: { thing: string; now: Date; days: number; skip:
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+const pick = (r: Record<string, unknown>, keys: string[]) => {
+  for (const k of keys) { const v = text(r[k]); if (v) return v; }
+  return '';
+};
+// The agent is asked for url, quote, platform and posted_at, but the names are read loosely in case it answers with close ones.
+const rowOf = (r: Record<string, unknown>): AgentItem => ({
+  url: pick(r, ['url', 'link', 'post_url', 'postUrl', 'source_url', 'sourceUrl', 'permalink']),
+  quote: pick(r, ['quote', 'exact_words', 'exactWords', 'text', 'words', 'comment', 'content']),
+  platform: pick(r, ['platform', 'site', 'source_site']),
+  posted_at: pick(r, ['posted_at', 'postedAt', 'date', 'date_posted', 'posted']),
+});
+const usable = (r: AgentItem) => /^https?:\/\/\S+$/i.test(r.url) && r.quote.length > 0;
 
-/** Pulls the requests out of the agent's answer, wherever it nests them. Drops anything without a real link and quote. */
-export function readItems(data: unknown, depth = 0): AgentItem[] {
-  if (depth > 5) return [];
+function walk(data: unknown, depth: number, out: { found: number; items: AgentItem[] }): void {
+  if (depth > 5) return;
   if (Array.isArray(data)) {
-    const rows = data.filter(isObj).map((r) => ({ url: text(r.url), quote: text(r.quote), platform: text(r.platform), posted_at: text(r.posted_at) }));
-    const ok = rows.filter((r) => /^https?:\/\/\S+$/i.test(r.url) && r.quote.length > 0);
-    if (ok.length) return ok;
-    return data.flatMap((v) => readItems(v, depth + 1));
+    const rows = data.filter(isObj).map(rowOf).filter((r) => r.url || r.quote);
+    if (rows.length) { out.found += rows.length; out.items.push(...rows.filter(usable)); return; }
+    for (const v of data) walk(v, depth + 1, out);
+    return;
   }
-  if (!isObj(data)) return [];
-  return Object.values(data).flatMap((v) => readItems(v, depth + 1));
+  if (isObj(data)) for (const v of Object.values(data)) walk(v, depth + 1, out);
+}
+
+/** Pulls the rows out of the agent's answer, wherever it nests them. `found` counts every row, `items` only those with a real link and a quote. */
+export function readRows(data: unknown): { found: number; items: AgentItem[] } {
+  const out = { found: 0, items: [] as AgentItem[] };
+  walk(data, 0, out);
+  return out;
+}
+
+export const readItems = (data: unknown): AgentItem[] => readRows(data).items;
+
+/** One short line saying what the answer held, shown on the screen when it was empty or rows were dropped. */
+function describe(j: Record<string, unknown>, from: unknown, rows: { found: number; items: AgentItem[] }): string | undefined {
+  if (rows.items.length > 0 && rows.found === rows.items.length) return undefined;
+  if (rows.items.length > 0) return `${rows.found - rows.items.length} of ${rows.found} rows dropped: no web link or no quote.`;
+  let raw = '';
+  try { raw = JSON.stringify(from ?? null) ?? 'null'; } catch { raw = 'unreadable'; }
+  const keys = Object.keys(j).join(', ');
+  return `Agent answer held ${rows.found} rows, none usable. Fields: ${keys}. Answer starts: ${raw.slice(0, 300)}`;
 }
 
 /** Turns Firecrawl's job answer into one plain state. A run stopped by its credit cap is "stopped", with what it had gathered. */
 export function readStatus(json: unknown): AgentStatus {
   const j = isObj(json) ? json : {};
-  const credits = typeof j.creditsUsed === 'number' ? j.creditsUsed : 0;
+  const credits = typeof j.creditsUsed === 'number' ? j.creditsUsed : typeof j.credits_used === 'number' ? j.credits_used : 0;
   const s = String(j.status ?? '').toLowerCase();
-  if (s === 'completed') return { state: 'done', credits, items: readItems(j.data) };
+  if (s === 'completed') {
+    const rows = readRows(j.data);
+    return { state: 'done', credits, items: rows.items, note: describe(j, j.data, rows) };
+  }
   if (s === 'processing' || s === 'pending' || s === 'queued' || s === 'running' || s === '') return { state: 'working', credits, items: [] };
-  const partial = readItems(j.partial);
+  const rows = readRows(j.partial);
   const msg = String(j.error ?? '');
-  if (s === 'credit_limit_reached' || partial.length || /credit/i.test(msg)) return { state: 'stopped', credits, items: partial };
+  if (s === 'credit_limit_reached' || j.stopReason === 'credit_limit_reached' || rows.items.length || /credit/i.test(msg)) {
+    return { state: 'stopped', credits, items: rows.items, note: describe(j, j.partial, rows) };
+  }
   return { state: 'failed', credits, items: [], error: msg || `Agent ${s}` };
 }
 
