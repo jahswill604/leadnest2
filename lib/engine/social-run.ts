@@ -27,7 +27,7 @@ const errText = (e: unknown): string => {
   try { return JSON.stringify(e); } catch { return String(e); }
 };
 
-/** One slice of the X batch (rule 9: all sources every cycle, productive ones first, quiet ones last). Feature 072: a post rejected for doubt (no clear request, too old, weak) is kept as an Unclear lead; reposts, bots, adverts, sellers and non-Port Harcourt posts are still rejected. */
+/** One slice of the X batch (rule 9: all sources every cycle, productive ones first, quiet ones last). Feature 072: a post rejected for doubt (no clear request, too old, weak) is kept as an Unclear lead; reposts, bots, adverts, sellers and non-Port Harcourt posts are still rejected. Feature 073d: a rejected post keeps its text and poster in rejected_items. */
 export async function runXSlice(jobId: string) {
   if (await isPaused()) return { ran: false, why: 'paused' };
   const db = createAdminSupabase();
@@ -106,7 +106,10 @@ export async function runXSlice(jobId: string) {
             } else {
               rejected += 1;
               rej += 1;
-              await db.from('rejected_items').insert({ url: post.url, reason: why, job_id: jobId });
+              await db.from('rejected_items').insert({
+                url: post.url, reason: why, job_id: jobId,
+                post_text: post.text.replace(/\s+/g, ' ').trim().slice(0, 1000), poster: post.username, // feature 073d
+              });
             }
           }
         }
