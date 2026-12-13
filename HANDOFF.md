@@ -1,6 +1,6 @@
 # LeadNest handoff (index and current state)
 
-Updated 2026-12-13 after feature 082c. The newest complete handoff is `docs/handoffs/LeadNest_Handoff59.md` (short copy; the full text was given to the owner as a download, and Handoff 57 in the same folder is the last full one). Read it first. Details per feature are in `docs/features/`.
+Updated 2026-12-13 after feature 082d. The newest complete handoff is `docs/handoffs/LeadNest_Handoff60.md` (short copy; the full text was given to the owner as a download, and Handoff 57 in the same folder is the last full one). Read it first. Details per feature are in `docs/features/`.
 
 ## Latest
 - 082d: all-niches brief now makes the agent visit every platform group in Pass 1 (first run stayed on X, Facebook and Nairaland); live credit meter on the test page from the job status; `usage.recorded` events shown raw in the live feed. Tests 147 of 147 pass locally; live run not seen. Note `082d-platform-coverage-and-credit-meter.md`.
@@ -31,7 +31,7 @@ Updated 2026-12-13 after feature 082c. The newest complete handoff is `docs/hand
 - Firecrawl agent (082): a run that reaches its credit cap is reported as `failed` by the status call, per Firecrawl's docs. Check on the first capped run that partial results are kept. Free plan: 2 agent requests per minute.
 
 ## Next steps
-1. Owner presses "All niches, Port Harcourt" on the test page and sends the log (tally lines, capped-run check, live feed). Then decide the cap and whether jobs need a bigger Port Harcourt cap.
+1. Owner presses "All niches, Port Harcourt" on the test page and sends screenshots (live feed, credit meter, capped-run check, tally). Then decide the cap and whether jobs need a bigger Port Harcourt cap.
 1b. After that, the daily scheduler (server cron, state in the database): 800 credits a day, 200 per job with rollover and a ceiling per job, skip empty cities, stop the day after several empty jobs (needs owner "go").
 2. Rename the new Deep search button (clash with the 070b deep web search) and check capped-run results.
 3. Owner says whether to move the main research to the 7-day rule.
