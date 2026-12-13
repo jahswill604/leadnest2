@@ -57,7 +57,7 @@ export function Deep() {
       if (all && round > 1 && weak.length === 0) { why = 'enough'; break; }
       const s = await (all ? startAllNichesAction([...seen.current], PRESS_CAP - used, weak) : startDeepAction(ask, [...seen.current], PRESS_CAP - used)).catch(() => ({ ok: false as const, message: 'Could not start the agent.' }));
       if (!s.ok) { say(s.message); why = 'error'; break; }
-      say(`Round ${round}: agent started with up to ${s.cap} credits.${weak.length ? ` Looking again at: ${weak.join(', ')}.` : ''} Watch its live activity below. Keep this screen open.`);
+      say(`Round ${round}: agent started with up to ${s.cap} credits.${s.note ? ` ${s.note}` : ''}${weak.length ? ` Looking again at: ${weak.join(', ')}.` : ''} Watch its live activity below. Keep this screen open.`);
       since.current = '';
       setLive((x) => [...x, { id: `round-${round}-${Date.now()}`, at: '', who: 'main', kind: 'plan', text: `Round ${round} started` }]);
       let st: AgentStatus | null = null;

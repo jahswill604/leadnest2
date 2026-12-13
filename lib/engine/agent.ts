@@ -1,7 +1,7 @@
 // Feature 082. Firecrawl Agent for the test page "Deep search". Test page only: nothing is saved.
 // The agent is a background job: start it (POST /v2/agent), then check it (GET /v2/agent/{id}) until it ends.
 
-import { ROUND_CAP } from './agent-limits';
+import { ROUND_CAP, MIN_CAP } from './agent-limits';
 
 const SKIP_CHARS = 4500; // room in the 10,000 character prompt for links already found
 
@@ -164,14 +164,46 @@ export function readStatus(json: unknown): AgentStatus {
 
 const API = 'https://api.firecrawl.dev/v2/agent';
 
-/** Starts one agent job on the first key that accepts it. A job belongs to the key's own team. */
-export async function startAgent(prompt: string, maxCredits: number): Promise<{ id: string }> {
+/** Credits left on one key (GET /v2/team/credit-usage, free to call). null when it cannot be read. */
+export async function keyCredits(key: string): Promise<number | null> {
+  try {
+    const res = await fetch('https://api.firecrawl.dev/v2/team/credit-usage', { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(8_000) });
+    if (!res.ok) return null;
+    const j: unknown = await res.json();
+    const d = isObj(j) && isObj(j.data) ? j.data : isObj(j) ? j : {};
+    const n = d.remainingCredits ?? d.remaining_credits;
+    return typeof n === 'number' && Number.isFinite(n) ? n : null;
+  } catch { return null; }
+}
+
+/** Orders keys for a job (082i): known balances first, most credits first, keys under the minimum left out; keys whose balance could not be read come last.
+ *  `cap` is what the job may use on that key: the wanted cap, but never more than the key holds (Firecrawl ends a run when the key runs dry, which showed as a small "per-request limit"). */
+export function rankKeys<T>(keys: { k: T; left: number | null }[], need: number): { k: T; left: number | null; cap: number }[] {
+  const known = keys.filter((x) => x.left !== null && x.left >= MIN_CAP).sort((a, b) => (b.left as number) - (a.left as number));
+  const unknown = keys.filter((x) => x.left === null);
+  return [
+    ...known.map((x) => ({ ...x, cap: Math.max(MIN_CAP, Math.min(need, Math.floor(x.left as number))) })),
+    ...unknown.map((x) => ({ ...x, cap: need })),
+  ];
+}
+
+/** Starts one agent job on the key with the most credits left that accepts it. A job belongs to the key's own team.
+ *  Returns the cap really sent and a short note naming the key slot and its balance. */
+export async function startAgent(prompt: string, maxCredits: number): Promise<{ id: string; cap: number; note: string }> {
   const ks = await import('./key-state'); // loaded here so the helpers above stay testable without a database
   const { usable } = await ks.keysToTry();
+  const lefts = await Promise.all(usable.map(async (k) => ({ k, left: await keyCredits(k.key) })));
+  const ranked = rankKeys(lefts, maxCredits);
+  if (!ranked.length) {
+    const best = lefts.reduce((m, x) => (x.left !== null && x.left > m ? x.left : m), 0);
+    if (lefts.length) throw new Error(`No Firecrawl key has ${MIN_CAP} credits or more left (the best has ${Math.floor(best)}). Wait for the reset or add a key.`);
+    throw new Error('No Firecrawl key has credits left for the agent'); // the main engine is NOT paused for this
+  }
   let busy = 0;
-  for (const k of usable) {
+  for (const r of ranked) {
+    const k = r.k;
     // Set up like Firecrawl's own playground: all tools (exchange on), medium thinking, browsing from Nigeria. If Firecrawl rejects an extra, retry with the plain request.
-    const body = { prompt, schema: AGENT_SCHEMA, maxCredits };
+    const body = { prompt, schema: AGENT_SCHEMA, maxCredits: r.cap };
     const send = (extra: object) => fetch(API, { method: 'POST', headers: { Authorization: `Bearer ${k.key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, ...extra }), signal: AbortSignal.timeout(25_000) });
     let res = await send({ effort: 'medium', exchange: { enabled: true }, location: { country: 'NG' } });
     if (res.status === 400) res = await send({ effort: 'medium', location: { country: 'NG' } });
@@ -182,7 +214,7 @@ export async function startAgent(prompt: string, maxCredits: number): Promise<{ 
     const json: unknown = await res.json();
     const id = isObj(json) ? text(json.id) || text(json.jobId) : '';
     if (!id) throw new Error('Agent start gave no job id');
-    return { id };
+    return { id, cap: r.cap, note: `Key slot ${k.slot}${r.left !== null ? `, about ${Math.floor(r.left)} credits left on it` : ', balance not readable'}.` };
   }
   if (busy > 0) throw new Error(`Firecrawl per-minute limit on ${busy} key(s), try again shortly`);
   throw new Error('No Firecrawl key has credits left for the agent'); // the main engine is NOT paused for this

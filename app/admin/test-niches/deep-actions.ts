@@ -18,14 +18,15 @@ import type { Found } from './everywhere-actions';
 // Feature 082. Agent search on the test page. Nothing is saved. The screen starts each agent round, checks on it (and shows its live activity),
 // then sends the results here in small batches (each server step must finish inside the page's 60 seconds).
 // 082g: every button now sends an OPEN brief (agent-open.ts): the agent chooses its own sites and goes wide.
-// 082h: the app's daily credit budget no longer limits an agent round (it had cut rounds to 189 and then 46 credits). Only the per-round and per-press caps in agent-limits.ts apply.
+// 082h: the app's daily credit budget no longer limits an agent round. Only the per-round and per-press caps in agent-limits.ts apply.
+// 082i: startAgent picks the Firecrawl key with the most credits left and returns the cap really sent, so the screen shows the true number.
 // Credits used are still counted (recordCredits) so the daily meter stays true.
 const DAYS = 7;
 const WEEK = DAYS * 86_400_000;
 const NO_DAILY_LIMIT = Number.MAX_SAFE_INTEGER;
 const norm = (s: string) => s.trim().toLowerCase();
 
-export type StartResult = { ok: true; jobId: string; cap: number } | { ok: false; message: string };
+export type StartResult = { ok: true; jobId: string; cap: number; note?: string } | { ok: false; message: string };
 export type ScreenResult = { rows: (Found & { niche: string })[]; dup: number; old: number; hidden: number; unknown: number };
 
 export async function startDeepAction(ask: string, skip: string[], pressLeft: number): Promise<StartResult> {
@@ -36,8 +37,8 @@ export async function startDeepAction(ask: string, skip: string[], pressLeft: nu
     const cap = roundCap(NO_DAILY_LIMIT, Math.min(Math.max(0, Number(pressLeft) || 0), PRESS_CAP));
     if (cap < MIN_CAP) return { ok: false, message: `Only ${cap} credits are left for this press. Press the button again to start a new one.` };
     const links = (Array.isArray(skip) ? skip : []).filter((u) => typeof u === 'string').map((u) => u.slice(0, 300)).slice(0, 300);
-    const { id } = await startAgent(buildOpenBrief({ thing, now: new Date(), days: DAYS, skip: links }), cap);
-    return { ok: true, jobId: id, cap };
+    const { id, cap: sent, note } = await startAgent(buildOpenBrief({ thing, now: new Date(), days: DAYS, skip: links }), cap);
+    return { ok: true, jobId: id, cap: sent, note };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : 'The agent could not start.' };
   }
@@ -57,8 +58,8 @@ export async function startAllNichesAction(skip: string[], pressLeft: number, on
     const brief = picked.length
       ? buildFollowUpBrief({ ...args, niches: picked })
       : buildOpenAllBrief({ ...args, niches: NICHES.map((n) => ({ name: n.name, text: n.text })) });
-    const { id } = await startAgent(brief, cap);
-    return { ok: true, jobId: id, cap };
+    const { id, cap: sent, note } = await startAgent(brief, cap);
+    return { ok: true, jobId: id, cap: sent, note };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : 'The agent could not start.' };
   }
