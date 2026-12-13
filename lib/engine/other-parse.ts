@@ -1,6 +1,7 @@
 // Feature 063: one post from another platform (or one text block from a website) to a ParsedLead.
 // It reuses the X rules (Port Harcourt, adverts, jobs, intent, freshness) by running the text through parseXPost.
 // Feature 068: an Instagram comment under a Port Harcourt reel already has its city (cityKnown), and the reel it answers is added as context.
+// Feature 079a (owner): every source accepts a post that names any known Nigerian city (anyCity); screenLead then settles the city.
 import { parseXPost, phoneInText, BUYER_COMMENT } from './social';
 import type { ParseResult } from './types';
 import type { OtherPost, Platform } from './other-search';
@@ -13,7 +14,7 @@ export function parseOtherPost(platform: Platform, p: OtherPost, now: Date): Par
   if (!p.postedAt) return { ok: false, reason: 'no posted date' };
   // cityKnown marks a comment; only there can a short buyer question count (feature 069).
   const buyerComment = !!p.cityKnown && BUYER_COMMENT.test(p.text);
-  const r = parseXPost({ id: p.url, username: 'poster', url: p.url, text: p.text, created_at: p.postedAt }, now, { cityKnown: p.cityKnown, buyerComment });
+  const r = parseXPost({ id: p.url, username: 'poster', url: p.url, text: p.text, created_at: p.postedAt }, now, { cityKnown: p.cityKnown, buyerComment, anyCity: true });
   if (!r.ok) return r;
   const withNote = p.context ? { ...r.lead, text: `${r.lead.text} (${p.context})`, title: `${r.lead.title} (${p.context})` } : r.lead;
   if (PHONE_REQUIRED[platform]) {
@@ -32,7 +33,7 @@ export function parseOtherPost(platform: Platform, p: OtherPost, now: Date): Par
 export function parseSiteBlock(domain: string, url: string, text: string, now: Date): ParseResult {
   const phone = phoneInText(text);
   if (!phone) return { ok: false, reason: 'no phone number' };
-  const r = parseXPost({ id: url, username: 'poster', url, text, created_at: now.toISOString() }, now);
+  const r = parseXPost({ id: url, username: 'poster', url, text, created_at: now.toISOString() }, now, { anyCity: true });
   if (!r.ok) return r;
   return { ok: true, lead: { ...r.lead, platform: domain, contact: phone, contactKind: 'phone' } };
 }

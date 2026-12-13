@@ -3,12 +3,10 @@ import { staleReason } from './freshness';
 import type { ParseResult } from './types';
 import type { XPost } from './firecrawl';
 import { judgeIntent } from './intent';
+import { PH, PHILIPPINES, PORT_HARCOURT, namedCities } from './cities';
 
 // X posts from Firecrawl's x-com posts/search (verified 2026-12-11, note 030): id, username, url, text, created_at.
-// Feature 053: more Port Harcourt areas, so a post that names only the area (for example Borokiri) is not thrown out.
-const PH = /port\s*-?\s*harcourt|\bPH\b|\bphc\b|rumuokoro|rumuola|rumuomoi|trans[\s-]?amadi|eliozu|\bwoji\b|diobu|peter odili|odili road|ada george|rukpokwu|choba|elelenwo|d[\s-]?line|old\s*gra|rumuigbo|rumuibekwe|rumueme|rumuodara|rumuogba|borokiri|abuloma|ozuoba|\beleme\b|oyigbo|igwuruta|alakahia|elekahia|amadi\s*ama|obio[\s-]?akpor|ogbogoro|rumuepirikom|mgbuoba|\bokuru\b|iriebe/i;
-// Feature 069: "PH" also means the Philippines; its sell and buy shorthand and peso prices mark those posts.
-const PHILIPPINES = /₱|\bwt[sb]\b|\blf[bs]\b|carousell|shopee|lazada/i;
+// The Port Harcourt words (PH, PHILIPPINES) moved to cities.ts in feature 079a so the other-city check can share them.
 // Agents, brands and job posts: not real individuals asking (rule 8.8).
 const PROMO = /\b(my|our) clients?\b|\bwe (offer|provide|sell|deliver|supply|are (a|an|into))\b|\bnow (available|open|selling)\b|\bavailable (for|at|in)\b|\bcontact us\b|\b(dm|whatsapp|call|message) us\b|\bpromo\b|\bdiscount\b|\bgiveaway\b|\bthis is for you\b|\bfor inspection\b|\bwhatsapp or call\b/i;
 // Feature 053: the account's own bio says it sells or lists things (property agents, vendors, "plugs").
@@ -29,9 +27,11 @@ export const BUYER_COMMENT =
  * found (an Instagram comment under a Port Harcourt reel). Feature 069: opts.buyerComment lets a short buyer question pass the
  * "clear request" checks; the seller and advert rules still apply and the AI still decides.
  * Feature 078: opts.city is the real city of a post about another state (from cities.ts). It is only used with cityKnown.
- * Without it the city stays Port Harcourt, as before.
+ * Feature 079a (owner): opts.anyCity accepts a post that names ANY known Nigerian city, not only Port Harcourt. The city is the first one the text
+ * names (Port Harcourt first); a post that names several is settled later by screenLead (check-intent.ts) with the AI. A post that names no city
+ * at all is still rejected as "not Port Harcourt". Without anyCity nothing changes.
  */
-export function parseXPost(p: XPost, now: Date, opts: { cityKnown?: boolean; buyerComment?: boolean; city?: string } = {}): ParseResult {
+export function parseXPost(p: XPost, now: Date, opts: { cityKnown?: boolean; buyerComment?: boolean; city?: string; anyCity?: boolean } = {}): ParseResult {
   const no = (reason: string): ParseResult => ({ ok: false, reason });
   const text = p.text.replace(/\s+/g, ' ').trim();
   if (/^RT @/.test(text)) return no('repost');
@@ -39,7 +39,13 @@ export function parseXPost(p: XPost, now: Date, opts: { cityKnown?: boolean; buy
   if (JOB.test(text)) return no('job post');
   if (PROMO.test(text)) return no('agent, brand or advert');
   if (p.description && SELLER_BIO.test(p.description)) return no('seller or agent account');
-  if (!opts.cityKnown && (!PH.test(text) || PHILIPPINES.test(text))) return no('not Port Harcourt');
+  if (!opts.cityKnown) {
+    if (opts.anyCity) {
+      if (namedCities(text).length === 0) return no('not Port Harcourt');
+    } else if (!PH.test(text) || PHILIPPINES.test(text)) {
+      return no('not Port Harcourt');
+    }
+  }
   const t = Date.parse(p.created_at);
   if (Number.isNaN(t)) return no('no posted date');
   const postedAt = new Date(t).toISOString();
@@ -50,7 +56,7 @@ export function parseXPost(p: XPost, now: Date, opts: { cityKnown?: boolean; buy
   if (!intent.ok && !(opts.buyerComment && /no clear first-person request|points at a picture/.test(intent.reason))) return no(intent.reason);
   if (!/^[A-Za-z0-9_]{1,15}$/.test(p.username)) return no('no poster profile');
   const budgetRaw = text.match(BUDGET)?.[0]?.trim();
-  const city = opts.cityKnown && opts.city ? opts.city : 'Port Harcourt';
+  const city = opts.cityKnown ? opts.city ?? PORT_HARCOURT : opts.anyCity ? namedCities(text)[0] ?? PORT_HARCOURT : PORT_HARCOURT;
   return {
     ok: true,
     lead: {
