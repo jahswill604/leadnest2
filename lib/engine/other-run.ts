@@ -3,6 +3,7 @@
 // Feature 068: (1) a failing platform no longer aborts the others (Instagram's failures stopped TikTok and Facebook from ever running);
 // (2) a query that failed is marked as checked, so the same three queries are not retried every few seconds forever;
 // (3) rejected rows are written in one batch per search (an Instagram search now carries its comments as candidates).
+// Feature 079a: a post for another city is kept under that city (hidden from Port Harcourt users) and does not count as a saved lead or promote the search.
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { buildLead } from './lead';
 import { screenLead } from './check-intent';
@@ -15,6 +16,7 @@ import { haltReason } from './control';
 import { creditsLeft } from './budget';
 import { logActivity } from './activity';
 import { AllKeysSpentError } from './firecrawl';
+import { PORT_HARCOURT } from './cities';
 
 type Db = ReturnType<typeof createAdminSupabase>;
 export interface Tally { checked: number; saved: number; rejected: number; credits: number; searched: number }
@@ -156,11 +158,14 @@ export async function runOtherPlatforms(db: Db, jobId: string, deadline: number,
           const parsed = parseOtherPost(p, item, now);
           const row = parsed.ok ? buildLead(parsed.lead, now) : null;
           if (row && p === 'facebook' && item.name) row.poster = item.name;
-          const lead = await screenLead(row);
+          const lead = await screenLead(row, { chooseCity: !item.cityKnown }); // feature 079a: a comment keeps the city of the reel it answers
           if (lead) {
             const { error } = await db.from('leads').upsert(lead, { onConflict: 'source_url', ignoreDuplicates: true });
             if (error) throw error;
-            if (lead.intent_status === 'clear') { tally.saved += 1; found += 1; await say(`SAVED lead from ${p} (${lead.temperature}, score ${lead.score}): ${item.url}`); }
+            if (lead.intent_status === 'clear') {
+              if (lead.city === PORT_HARCOURT) { tally.saved += 1; found += 1; await say(`SAVED lead from ${p} (${lead.temperature}, score ${lead.score}): ${item.url}`); }
+              else await say(`KEPT for ${lead.city} (clear, hidden from Port Harcourt users): ${item.url}`);
+            }
             else await say(`UNCLEAR, waiting for you (${lead.intent_reason}): ${item.url}`);
           } else {
             tally.rejected += 1;
