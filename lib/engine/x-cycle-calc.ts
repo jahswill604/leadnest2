@@ -33,16 +33,21 @@ const PLACE = /port\s?harcourt|rivers state/i;
 /** The city spellings that found real leads. Every generated query is built with these, never with neighbourhood names. */
 export const CITY_FORMS = ['Port Harcourt', 'Portharcourt'];
 
+// Feature 074 (owner decision): only short searches. The database trigger block_long_query holds the same rule.
+export const MAX_ASK_WORDS = 4;
+const UNFINISHED = /(^|\s)(a|an|the|reliable|good|trusted)$/i;
+export const isShortAsk = (p: string): boolean => p.split(/\s+/).length <= MAX_ASK_WORDS && !UNFINISHED.test(p);
+
 /**
  * Strict builder (the format that found real leads: two quoted parts, ask phrase + city). The AI writes only the short ask
- * phrases; the code builds the queries, so the format cannot drift. A phrase is kept only if it is 1 to 6 plain words
- * (letters, apostrophe, comma, question mark, hyphen) and names no place.
+ * phrases; the code builds the queries, so the format cannot drift. A phrase is kept only if it is 1 to 4 plain words
+ * (letters, apostrophe, comma, question mark, hyphen), is not unfinished and names no place.
  */
 export function phraseToQueries(raw: string[]): string[] {
   const out: string[] = [];
   for (const r of raw) {
     const p = String(r).replace(/["\u201c\u201d]/g, '').replace(/\s+/g, ' ').trim();
-    if (p.length < 3 || p.length > 40 || p.split(' ').length > 6 || !/^[A-Za-z' ,?-]+$/.test(p) || PLACE.test(p)) continue;
+    if (p.length < 3 || p.length > 40 || !isShortAsk(p) || !/^[A-Za-z' ,?-]+$/.test(p) || PLACE.test(p)) continue;
     for (const c of CITY_FORMS) out.push(`"${p}" "${c}"`);
   }
   return out;
