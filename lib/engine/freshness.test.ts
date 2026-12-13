@@ -10,10 +10,10 @@ test('before 13 December the 28 day rule still applies', () => {
   assert.equal(staleReason('2026-11-01T12:00:00Z', BEFORE), 'older than 28 days');
   assert.equal(freshDays(BEFORE), 28);
 });
-test('from 13 December only the last 24 hours pass', () => {
-  assert.equal(FRESH_WINDOW_HOURS, 24);
+test('from 13 December only the last 7 days pass', () => {
+  assert.equal(FRESH_WINDOW_HOURS, 168);
   assert.equal(staleReason('2026-12-20T07:00:00Z', AFTER), null);
-  assert.equal(staleReason('2026-12-19T13:00:00Z', AFTER), null);
-  assert.equal(staleReason('2026-12-19T11:00:00Z', AFTER), 'older than 24 hours');
-  assert.equal(freshDays(AFTER), 1);
+  assert.equal(staleReason('2026-12-13T13:00:00Z', AFTER), null);
+  assert.equal(staleReason('2026-12-13T11:00:00Z', AFTER), 'older than 168 hours');
+  assert.equal(freshDays(AFTER), 7);
 });
