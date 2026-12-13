@@ -1,6 +1,7 @@
 import { NextResponse, after } from 'next/server';
 import { autoTick, runOneStep } from '@/lib/engine/research';
 import { cycleTick } from '@/lib/engine/x-cycle';
+import { dailyAdd } from '@/lib/engine/daily-add';
 
 export const maxDuration = 60; // covers the background step that runs after the answer
 
@@ -27,6 +28,10 @@ export async function GET(req: Request) {
   // Feature 060: the weekly X query cycle advances on the heartbeat (one small step), whatever the research mode is.
   after(async () => {
     await cycleTick();
+  });
+  // Feature 076 part 2: the daily batch of 5 new searches. It checks the clock itself (one batch per 20 hours), so the 30 minute heartbeat is safe.
+  after(async () => {
+    await dailyAdd();
   });
   const tick = await autoTick();
   if (!tick.ran) return NextResponse.json(tick);
