@@ -37,6 +37,17 @@ test('rejects agent promo, reposts, jobs, other cities, old and unclear posts', 
   assert.deepEqual(t('Port Harcourt traffic is crazy today'), { ok: false, reason: 'no clear request' });
 });
 
+// Feature 071: on 2026-12-12 a real request ("...best places to get your hair braided in Port-harcourt?") was rejected as
+// "not Port Harcourt" because the city check did not accept the hyphen. It is fixed; this keeps it fixed. It only checks that the
+// city is recognised (the other rules, such as intent, are covered by their own tests).
+test('every common spelling of Port Harcourt is recognised as the city', () => {
+  const spellings = ['Port Harcourt', 'Port-Harcourt', 'Port-harcourt', 'port harcourt', 'PORT HARCOURT', 'Portharcourt', 'Port  Harcourt'];
+  for (const city of spellings) {
+    const r = parseXPost({ ...REAL, text: `Please I need a good hair braider in ${city}`, created_at: '2026-12-10T10:00:00Z' }, NOW);
+    assert.notDeepEqual(r, { ok: false, reason: 'not Port Harcourt' }, `"${city}" was not recognised as Port Harcourt`);
+  }
+});
+
 test('findPosts reads single and batch response shapes', () => {
   assert.equal(findPosts({ data: { data: [REAL] } }).length, 1);
   assert.equal(findPosts({ data: [REAL] }).length, 1);
