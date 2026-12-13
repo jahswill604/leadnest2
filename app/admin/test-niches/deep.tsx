@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import { startDeepAction, startAllNichesAction, pollDeepAction, screenDeepAction } from './deep-actions';
 import type { Found } from './everywhere-actions';
 import type { AgentItem, AgentStatus, TraceLine } from '@/lib/engine/agent';
-import { PRESS_CAP, MAX_ROUNDS, MIN_CAP, ALL_CAP } from '@/lib/engine/agent-limits';
+import { PRESS_CAP, MAX_ROUNDS, MIN_CAP, ALL_CAP, ALL_ROUNDS } from '@/lib/engine/agent-limits';
 import { NICHES } from '@/lib/site';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const POLL_MS = 4_000; // how often the live activity refreshes
 const ROUND_TIMEOUT_MS = 20 * 60_000;
+const WEAK = 2; // 082f: a niche with fewer results than this gets another look in the next all-niches round
 const ICON: Record<TraceLine['kind'], string> = { plan: '▶', think: '💭', search: '🔎', open: '📄', tool: '🔧', done: '✓', problem: '⚠️', agent: '👥' };
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}m ${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}s`;
 
@@ -40,7 +41,7 @@ export function Deep() {
 
   async function press(fresh: boolean, mode: 'one' | 'all' = 'one') {
     const all = mode === 'all';
-    const rounds = all ? 1 : MAX_ROUNDS;
+    const rounds = all ? ALL_ROUNDS : MAX_ROUNDS;
     const gotBy: Record<string, number> = {};
     const keptBy: Record<string, number> = {};
     let kept = 0;
@@ -51,9 +52,12 @@ export function Deep() {
     let used = 0;
     let why = '';
     for (let round = 1; round <= rounds; round++) {
-      const s = await (all ? startAllNichesAction([...seen.current], PRESS_CAP - used) : startDeepAction(ask, [...seen.current], PRESS_CAP - used)).catch(() => ({ ok: false as const, message: 'Could not start the agent.' }));
+      // 082f: after round 1, an all-niches press looks again only at the niches that gave few or no results.
+      const weak = all && round > 1 ? NICHES.filter((n) => (gotBy[n.name] ?? 0) < WEAK).map((n) => n.name) : [];
+      if (all && round > 1 && weak.length === 0) { why = 'enough'; break; }
+      const s = await (all ? startAllNichesAction([...seen.current], PRESS_CAP - used, weak) : startDeepAction(ask, [...seen.current], PRESS_CAP - used)).catch(() => ({ ok: false as const, message: 'Could not start the agent.' }));
       if (!s.ok) { say(s.message); why = 'error'; break; }
-      say(`Round ${round}: agent started with up to ${s.cap} credits. Watch its live activity below. Keep this screen open.`);
+      say(`Round ${round}: agent started with up to ${s.cap} credits.${weak.length ? ` Looking again at: ${weak.join(', ')}.` : ''} Watch its live activity below. Keep this screen open.`);
       since.current = '';
       setLive((x) => [...x, { id: `round-${round}-${Date.now()}`, at: '', who: 'main', kind: 'plan', text: `Round ${round} started` }]);
       let st: AgentStatus | null = null;
@@ -98,7 +102,7 @@ export function Deep() {
       say(`Round ${round}: ${fresh_.length} new, ${shown} to check. Left out: ${hidden} not requests, ${old} older than 7 days, ${dup} already saved.${unknown ? ` ${unknown} with no date found.` : ''}`);
       if (st.state === 'failed') { why = 'error'; break; }
       if (fresh_.length === 0) { why = 'nothing new'; break; }
-      if (st.state === 'stopped') { why = 'cap'; break; }
+      if (st.state === 'stopped' && !all) { why = 'cap'; break; } // an all-niches round that hit its cap still goes on to the next round
       if (PRESS_CAP - used < MIN_CAP) { why = 'press cap'; break; }
       if (round === rounds) why = all ? 'one job' : 'rounds';
     }
@@ -108,9 +112,9 @@ export function Deep() {
       'press cap': `Stopped: this press used about ${used} credits. Press Continue to spend more.`,
       rounds: `Stopped after ${MAX_ROUNDS} rounds. Press Continue if you want more.`,
       error: 'Stopped because of the problem above.',
-      'one job': 'Done: the all-niches job finished.',
+      'one job': `Done: the all-niches job finished its ${ALL_ROUNDS} rounds.`,
+      enough: `Done: every niche has ${WEAK} or more results.`,
     };
-    if (all) end.cap = 'Done: the all-niches job stopped at its credit cap.';
     say(`${end[why] ?? 'Done.'} About ${used} credits used.`);
     if (all) {
       say(`Tally: ${used} credits, ${kept} requests kept to check, ${kept ? `${Math.round(used / kept)} credits per kept request` : 'no kept requests'}.`);
@@ -130,7 +134,7 @@ export function Deep() {
       <p>
         <input value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="need a plumber" />{' '}
         <button disabled={busy || !ask.trim()} onClick={() => press(true)}>Agent search</button>{' '}
-        <button disabled={busy} onClick={() => press(true, 'all')}>All niches, Port Harcourt (up to {ALL_CAP} credits)</button>{' '}
+        <button disabled={busy} onClick={() => press(true, 'all')}>All niches, Port Harcourt (up to {ALL_ROUNDS} rounds, {ALL_CAP} credits each)</button>{' '}
         {more && <button disabled={busy} onClick={() => press(false)}>Continue</button>}
       </p>
       {working && <p><strong>{working}</strong></p>}

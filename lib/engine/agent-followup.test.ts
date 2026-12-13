@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildFollowUpBrief } from './agent-followup';
+
+const NOW = new Date('2026-12-13T12:00:00Z');
+const niches = [
+  { name: 'Fashion', text: 'Tailors, outfits, shoes and bags that people ask for.' },
+  { name: 'Events', text: 'Venues, caterers, photographers, decorators and MCs.' },
+];
+
+test('the follow-up brief names only the niches it is given and asks for more searches in Pidgin', () => {
+  const b = buildFollowUpBrief({ niches, now: NOW, days: 7, skip: [], credits: 400 });
+  assert.match(b, /- Fashion:/);
+  assert.match(b, /- Events:/);
+  assert.doesNotMatch(b, /- Cars:/);
+  assert.match(b, /at least 4 differently worded searches/);
+  assert.match(b, /Pidgin/);
+  assert.match(b, /site:/);
+  assert.match(b, /about 400 credits/);
+  assert.match(b, /2026-12-06/);
+  assert.match(b, /the niche, exactly as named/);
+  assert.match(b, /Never log in/);
+  assert.doesNotMatch(b, /ALREADY FOUND/);
+  assert.ok(b.length < 6_000, `brief is ${b.length} characters`);
+});
+
+test('the follow-up brief lists links already found but stays under the prompt limit', () => {
+  const skip = Array.from({ length: 400 }, (_, i) => `https://example.com/post/${i}-${'x'.repeat(40)}`);
+  const b = buildFollowUpBrief({ niches, now: NOW, days: 7, skip, credits: 400 });
+  assert.match(b, /ALREADY FOUND/);
+  assert.match(b, /post\/0-/);
+  assert.ok(b.length < 10_000);
+});

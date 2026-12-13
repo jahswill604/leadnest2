@@ -9,6 +9,7 @@ import { screenLead } from '@/lib/engine/check-intent';
 import { dateFromPage } from '@/lib/engine/page-read';
 import { thingFromAsk } from '@/lib/engine/ask-phrase';
 import { buildBrief, buildAllNichesBrief, roundCap, startAgent, agentPoll, type AgentItem, type Poll } from '@/lib/engine/agent';
+import { buildFollowUpBrief } from '@/lib/engine/agent-followup';
 import { PRESS_CAP, MIN_CAP, ALL_CAP } from '@/lib/engine/agent-limits';
 import { NICHES } from '@/lib/site';
 import type { Found } from './everywhere-actions';
@@ -37,14 +38,20 @@ export async function startDeepAction(ask: string, skip: string[], pressLeft: nu
   }
 }
 
-/** One agent job for Port Harcourt that covers every niche, with a small credit cap. Test page only: nothing is saved. */
-export async function startAllNichesAction(skip: string[], pressLeft: number): Promise<StartResult> {
+/** One agent round for Port Harcourt. With no `only`, it covers every niche (round 1). With `only` (082f), it is a follow-up round on just those niches.
+ *  Test page only: nothing is saved. */
+export async function startAllNichesAction(skip: string[], pressLeft: number, only: string[] = []): Promise<StartResult> {
   await requireAdmin();
   try {
     const cap = roundCap(await creditsLeft('social'), Math.min(Math.max(0, Number(pressLeft) || 0), PRESS_CAP), ALL_CAP);
     if (cap < MIN_CAP) return { ok: false, message: `Only ${cap} credits are left for this. Add credits on the admin page (they last for today only) and press again.` };
     const links = (Array.isArray(skip) ? skip : []).filter((u) => typeof u === 'string').map((u) => u.slice(0, 300)).slice(0, 300);
-    const brief = buildAllNichesBrief({ niches: NICHES.map((n) => ({ name: n.name, text: n.text })), now: new Date(), days: DAYS, skip: links, credits: cap });
+    const want = new Set((Array.isArray(only) ? only : []).filter((n) => typeof n === 'string'));
+    const picked = NICHES.filter((n) => want.has(n.name)).map((n) => ({ name: n.name, text: n.text }));
+    const args = { now: new Date(), days: DAYS, skip: links, credits: cap };
+    const brief = picked.length
+      ? buildFollowUpBrief({ ...args, niches: picked })
+      : buildAllNichesBrief({ ...args, niches: NICHES.map((n) => ({ name: n.name, text: n.text })) });
     const { id } = await startAgent(brief, cap);
     return { ok: true, jobId: id, cap };
   } catch (e) {
