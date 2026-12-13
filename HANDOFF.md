@@ -1,8 +1,9 @@
 # LeadNest handoff (index and current state)
 
-Updated 2026-12-13 after feature 076 part 2. The newest complete handoff is `docs/handoffs/LeadNest_Handoff49.md`. Read it first. Details per feature are in `docs/features/`.
+Updated 2026-12-13 after feature 079a. The newest handoff is `docs/handoffs/LeadNest_Handoff50.md` (its second half is in `LeadNest_Handoff49.md`). Read it first. Details per feature are in `docs/features/`.
 
 ## Latest
+- 079a: review screen `/admin/searches` (Manual/Automatic switch, approve or reject proposed searches, blacklist list with Unblacklist). On branch `076-window-7days`, not type checked or live. Note `079a-review-screen.md`.
 - 076 part 2: daily add of 5 new searches (one ask phrase plus one place, 5 different states a day, no repeats, blacklisted ones never come back). New rows wait as `proposed` while `engine_control.new_searches_auto` is false. Built on branch `076-window-7days`, not yet type checked or live. Switch `DAILY_ENABLED` in `lib/engine/switches.ts`. Note `076b-daily-add.md`.
 - 076 part 1: only the 21 winning searches remain (18 X, 3 Instagram), plus 2 engine cursor rows and 124 website rows. Backup in table `sources_backup_20261213`. Automatic search generators are off (`AUTO_TOPUP=false`). Note `076-winners-only.md`.
 - 075: the 508 fix. The app no longer calls itself; a Supabase minute timer (`engine_tick`, pg_cron) runs one step a minute while a research is open. Note `075-engine-minute-timer.md`.
@@ -11,9 +12,9 @@ Updated 2026-12-13 after feature 076 part 2. The newest complete handoff is `doc
 
 ## Next steps
 1. Coding agent: run `npm test` and `tsc`, publish branch `076-window-7days`, then check 5 `origin='daily'` rows appear after a heartbeat.
-2. Review screen with the manual/automatic switch (approve or reject proposed searches).
+2. Check `/admin/searches` live (approve, reject, switch, unblacklist).
 3. Run on all 5 platforms with the 1 week window; a real lead on any platform makes a winner, none on all 5 blacklists it (flag, not delete); winners run once a day (077, 078).
-4. Website and forum searches (080). Delete the old engines after checking nothing needs them.
+4. Website and forum searches (080). Delete the old engines after the owner checks nothing needs them.
 5. Lead detail and Save, Saved page, in-app then email alerts, more sources.
 
 ## What the project is
