@@ -25,7 +25,7 @@ export function Everywhere() {
   return (
     <section className="container">
       <h2>Search everywhere</h2>
-      <p>7 sources, last 7 days. Nothing is saved. Each search costs credits.</p>
+      <p>7 sources, last 7 days. Nothing is saved. Posts with no date are opened to read the real date (1 credit each, up to 8 per source). Keep this screen open.</p>
       <p>
         <input value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="need a plumber" />{' '}
         <button disabled={!!busy || !ask.trim()} onClick={() => { setDone([]); run(SOURCES); }}>Search everywhere</button>

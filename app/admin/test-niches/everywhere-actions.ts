@@ -7,14 +7,15 @@ import { creditsLeft, recordCredits } from '@/lib/engine/budget';
 import { parseXPost } from '@/lib/engine/social';
 import { buildLead } from '@/lib/engine/lead';
 import { screenLead } from '@/lib/engine/check-intent';
+import { pageDate } from '@/lib/engine/page-date';
 
-// Feature 081d. Test page only: nothing is saved, and the main research keeps its own age rule.
+// Features 081d and 081e. Test page only: nothing is saved, and the main research keeps its own age rule.
 const SITES: Record<string, string> = {
   TikTok: 'site:tiktok.com', Instagram: 'site:instagram.com', Reddit: 'site:reddit.com', Facebook: 'site:facebook.com',
   'Forums and Q&A': '(site:nairaland.com OR site:quora.com)', 'Other websites': '',
 };
 const WEEK = 7 * 86_400_000;
-const MAX_OPEN = 4; // pages opened per source to find a date
+const MAX_OPEN = 8; // pages opened per source to find a date (one search returns at most 8)
 
 export type Found = { url: string; text: string; verdict: string };
 export type SourceResult = { ok: boolean; message: string; rows: Found[] };
@@ -33,18 +34,14 @@ function dateFromUrl(url: string): number | null {
   return Number(id / BigInt(8388608)) + 1314220021721;
 }
 
-async function dateFromPage(url: string): Promise<number | null> {
+// Opens the page (1 credit) and reads its date from the page details, then from the first lines of its text.
+async function dateFromPage(url: string, now: number): Promise<{ at: number; how: 'details' | 'text' } | null> {
   try {
-    const res = await post('/v2/scrape', { url, formats: ['markdown'], onlyMainContent: true });
+    const res = await post('/v2/scrape', { url, formats: ['markdown'], onlyMainContent: false });
     if (!res.ok) return null;
     await recordCredits('social', 1);
-    const json = (await res.json()) as { data?: { metadata?: Record<string, unknown> } };
-    const m = json.data?.metadata ?? {};
-    for (const k of ['publishedTime', 'article:published_time', 'datePublished', 'og:published_time']) {
-      const t = Date.parse(String(m[k] ?? ''));
-      if (!Number.isNaN(t)) return t;
-    }
-    return null;
+    const json = (await res.json()) as { data?: { markdown?: string; metadata?: Record<string, unknown> } };
+    return pageDate(json.data?.metadata ?? {}, json.data?.markdown ?? '', now);
   } catch {
     return null;
   }
@@ -86,29 +83,38 @@ export async function searchSourceAction(source: string, ask: string): Promise<S
     const { data, error } = await createAdminSupabase().from('leads').select('source_url').in('source_url', posts.map((p) => p.url));
     if (error) throw new Error(error.message);
     const have = new Set((data ?? []).map((x) => x.source_url as string));
-    let dup = 0, old = 0, hidden = 0, opened = 0;
+    let dup = 0, old = 0, hidden = 0, opened = 0, dated = 0, unknown = 0;
     for (const p of posts) {
       if (have.has(p.url)) { dup += 1; continue; }
       if (!musts.some((m) => norm(p.text).includes(norm(m)))) { hidden += 1; continue; }
       let at: number | null = p.created_at ? Date.parse(p.created_at) : dateFromUrl(p.url);
+      let how = at ? (p.created_at ? 'post date' : 'link date') : '';
       if (at && now.getTime() - at > WEEK) { old += 1; continue; }
       // Age is checked here (7 days), so the request rules are run as if the post is new.
       const parsed = parseXPost({ ...p, created_at: now.toISOString() }, now, { anyCity: true });
       const lead = await screenLead(parsed.ok ? buildLead(parsed.lead, now) : null, { chooseCity: true });
       if (!lead) { hidden += 1; continue; }
+      // No date yet: open the page and read the real date from it.
       if (!at && opened < MAX_OPEN) {
         opened += 1;
         credits += 1;
-        at = await dateFromPage(p.url);
-        if (at && now.getTime() - at > WEEK) { old += 1; continue; }
+        const found = await dateFromPage(p.url, now.getTime());
+        if (found) {
+          dated += 1;
+          at = found.at;
+          how = 'page date';
+          if (now.getTime() - at > WEEK) { old += 1; continue; }
+        }
       }
+      if (!at) unknown += 1;
       rows.push({
         url: p.url,
         verdict: `${lead.intent_status === 'clear' ? 'Looks like a request' : 'Unclear'} (${lead.city})`,
-        text: `${at ? new Date(at).toISOString().slice(0, 10) : 'date unknown'}: ${p.text.slice(0, 250)}`,
+        text: `${at ? `${new Date(at).toISOString().slice(0, 10)} (${how})` : 'date unknown'}: ${p.text.slice(0, 250)}`,
       });
     }
-    return { ok: true, rows, message: `${posts.length} found, ${rows.length} to check. Left out: ${hidden} not requests, ${old} older than 7 days, ${dup} already saved. About ${credits} credits.` };
+    const pages = opened ? ` Opened ${opened} pages, found a date on ${dated}${unknown ? `; ${unknown} still unknown (page hidden or no date on it)` : ''}.` : '';
+    return { ok: true, rows, message: `${posts.length} found, ${rows.length} to check. Left out: ${hidden} not requests, ${old} older than 7 days, ${dup} already saved.${pages} About ${credits} credits.` };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : 'The search failed.', rows };
   }
