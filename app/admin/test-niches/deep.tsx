@@ -53,13 +53,13 @@ export function Deep() {
     let why = '';
     for (let round = 1; round <= rounds; round++) {
       // 082f: later all-niches rounds look again only at the niches that gave few or no results.
-      // 082k: all-niches rounds: 1 = open search on every niche, 2 = every niche on every site except Facebook, 3+ = the thin niches again.
-      const phase: 'open' | 'other' = all && round === 2 ? 'other' : 'open';
+      // 082l: all-niches rounds: 1 = open search on every niche, 2 = sweep of every kind of place (Facebook included, nothing left out), 3+ = the thin niches again.
+      const phase: 'open' | 'sweep' = all && round === 2 ? 'sweep' : 'open';
       const weak = all && round > 2 ? NICHES.filter((n) => (gotBy[n.name] ?? 0) < WEAK).map((n) => n.name) : [];
       if (all && round > 2 && weak.length === 0) { why = 'enough'; break; }
       const s = await (all ? startAllNichesAction([...seen.current], PRESS_CAP - used, weak, phase) : startDeepAction(ask, [...seen.current], PRESS_CAP - used)).catch(() => ({ ok: false as const, message: 'Could not start the agent.' }));
       if (!s.ok) { say(s.message); why = 'error'; break; }
-      say(`Round ${round}: agent started with up to ${s.cap} credits.${s.note ? ` ${s.note}` : ''}${phase === 'other' ? ' Searching every site except Facebook.' : ''}${weak.length ? ` Looking again at: ${weak.join(', ')}.` : ''} Watch its live activity below. Keep this screen open.`);
+      say(`Round ${round}: agent started with up to ${s.cap} credits.${s.note ? ` ${s.note}` : ''}${phase === 'sweep' ? ' Sweeping every kind of place one by one, Facebook and all other sites.' : ''}${weak.length ? ` Looking again at: ${weak.join(', ')}.` : ''} Watch its live activity below. Keep this screen open.`);
       since.current = '';
       setLive((x) => [...x, { id: `round-${round}-${Date.now()}`, at: '', who: 'main', kind: 'plan', text: `Round ${round} started` }]);
       let st: AgentStatus | null = null;

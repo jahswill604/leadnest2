@@ -9,7 +9,7 @@ import { screenLead } from '@/lib/engine/check-intent';
 import { dateFromPage } from '@/lib/engine/page-read';
 import { thingFromAsk } from '@/lib/engine/ask-phrase';
 import { roundCap, startAgent, agentPoll, type AgentItem, type Poll } from '@/lib/engine/agent';
-import { buildOpenBrief, buildOpenAllBrief, buildOtherSitesBrief } from '@/lib/engine/agent-open';
+import { buildOpenBrief, buildOpenAllBrief, buildSweepBrief } from '@/lib/engine/agent-open';
 import { buildFollowUpBrief } from '@/lib/engine/agent-followup';
 import { PRESS_CAP, MIN_CAP, ALL_CAP } from '@/lib/engine/agent-limits';
 import { NICHES } from '@/lib/site';
@@ -44,9 +44,9 @@ export async function startDeepAction(ask: string, skip: string[], pressLeft: nu
   }
 }
 
-/** One agent round for Port Harcourt. With no `only`, it covers every niche (round 1, or round 2 with phase 'other'). With `only` (082f), it is a follow-up round on just those niches.
+/** One agent round for Port Harcourt. With no `only`, it covers every niche (round 1, or round 2 with phase 'sweep'). With `only` (082f), it is a follow-up round on just those niches.
  *  Test page only: nothing is saved. */
-export async function startAllNichesAction(skip: string[], pressLeft: number, only: string[] = [], phase: 'open' | 'other' = 'open'): Promise<StartResult> {
+export async function startAllNichesAction(skip: string[], pressLeft: number, only: string[] = [], phase: 'open' | 'sweep' = 'open'): Promise<StartResult> {
   await requireAdmin();
   try {
     const cap = roundCap(NO_DAILY_LIMIT, Math.min(Math.max(0, Number(pressLeft) || 0), PRESS_CAP), ALL_CAP);
@@ -59,8 +59,8 @@ export async function startAllNichesAction(skip: string[], pressLeft: number, on
     // 082k: round 1 is the open search; round 2 (phase 'other') repeats every niche on every site except Facebook; later rounds go back to the thin niches.
     const brief = picked.length
       ? buildFollowUpBrief({ ...args, niches: picked })
-      : phase === 'other'
-        ? buildOtherSitesBrief({ ...args, niches: all })
+      : phase === 'sweep'
+        ? buildSweepBrief({ ...args, niches: all })
         : buildOpenAllBrief({ ...args, niches: all });
     const { id, cap: sent, note } = await startAgent(brief, cap);
     return { ok: true, jobId: id, cap: sent, note };

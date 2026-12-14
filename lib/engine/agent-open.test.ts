@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildOpenBrief, buildOpenAllBrief, buildOtherSitesBrief } from './agent-open';
+import { buildOpenBrief, buildOpenAllBrief, buildSweepBrief } from './agent-open';
 
 const NOW = new Date('2026-12-13T12:00:00Z');
 const niches = [
@@ -14,7 +14,7 @@ test('the open all-niches brief goes wide: no site list, no site: searches, no p
   assert.match(b, /- Fashion:/);
   assert.match(b, /Go wide, then deep/);
   assert.match(b, /LinkedIn/);
-  assert.match(b, /including ones not named here/);
+  assert.match(b, /not only the ones named here/);
   assert.match(b, /about 400 credits/);
   assert.match(b, /2026-12-06/);
   assert.match(b, /Port Harcourt/);
@@ -49,29 +49,49 @@ test('082j: the open brief tells the agent not to search with dates, to keep und
   assert.ok(withSkip.length < 10_000, `brief with a full skip list is ${withSkip.length} characters`);
 });
 
-test('082k: the open brief asks for complete coverage of many platforms and no single site dominating', () => {
+test('082k: the open brief asks for complete coverage of many platforms and not stopping at Facebook', () => {
   const b = buildOpenAllBrief({ niches, now: NOW, days: 7, skip: [], credits: 800 });
   for (const w of ['COVERAGE', 'Instagram', 'TikTok', 'YouTube', 'LinkedIn', 'Reddit', 'Nairaland', 'Quora', 'Telegram', 'Jiji', 'Google Maps']) assert.match(b, new RegExp(w));
-  assert.match(b, /No single site should give you most of your results/);
+  assert.match(b, /do not stop at Facebook/);
   assert.doesNotMatch(b, /site:/);
 });
 
-test('082k: the other-sites brief leaves Facebook out, keeps the other platforms and stays under the prompt limit', () => {
+test('082l: the sweep brief leaves nothing out, includes Facebook and all other platforms, and stays under the prompt limit', () => {
   const skip = Array.from({ length: 400 }, (_, i) => `https://www.facebook.com/groups/1234567890/posts/${i}${'9'.repeat(14)}/`);
-  const b = buildOtherSitesBrief({ niches, now: NOW, days: 7, skip, credits: 800 });
-  assert.match(b, /FACEBOOK IS ALREADY COVERED/);
-  assert.match(b, /Do NOT return any link from facebook\.com or fb\.com/);
-  assert.match(b, /Search the whole public internet except Facebook/);
-  assert.doesNotMatch(b, /Facebook posts, groups/);
-  assert.doesNotMatch(b, /No single site should give you most/);
-  for (const w of ['Instagram', 'TikTok', 'YouTube', 'LinkedIn', 'Reddit', 'Nairaland', 'Quora', 'Telegram', 'Jiji', 'Google Maps']) assert.match(b, new RegExp(w));
-  assert.match(b, /say in your message which sites you tried/);
+  const b = buildSweepBrief({ niches, now: NOW, days: 7, skip, credits: 800 });
+  assert.match(b, /THIS IS A SWEEP/);
+  assert.match(b, /Facebook included/);
+  assert.match(b, /Facebook posts, groups, pages, comments and Marketplace/);
+  assert.doesNotMatch(b, /ALREADY COVERED/);
+  assert.doesNotMatch(b, /Do NOT return any link/);
+  assert.doesNotMatch(b, /except Facebook/);
+  for (const w of ['Instagram', 'TikTok', 'YouTube', 'LinkedIn', 'Threads', 'Reddit', 'Nairaland', 'Quora', 'Telegram', 'Jiji', 'PropertyPro', 'Jobberman', 'Linda Ikeji', 'Google Maps', 'any other website']) assert.match(b, new RegExp(w));
   assert.match(b, /- Real estate:/);
   assert.ok(b.length < 10_000, `brief is ${b.length} characters`);
 });
 
+test('082l: every brief (open, one thing, follow-up) names Facebook and the other platforms and excludes nothing', () => {
+  const all = buildOpenAllBrief({ niches, now: NOW, days: 7, skip: [], credits: 800 });
+  const one = buildOpenBrief({ thing: 'a plumber', now: NOW, days: 7, skip: [] });
+  for (const b of [all, one]) {
+    assert.match(b, /Facebook posts, groups, pages, comments and Marketplace/);
+    assert.match(b, /nothing left out/);
+    assert.match(b, /Nairaland/);
+    assert.doesNotMatch(b, /except Facebook|ALREADY COVERED/);
+  }
+});
+
 test('082k: the normal open brief still covers Facebook and the other platforms', () => {
   const b = buildOpenAllBrief({ niches, now: NOW, days: 7, skip: [], credits: 800 });
-  assert.match(b, /Facebook posts, groups, pages and Marketplace/);
-  assert.match(b, /Search the whole public internet:/);
+  assert.match(b, /Facebook posts, groups, pages, comments and Marketplace/);
+  assert.match(b, /Search the whole public internet, with nothing left out/);
+});
+
+test('082l: with the real nine niches and a full skip list, every all-niches brief is under the 10,000 character prompt limit', async () => {
+  const { NICHES } = await import('./../site');
+  const { buildFollowUpBrief } = await import('./agent-followup');
+  const real = NICHES.map((n) => ({ name: n.name, text: n.text }));
+  const skip = Array.from({ length: 400 }, (_, i) => `https://www.facebook.com/groups/1234567890/posts/${i}${'9'.repeat(14)}/`);
+  const a = { niches: real, now: NOW, days: 7, skip, credits: 800 };
+  for (const b of [buildOpenAllBrief(a), buildSweepBrief(a), buildFollowUpBrief(a)]) assert.ok(b.length < 10_000, `brief is ${b.length} characters`);
 });

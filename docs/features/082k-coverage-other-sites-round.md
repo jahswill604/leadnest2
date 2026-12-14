@@ -1,5 +1,7 @@
 # 082k. Coverage of many platforms: an "every site except Facebook" round
 
+> 082l (later): the "except Facebook" round was removed. See `082l-nothing-excluded.md`.
+
 Owner: the agent searched only Facebook groups; it should search all websites and social platforms and miss no place where a good lead can be.
 
 Chat tests with the app's own all-niches prompt on Firecrawl's agent (14 December 2026):
