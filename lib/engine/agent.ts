@@ -32,7 +32,7 @@ export const AGENT_SCHEMA = {
           quote: { type: 'string', description: 'The exact words of the person asking, copied from the page' },
           platform: { type: 'string', description: 'X, Facebook, Instagram, TikTok, Reddit, Nairaland, Quora, forum or website' },
           posted_at: { type: 'string', description: 'Date posted as YYYY-MM-DD, or an empty string if you could not confirm it on the page' },
-          niche: { type: 'string', description: 'Which niche the request belongs to, exactly as named in the task (empty if only one thing was asked for)' },
+          niche: { type: 'string', description: 'Which niche the request belongs to, exactly as named in the task, or "Other: <short name>" for a request outside the listed niches (empty if only one thing was asked for)' },
         },
         required: ['url', 'quote', 'posted_at'],
       },

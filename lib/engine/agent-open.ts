@@ -4,10 +4,14 @@
 // 082k: a coverage checklist of platform kinds and a rule that no one site may dominate.
 // 082l: NOTHING is excluded in any round (Facebook included). The checklist is much longer (more platforms and Nigerian sites), and round 2 is a SWEEP brief that goes
 // through the kinds of places one by one, Facebook and every other site, so the other platforms are really searched too.
+// 082m: the app's own niches come FIRST in every multi-niche brief; other niches are allowed only after, tagged "Other: <what>", with at most about a quarter of the credits.
 // Pure text, so it can be tested.
 
-const SKIP_CHARS = 1800; // room in the 10,000 character prompt for links already found
+import { NICHES } from '../site';
+
+const LIMIT = 9_900; // the prompt may hold 10,000 characters; the links already found fill whatever room the rest leaves (082m)
 const PLACES = 'Port Harcourt, PH, Portharcourt, Rumuola, Rumuokoro, Trans-Amadi, GRA, Old GRA, Eleme, Obio-Akpor, Diobu, Woji, Peter Odili, Ada George, Choba, Elelenwo, D-Line, Aba Road';
+const NICHE_NAMES = NICHES.map((n) => n.name).join(', ');
 const day = (t: number) => new Date(t).toISOString().slice(0, 10);
 
 export const CONTEXT = 'CONTEXT: LeadNest is a service that finds fresh buying requests from real people in Port Harcourt and sends them to local businesses that can serve them. A lead is a PERSON asking in public for something they want. Each lead is checked by a person and then passed to a business, so quality matters more than volume, but missing real requests is the worst result. You may use every tool you have (web search, opening pages, browsing, reading comments).';
@@ -22,7 +26,7 @@ export const freshness = (now: Date, days: number) =>
   `TODAY: ${day(now.getTime())}. FRESHNESS RULE: only posts made on or after ${day(now.getTime() - days * 86_400_000)} (the last ${days} days). If you cannot confirm the date on the page itself, return posted_at as an empty string. Never guess a date. A post whose date you cannot confirm is still a valid lead: return it with posted_at empty and let the app check the date. Only leave out posts you can see are older than the freshness rule.`;
 
 export const forEach = (withNiche: boolean) =>
-  `FOR EACH REQUEST RETURN: the direct link to that exact post, comment or thread (never a homepage); the exact words of the person asking, copied from the page; the platform or site it was on; ${withNiche ? 'the niche, exactly as named in the list above; ' : ''}the date posted, only if confirmed on the page. Do not make up links, quotes or dates.`;
+  `FOR EACH REQUEST RETURN: the direct link to that exact post, comment or thread (never a homepage); the exact words of the person asking, copied from the page; the platform or site it was on; ${withNiche ? 'the niche, exactly as named in the list above (or "Other: <what it is>" for a request outside the list); ' : ''}the date posted, only if confirmed on the page. Do not make up links, quotes or dates.`;
 
 const KINDS = [
   'X (Twitter), including replies and quote posts',
@@ -48,19 +52,32 @@ const KINDS = [
   'any other website, app page or public feed you can think of where a person in Port Harcourt would post what they need',
 ];
 
+/** Same good-lead examples for every all-niches brief: they mix the app's niches so no single word (like "plumber") leads the search (082m). */
+export const GOOD_ALL = 'WHAT A GOOD LEAD LOOKS LIKE (examples of the style, not to copy; they come from different niches): "Abeg I need a 2 bedroom flat for rent, Rumuokoro, PH"; "Who sells a good used Toyota Camry in Port Harcourt, how much?"; "Where can I get a fairly used iPhone 13 in PH?"; "Please who knows a good plumber around Rumuola?"; "I need a caterer and a decorator for a wedding in Port Harcourt"; "Who fit make aso ebi for 20 people, PH?"; "Looking for a driver, Port Harcourt"; a comment under a seller\'s post asking "how much?" or "where are you located in PH?"; a forum thread titled "Looking for a caterer in Port Harcourt". For Jobs and hiring, a lead is a person looking to hire a worker (for example "I need a driver" or "who knows a good house help?").';
+
+/** Niches first (082m): the listed niches are the job. Other niches are only a second step, tagged "Other: ...". `extras` is false for follow-up rounds on thin niches. */
+export const nicheFirst = (extras: boolean) =>
+  `PRIORITY: THE NICHES LISTED ABOVE COME FIRST. They are LeadNest's own niches and they are the job. Words like "plumber", "tailor", "flat" or "generator" are only examples inside a niche: always work and tag by the niche name from the list. First give EVERY listed niche real attention, with several differently worded searches each, on many sites. ${extras ? 'Only after that, and with at most about a quarter of your credits, you may also look for requests that fit none of the listed niches (for example tutors, movers, salons, lawyers, repairs of other kinds, anything else a person in Port Harcourt asks to buy or hire). For those, set the niche to "Other: " followed by a short name of what it is (for example "Other: tutor"). Never let them take effort away from the listed niches.' : 'Do not return requests outside the listed niches.'}`;
+
 /** The open search instruction. `budget` is one sentence about how to use the credits. Nothing is ever left out (082l): every platform and site is searched, Facebook included. */
 export const goWide = (budget: string) => {
   const kinds = KINDS.join('; ');
   return `HOW TO WORK: Go wide, then deep, and be complete. Search the whole public internet, with nothing left out: every platform and site where people post or ask for things, Facebook and every other social platform included, and also websites, forums, blogs and apps you think of yourself, except private or login-only pages. Think hard about where a customer for each niche would actually post or ask, and search those places too, not only the ones named here. Choose your own search words and change them whenever a search dries up. First plan the many different ways a real customer would ask (synonyms, the problem they would describe, Nigerian English and Pidgin, spelling variations, questions such as "who knows", "where can I get", "abeg who fit", "any recommendation", "how much") and the places they would name (${PLACES}). Then run many searches, open the posts and pages, read the replies and comments, and follow links to related threads. COVERAGE: before you finish, make sure you have really searched each of these kinds of places for the niches, and any others you can think of: ${kinds}. Give every kind a fair try. Facebook may give you the most results and that is fine, keep every result; but do not stop at Facebook: also search every other kind of place, and keep going on each until you have found requests there or have clearly checked that it has none. Do not stop after the first batch of results. Prefer the newest posts. Do not put dates or month names in your search words (for example "December 2026" or "On Dec 12"): search engines match the words on a page, not its date, so such searches find nothing. Judge the date after you open a post, and do not spend effort hunting for dates. Do not stop early: an empty answer is almost always wrong, because people post requests like these in Port Harcourt every day. If your first searches find nothing, change the wording and the sites and keep going until you have used most of your credits. ${budget}`;
 };
 
-export const alreadyFound = (urls: string[]): string => {
+export const alreadyFound = (urls: string[], room = 1800): string => {
   let skip = '';
   for (const u of urls) {
-    if (skip.length + u.length + 1 > SKIP_CHARS) break;
+    if (skip.length + u.length + 1 > room - 45) break;
     skip += `${u}\n`;
   }
   return skip ? `ALREADY FOUND, DO NOT RETURN AGAIN:\n${skip}` : '';
+};
+
+/** Joins the parts of a brief and adds as many already-found links as still fit under the prompt limit. */
+export const assemble = (parts: (string | false | undefined)[], skip: string[]): string => {
+  const body = parts.filter(Boolean).join('\n\n');
+  return [body, alreadyFound(skip, LIMIT - body.length - 2)].filter(Boolean).join('\n\n');
 };
 
 export const nicheList = (niches: { name: string; text: string }[]) => niches.map((n) => `- ${n.name}: ${n.text}`).join('\n');
@@ -68,9 +85,10 @@ export const nicheList = (niches: { name: string; text: string }[]) => niches.ma
 /** One thing (the Agent search box). */
 export function buildOpenBrief(opts: { thing: string; now: Date; days: number; skip: string[] }): string {
   const { thing, now, days } = opts;
-  return [
+  return assemble([
     `TASK: Find real people in Port Harcourt, Rivers State, Nigeria who are publicly asking for: ${thing}. These are people who WANT to buy, rent or hire it (potential customers), not people who sell or offer it.`,
     CONTEXT,
+    `LeadNest's own niches are: ${NICHE_NAMES}. If the thing fits one of them, also search the other ways people ask in that niche. Still return every request for the thing itself.`,
     freshness(now, days),
     `WHAT A GOOD LEAD LOOKS LIKE (examples of the style, not to copy): "Please who knows a good ${thing} around Rumuola?"; "Abeg I need ${thing}, PH"; "Where can I get ${thing} in Port Harcourt, how much?"; a comment under a seller's post asking "how much?" or "where are you located in PH?" about ${thing}; a forum thread titled "Looking for ${thing} in Port Harcourt".`,
     NOT_LEAD,
@@ -78,41 +96,40 @@ export function buildOpenBrief(opts: { thing: string; now: Date; days: number; s
     RETURN_ALL,
     forEach(false),
     SAFETY,
-    alreadyFound(opts.skip),
-  ].filter(Boolean).join('\n\n');
+  ], opts.skip);
 }
 
 /** Round 1 of the all-niches job: every niche, open search. */
 export function buildOpenAllBrief(opts: { niches: { name: string; text: string }[]; now: Date; days: number; skip: string[]; credits: number }): string {
   const { now, days } = opts;
-  return [
+  return assemble([
     `TASK: Find real people in Port Harcourt, Rivers State, Nigeria who are publicly asking to buy, rent or hire something in ANY of these niches. They are potential customers, not people who sell or offer it.\n${nicheList(opts.niches)}`,
     CONTEXT,
     freshness(now, days),
-    'WHAT A GOOD LEAD LOOKS LIKE (examples of the style, not to copy): "Please who knows a good plumber around Rumuola?"; "Abeg I need a 2 bedroom flat, PH"; "Where can I get a generator in Port Harcourt, how much?"; a comment under a seller\'s post asking "how much?" or "where are you located in PH?"; a forum thread titled "Looking for a caterer in Port Harcourt". For Jobs and hiring, a lead is a person looking to hire a worker (for example "I need a driver" or "who knows a good house help?").',
+    GOOD_ALL,
+    nicheFirst(true),
     NOT_LEAD,
     goWide(`You have about ${opts.credits} credits: use them. Spread them so every niche gets real attention (several differently worded searches each) and no single niche or site takes most of the effort.`),
     RETURN_ALL,
     forEach(true),
     SAFETY,
-    alreadyFound(opts.skip),
-  ].filter(Boolean).join('\n\n');
+  ], opts.skip);
 }
 
 /** Round 2 of the all-niches job (082l): a SWEEP. Every niche again, going through the kinds of places one by one. Nothing is left out: Facebook is included. */
 export function buildSweepBrief(opts: { niches: { name: string; text: string }[]; now: Date; days: number; skip: string[]; credits: number }): string {
   const { now, days } = opts;
-  return [
+  return assemble([
     `TASK: Find real people in Port Harcourt, Rivers State, Nigeria who are publicly asking to buy, rent or hire something in ANY of these niches. They are potential customers, not people who sell or offer it.\n${nicheList(opts.niches)}`,
     'THIS IS A SWEEP: a first search already ran. Now go through the coverage list below ONE KIND OF PLACE AT A TIME, Facebook included, and for each kind search all the niches (or the ones that fit that place). Give each kind of place real effort before you move on, and spend your credits across all of them. Facebook may give many results; keep them all, but the other places must be searched just as seriously.',
     CONTEXT,
     freshness(now, days),
-    'WHAT A GOOD LEAD LOOKS LIKE (examples of the style, not to copy): "Please who knows a good plumber around Rumuola?"; "Abeg I need a 2 bedroom flat, PH"; "Where can I get a generator in Port Harcourt, how much?"; a comment under a seller\'s post asking "how much?" or "where are you located in PH?"; a forum thread titled "Looking for a caterer in Port Harcourt". For Jobs and hiring, a lead is a person looking to hire a worker (for example "I need a driver" or "who knows a good house help?").',
+    GOOD_ALL,
+    nicheFirst(true),
     NOT_LEAD,
     goWide(`You have about ${opts.credits} credits: use them. Spread them so every kind of place and every niche gets real attention (several differently worded searches each) and no single niche or site takes most of the effort.`),
     `${RETURN_ALL} If a kind of place truly gives nothing, say in your message which kinds you tried and what each returned.`,
     forEach(true),
     SAFETY,
-    alreadyFound(opts.skip),
-  ].filter(Boolean).join('\n\n');
+  ], opts.skip);
 }

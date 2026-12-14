@@ -22,7 +22,7 @@ test('the follow-up brief names only the niches it is given, goes wide and asks 
   assert.match(b, /Never log in/);
   assert.doesNotMatch(b, /site:/);
   assert.doesNotMatch(b, /ALREADY FOUND/);
-  assert.ok(b.length < 6_500, `brief is ${b.length} characters`);
+  assert.ok(b.length < 7_500, `brief is ${b.length} characters`);
 });
 
 test('the follow-up brief lists links already found but stays under the prompt limit', () => {

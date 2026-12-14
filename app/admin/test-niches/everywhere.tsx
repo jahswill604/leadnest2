@@ -27,7 +27,7 @@ export function Everywhere() {
       <h2>Search everywhere</h2>
       <p>7 sources, last 7 days. Nothing is saved. Posts with no date are opened to read the real date (1 credit each, up to 8 per source). Keep this screen open.</p>
       <p>
-        <input value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="need a plumber" />{' '}
+        <input value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="for example: need a 2 bedroom flat" />{' '}
         <button disabled={!!busy || !ask.trim()} onClick={() => { setDone([]); run(SOURCES); }}>Search everywhere</button>
       </p>
       {busy && <p role="status">Searching {busy}…</p>}

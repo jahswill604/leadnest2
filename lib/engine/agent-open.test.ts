@@ -24,7 +24,7 @@ test('the open all-niches brief goes wide: no site list, no site: searches, no p
   assert.doesNotMatch(b, /WHERE TO LOOK/);
   assert.doesNotMatch(b, /PASS 1/);
   assert.doesNotMatch(b, /every one must be searched/);
-  assert.ok(b.length < 7_000, `brief is ${b.length} characters`);
+  assert.ok(b.length < 8_500, `brief is ${b.length} characters`);
 });
 
 test('the open single brief names the thing, goes wide and stays under the prompt limit with a long skip list', () => {
@@ -94,4 +94,27 @@ test('082l: with the real nine niches and a full skip list, every all-niches bri
   const skip = Array.from({ length: 400 }, (_, i) => `https://www.facebook.com/groups/1234567890/posts/${i}${'9'.repeat(14)}/`);
   const a = { niches: real, now: NOW, days: 7, skip, credits: 800 };
   for (const b of [buildOpenAllBrief(a), buildSweepBrief(a), buildFollowUpBrief(a)]) assert.ok(b.length < 10_000, `brief is ${b.length} characters`);
+});
+
+test('082m: every all-niches brief puts the app niches first, mixes the examples, and only the open and sweep briefs allow "Other" niches', async () => {
+  const { buildFollowUpBrief } = await import('./agent-followup');
+  const a = { niches, now: NOW, days: 7, skip: [], credits: 800 };
+  for (const b of [buildOpenAllBrief(a), buildSweepBrief(a)]) {
+    assert.match(b, /THE NICHES LISTED ABOVE COME FIRST/);
+    assert.match(b, /at most about a quarter of your credits/);
+    assert.match(b, /"Other: "/);
+    assert.match(b, /2 bedroom flat/);
+    assert.match(b, /Toyota Camry/);
+  }
+  const f = buildFollowUpBrief(a);
+  assert.match(f, /THE NICHES LISTED ABOVE COME FIRST/);
+  assert.match(f, /Do not return requests outside the listed niches/);
+  assert.doesNotMatch(f, /quarter of your credits/);
+});
+
+test('082m: the single-thing brief names the app niches', async () => {
+  const { NICHES } = await import('./../site');
+  const b = buildOpenBrief({ thing: 'a tutor', now: NOW, days: 7, skip: [] });
+  for (const n of NICHES) assert.match(b, new RegExp(n.name));
+  assert.match(b, /a tutor/);
 });
