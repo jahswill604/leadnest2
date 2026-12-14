@@ -1,17 +1,15 @@
-// Feature 082g. OPEN briefs for the Firecrawl agent. No per-platform rules: the agent is told to go wide across the whole public web and choose its own sites and words.
-// Port Harcourt, the freshness rule, what is not a lead, the return format and safety stay.
+// Feature 082g. OPEN briefs for the Firecrawl agent. No list of sites, no site: searches, no per-platform rules: the agent is told to go wide across the
+// whole public web and choose its own sites and words. Port Harcourt, the freshness rule, what is not a lead, the return format and safety stay.
 // 082j: the agent is told not to search with dates, to keep undated posts, and not to stop early on an empty answer.
 // 082k: a coverage checklist of platform kinds and a rule that no one site may dominate.
-// 082l: NOTHING is excluded in any round (Facebook included). Round 2 is a SWEEP brief.
-// 082m: the app's own niches come FIRST in every multi-niche brief; other niches only after, tagged "Other: <what>", at most about a quarter of the credits.
-// 082o: every all-niches round now has TWO STAGES: a fixed MUST-VISIT LIST first (about 60% of the credits), then the agent's own choice (about 40%).
-// Later rounds also get a short memory of the places visited in earlier rounds (collected by the screen from the live feed).
+// 082l: NOTHING is excluded in any round (Facebook included). The checklist is much longer (more platforms and Nigerian sites), and round 2 is a SWEEP brief that goes
+// through the kinds of places one by one, Facebook and every other site, so the other platforms are really searched too.
+// 082m: the app's own niches come FIRST in every multi-niche brief; other niches are allowed only after, tagged "Other: <what>", with at most about a quarter of the credits.
 // Pure text, so it can be tested.
 
 import { NICHES } from '../site';
 
 const LIMIT = 9_900; // the prompt may hold 10,000 characters; the links already found fill whatever room the rest leaves (082m)
-const MEMORY_KEEP = 400; // room kept free for already-found links when the earlier-rounds memory is added (082o)
 const PLACES = 'Port Harcourt, PH, Portharcourt, Rumuola, Rumuokoro, Trans-Amadi, GRA, Old GRA, Eleme, Obio-Akpor, Diobu, Woji, Peter Odili, Ada George, Choba, Elelenwo, D-Line, Aba Road';
 const NICHE_NAMES = NICHES.map((n) => n.name).join(', ');
 const day = (t: number) => new Date(t).toISOString().slice(0, 10);
@@ -54,51 +52,6 @@ const KINDS = [
   'any other website, app page or public feed you can think of where a person in Port Harcourt would post what they need',
 ];
 
-/** 082o: the fixed MUST-VISIT LIST the owner confirmed (14 Dec 2026). The agent goes through ALL of it first, in every round. */
-export const MUST_VISIT = {
-  social: ['X', 'Facebook', 'Instagram', 'TikTok', 'YouTube', 'LinkedIn', 'Threads', 'Reddit', 'public Telegram and WhatsApp pages'],
-  sites: ['Nairaland', 'Quora', 'Jiji', 'PropertyPro', 'Nigeria Property Centre', 'PrivateProperty', 'Jobberman', 'Vconnect', 'Google Maps', 'comment sections of Nigerian blogs such as Linda Ikeji and BellaNaija'],
-};
-const MUST_TEXT = `${MUST_VISIT.social.join(', ')}; ${MUST_VISIT.sites.join(', ')}`;
-
-/** 082o: used by the screen to check, from the live feed, which list places the agent really touched. One row per list place. */
-export const LIST_CHECKS: [string, RegExp][] = [
-  ['X', /twitter|x\.com|\bx\b/i],
-  ['Facebook', /facebook|fb\.com/i],
-  ['Instagram', /instagram/i],
-  ['TikTok', /tiktok/i],
-  ['YouTube', /youtube|youtu\.be/i],
-  ['LinkedIn', /linkedin/i],
-  ['Threads', /threads\.(net|com)|\bthreads\b/i],
-  ['Reddit', /reddit/i],
-  ['Telegram/WhatsApp', /telegram|t\.me|whatsapp/i],
-  ['Nairaland', /nairaland/i],
-  ['Quora', /quora/i],
-  ['Jiji', /jiji/i],
-  ['PropertyPro', /propertypro/i],
-  ['Nigeria Property Centre', /nigeriapropertycentre|property centre/i],
-  ['PrivateProperty', /privateproperty/i],
-  ['Jobberman', /jobberman/i],
-  ['Vconnect', /vconnect/i],
-  ['Google Maps', /google\.[a-z.]+\/maps|maps\.google|google maps/i],
-  ['Nigerian blogs', /lindaikeji|linda ikeji|bellanaija/i],
-];
-
-/** 082o: the two-stage instruction. 60% of the credits on the must-visit list, 40% on the agent's own choice. `extras` is true when other niches are allowed. */
-export const listFirst = (credits: number, extras: boolean) => {
-  const a = Math.round(credits * 0.6);
-  const b = Math.max(0, Math.round(credits) - a);
-  return `TWO STAGES, IN THIS ORDER. STAGE 1, MUST-VISIT LIST (about 60% of your credits, about ${a}): go through EVERY place on this list one by one, none skipped, and on each one search all the niches above with your REQUEST PLAN. A place that gives nothing still gets a real try (several differently worded searches) before you move on. THE LIST: ${MUST_TEXT}. STAGE 2, YOUR OWN CHOICE (about 40% of your credits, about ${b}): only after stage 1, decide freely: go deeper on list places that gave requests, and explore other places you think of. ${extras ? 'Requests outside the listed niches follow the same two stages. ' : ''}Never skip stage 1.`;
-};
-
-/** 082o: what earlier rounds already searched. Instruction first, items last, so the screen can cut the tail if the prompt is full. */
-export const earlierRounds = (visited: string[] = []) => {
-  const items = visited.map((v) => v.trim()).filter(Boolean);
-  return items.length
-    ? `ALREADY SEARCHED IN EARLIER ROUNDS (do not just repeat them): still go through the must-visit list, but on places that gave requests go deeper, and on places that gave nothing use different words, different niches' wording or different pages. Then explore new places. They were: ${items.join('; ')}`
-    : '';
-};
-
 /** Same good-lead examples for every all-niches brief: they mix the app's niches so no single word (like "plumber") leads the search (082m). */
 export const GOOD_ALL = 'WHAT A GOOD LEAD LOOKS LIKE (examples of the style, not to copy; they come from different niches): "Abeg I need a 2 bedroom flat for rent, Rumuokoro, PH"; "Who sells a good used Toyota Camry in PH, how much?"; "Where can I get a fairly used iPhone 13 in PH?"; "Please who knows a good plumber around Rumuola?"; "Who fit make aso ebi for 20 people, PH?"; a comment under a seller\'s post asking "how much?" or "where are you located in PH?"; a forum thread titled "Looking for a caterer in Port Harcourt". For Jobs and hiring, a lead is a person looking to hire a worker (for example "I need a driver" or "who knows a good house help?").';
 
@@ -121,21 +74,9 @@ export const alreadyFound = (urls: string[], room = 1800): string => {
   return skip ? `ALREADY FOUND, DO NOT RETURN AGAIN:\n${skip}` : '';
 };
 
-/** Cuts the earlier-rounds memory to the room left, dropping whole items from the tail (082o). Returns '' if too little room. */
-const fitMemory = (memory: string, room: number): string => {
-  if (!memory) return '';
-  if (memory.length <= room) return memory;
-  if (room < 200) return '';
-  const cut = memory.slice(0, room);
-  const i = cut.lastIndexOf('; ');
-  return i > 0 ? cut.slice(0, i) : '';
-};
-
-/** Joins the parts of a brief, adds the earlier-rounds memory if it fits (082o), then as many already-found links as still fit under the prompt limit. */
-export const assemble = (parts: (string | false | undefined)[], skip: string[], memory = ''): string => {
-  let body = parts.filter(Boolean).join('\n\n');
-  const mem = fitMemory(memory, LIMIT - MEMORY_KEEP - body.length - 2);
-  if (mem) body += `\n\n${mem}`;
+/** Joins the parts of a brief and adds as many already-found links as still fit under the prompt limit. */
+export const assemble = (parts: (string | false | undefined)[], skip: string[]): string => {
+  const body = parts.filter(Boolean).join('\n\n');
   return [body, alreadyFound(skip, LIMIT - body.length - 2)].filter(Boolean).join('\n\n');
 };
 
@@ -159,10 +100,8 @@ export function buildOpenBrief(opts: { thing: string; now: Date; days: number; s
   ], opts.skip);
 }
 
-type AllOpts = { niches: { name: string; text: string }[]; now: Date; days: number; skip: string[]; credits: number; visited?: string[] };
-
-/** Round 1 of the all-niches job: every niche. 082o: must-visit list first (60%), then free choice (40%). */
-export function buildOpenAllBrief(opts: AllOpts): string {
+/** Round 1 of the all-niches job: every niche, open search. */
+export function buildOpenAllBrief(opts: { niches: { name: string; text: string }[]; now: Date; days: number; skip: string[]; credits: number }): string {
   const { now, days } = opts;
   return assemble([
     `TASK: Find real people in Port Harcourt, Rivers State, Nigeria who are publicly asking to buy, rent or hire something in ANY of these niches. They are potential customers, not people who sell or offer it.\n${nicheList(opts.niches)}`,
@@ -170,30 +109,28 @@ export function buildOpenAllBrief(opts: AllOpts): string {
     freshness(now, days),
     GOOD_ALL,
     nicheFirst(true),
-    listFirst(opts.credits, true),
     NOT_LEAD,
     goWide(`You have about ${opts.credits} credits: use them. Spread them so every niche gets real attention (several differently worded searches each) and no single niche or site takes most of the effort.`),
     RETURN_ALL,
     forEach(true),
     SAFETY,
-  ], opts.skip, earlierRounds(opts.visited));
+  ], opts.skip);
 }
 
-/** Round 2 of the all-niches job (082l): a SWEEP of the kinds of places one by one, Facebook included. 082o: must-visit list first, then free choice. */
-export function buildSweepBrief(opts: AllOpts): string {
+/** Round 2 of the all-niches job (082l): a SWEEP. Every niche again, going through the kinds of places one by one. Nothing is left out: Facebook is included. */
+export function buildSweepBrief(opts: { niches: { name: string; text: string }[]; now: Date; days: number; skip: string[]; credits: number }): string {
   const { now, days } = opts;
   return assemble([
     `TASK: Find real people in Port Harcourt, Rivers State, Nigeria who are publicly asking to buy, rent or hire something in ANY of these niches. They are potential customers, not people who sell or offer it.\n${nicheList(opts.niches)}`,
-    'THIS IS A SWEEP: a first search already ran. Now go through the must-visit list and then the coverage list ONE KIND OF PLACE AT A TIME, Facebook included, searching all the niches (or the ones that fit that place) with your REQUEST PLAN. Give each kind real effort and spread your credits across all of them.',
+    'THIS IS A SWEEP: a first search already ran. Now go through the coverage list ONE KIND OF PLACE AT A TIME, Facebook included, searching all the niches (or the ones that fit that place) with your REQUEST PLAN. Give each kind real effort and spread your credits across all of them.',
     CONTEXT,
     freshness(now, days),
     GOOD_ALL,
     nicheFirst(true),
-    listFirst(opts.credits, true),
     NOT_LEAD,
     goWide(`You have about ${opts.credits} credits: use them. Spread them so every kind of place and every niche gets real attention (several differently worded searches each) and no single niche or site takes most of the effort.`),
     `${RETURN_ALL} If a kind of place truly gives nothing, say in your message which kinds you tried and what each returned.`,
     forEach(true),
     SAFETY,
-  ], opts.skip, earlierRounds(opts.visited));
+  ], opts.skip);
 }
