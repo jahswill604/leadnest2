@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { phraseOf, topUpDue, newOpenerRows, MAX_WAITING_TRIALS, TOPUP_COOLDOWN_MS } from './catchall-gen-calc';
+import { phraseOf, topUpDue, newOpenerRows, lastGroqAt, keepOrder, MAX_WAITING_TRIALS, TOPUP_COOLDOWN_MS } from './catchall-gen-calc';
 
 const now = new Date('2026-12-14T12:00:00Z');
 
@@ -31,4 +31,19 @@ test('newOpenerRows builds strict queries as trials and skips stored, retired an
 test('newOpenerRows never returns more than the limit', () => {
   const many = Array.from({ length: 20 }, (_, i) => `phrase ${String.fromCharCode(97 + i)}`);
   assert.equal(newOpenerRows(many, [], 'T', 5).length, 5);
+});
+
+test('lastGroqAt ignores the starting phrases', () => {
+  const seedOnly = [{ origin: 'seed', generated_at: '2026-12-14T20:54:33Z' }, { origin: 'seed', generated_at: '2026-12-14T20:54:34Z' }];
+  assert.equal(lastGroqAt(seedOnly), null);
+  assert.equal(topUpDue(lastGroqAt(seedOnly), 0, new Date('2026-12-14T21:50:00Z')), true); // the first top-up is not held back by the seeds
+  assert.equal(lastGroqAt([...seedOnly, { origin: 'groq', generated_at: '2026-12-14T21:00:00Z' }, { origin: 'groq', generated_at: '2026-12-14T22:00:00Z' }]), '2026-12-14T22:00:00Z');
+  assert.equal(lastGroqAt([{ origin: null, generated_at: null }]), null);
+});
+
+test('keepOrder returns the chosen phrases best first, not in database order', () => {
+  const all = [{ url: 'a', n: 1 }, { url: 'b', n: 2 }, { url: 'c', n: 3 }, { url: 'd', n: 4 }];
+  const out = keepOrder([{ url: 'c' }, { url: 'a' }, { url: 'zzz' }], all);
+  assert.deepEqual(out.map((r) => r.url), ['c', 'a']);
+  assert.equal(out[0]?.n, 3);
 });

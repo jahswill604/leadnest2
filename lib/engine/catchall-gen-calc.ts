@@ -34,3 +34,15 @@ export function newOpenerRows(phrases: string[], storedQueries: string[], at: st
   }
   return rows;
 }
+
+/** When Groq last wrote phrases for the search. The starting phrases (origin 'seed') do not count, or Groq would wait 3 hours after the very first run. */
+export function lastGroqAt(rows: { origin?: string | null; generated_at?: string | null }[]): string | null {
+  const times = rows.filter((r) => r.origin === 'groq' && r.generated_at).map((r) => String(r.generated_at));
+  return times.sort().pop() ?? null;
+}
+
+/** Puts the chosen phrases in the order they were chosen (best first), not in the order the database returned them. */
+export function keepOrder<T extends { url: string }>(chosen: { url: string }[], all: T[]): T[] {
+  const byUrl = new Map(all.map((r) => [r.url, r] as const));
+  return chosen.map((c) => byUrl.get(c.url)).filter((r): r is T => !!r);
+}

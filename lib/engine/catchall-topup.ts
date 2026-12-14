@@ -4,7 +4,7 @@
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { generateQueries } from './ai-queries';
 import { OPENER_PREFIX } from './catchall-calc';
-import { newOpenerRows, phraseOf, topUpDue, TOPUP_WANT } from './catchall-gen-calc';
+import { lastGroqAt, newOpenerRows, phraseOf, topUpDue, TOPUP_WANT } from './catchall-gen-calc';
 import { logActivity } from './activity';
 
 const say = (m: string) => logActivity('research', `Search: ${m}`);
@@ -15,9 +15,9 @@ export async function topUpCatchall(now = new Date()): Promise<number> {
   try {
     if (!process.env.GROQ_API_KEY) return 0;
     const db = createAdminSupabase();
-    const { data } = await db.from('sources').select('url, status, tries, generated_at, last_found_at, last_checked_at').eq('platform', 'catchall').eq('kind', 'query');
+    const { data } = await db.from('sources').select('url, status, tries, generated_at, origin').eq('platform', 'catchall').eq('kind', 'query');
     const rows = data ?? [];
-    const last = rows.map((r) => r.generated_at as string | null).filter((x): x is string => !!x).sort().pop() ?? null;
+    const last = lastGroqAt(rows as { origin?: string | null; generated_at?: string | null }[]); // the starting phrases do not start the wait
     const waiting = rows.filter((r) => r.status === 'trial' && Number(r.tries ?? 0) === 0).length;
     if (!topUpDue(last, waiting, now)) return 0;
 
