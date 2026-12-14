@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  queryFor, searchText, seedRows, nextOpeners, searchesAffordable, realUrl, platformOf, sortHit, ageHint, tooOld, perCredit,
+  queryFor, searchText, seedRows, nextOpeners, searchesAffordable, realUrl, platformOf, sortHit, isJunkAddress, ageHint, tooOld, perCredit,
   emptyTally, SEED_OPENERS, DAILY_PLATFORMS, RECENT_FILTER, RECENT_DAYS, SEARCH_WINDOW_HOURS, type OpenerRow,
 } from './catchall-calc';
 
@@ -75,7 +75,7 @@ test('sortHit: real asks go on, noise is counted, an ask mixed with seller words
   assert.equal(sortHit('https://x.com/a/status/1', 'Anyone know a good plumber around Rumuola?').bucket, 'ask');
   assert.equal(sortHit('https://x.com/a/status/1', 'I need a driver in Port Harcourt').bucket, 'ask'); // a person hiring is a real request
   assert.equal(sortHit('https://www.instagram.com/p/2/', 'Looking for a plumber in Port Harcourt, DM us to order').seller, true);
-  assert.equal(sortHit('https://www.tiktok.com/discover/tailor-port-harcourt', 'who knows a tailor').why, 'topic page, not a post');
+  assert.equal(sortHit('https://www.tiktok.com/discover/tailor-port-harcourt', 'who knows a tailor').why, 'topic page or hidden redirect, not a post');
   assert.equal(sortHit('https://a.com/1', 'Registered nurse seeking job in Port Harcourt').why, 'job advert or job seeker');
   assert.equal(sortHit('https://a.com/2', 'We are hiring a driver in Port Harcourt').bucket, 'noise');
   assert.equal(sortHit('https://a.com/3', 'Cheap gele for sale in Port Harcourt').why, 'no request wording');
@@ -112,4 +112,17 @@ test('perCredit and emptyTally', () => {
   assert.equal(perCredit(2, 3), 0.667);
   assert.equal(perCredit(1, 0), 0);
   assert.deepEqual(emptyTally(), { searched: 0, credits: 0, results: 0, fresh: 0, match: 0, unclear: 0, noise: 0, old: 0, repeats: 0 });
+});
+
+test('isJunkAddress: only topic pages and hidden Google redirects, never a real post', () => {
+  assert.equal(isJunkAddress('https://www.google.com/goto?url=CAESxwEBxCJF16VH1g9bCJJPwFY3'), true); // opaque token: real page hidden
+  assert.equal(isJunkAddress('https://www.instagram.com/popular/long-wavy-protective-hairstyles/'), true);
+  assert.equal(isJunkAddress('https://www.instagram.com/explore/tags/tailor/'), true);
+  assert.equal(isJunkAddress('https://www.tiktok.com/discover/tailor'), true);
+  assert.equal(isJunkAddress('https://www.google.com/goto?url=https%3A%2F%2Fx.com%2Fa%2Fstatus%2F1'), false); // readable: becomes the real post
+  assert.equal(isJunkAddress('https://www.instagram.com/p/Dg7gwqzjYdk/'), false);
+  assert.equal(isJunkAddress('https://www.instagram.com/reel/Dg2v4ELCk9d/'), false); // reels are left for the owner
+  assert.equal(isJunkAddress('https://www.threads.com/@someone/post/Dg2JxrGF8PN/'), false);
+  assert.equal(isJunkAddress('https://www.tiktok.com/@someone/video/7718531613381889288'), false);
+  assert.equal(sortHit('https://www.google.com/goto?url=CAESxw', 'I need a tailor in Port Harcourt').bucket, 'noise');
 });

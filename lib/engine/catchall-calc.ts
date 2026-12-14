@@ -113,7 +113,15 @@ export function platformOf(url: string): string {
 export type Bucket = 'ask' | 'noise';
 export type Sorted = { bucket: Bucket; why: string; seller: boolean };
 
-const TOPIC_PAGE = /tiktok\.com\/(discover|tag|search)\b|instagram\.com\/(explore|tags)\b|\/hashtag\/|\/search\?/i;
+const TOPIC_PAGE = /tiktok\.com\/(discover|tag|search)\b|instagram\.com\/(explore|tags|popular)\b|\/hashtag\/|\/search\?/i;
+// A Google redirect whose real address could not be read (realUrl keeps it as it is): the page behind it is hidden, so it cannot be checked.
+const HIDDEN_REDIRECT = /^https?:\/\/([a-z0-9-]+\.)*google\.[a-z.]+\/goto\b/i;
+
+/** Feature 085c. True when the ADDRESS alone shows this is not a person's post: a topic or hashtag page, or a hidden Google redirect. Never looks at the text. */
+export function isJunkAddress(url: string): boolean {
+  const u = realUrl(url);
+  return TOPIC_PAGE.test(u) || HIDDEN_REDIRECT.test(u);
+}
 const ASK = /\b(i need|i['’]m looking for|i am looking for|looking for|who knows|who fit|who get|anyone (know|knows|who can|that can|with)|please recommend|recommend(ation|ations)?|where can i (get|find|buy)|in need of|need an?\b|wanted)\b/i;
 const JOB_ADVERT = /\b(vacanc(y|ies)|we are hiring|now hiring|apply (now|here)|job seeker|seeking (a )?(job|employment|work)|looking for (a )?(job|employment|work)\b|open to work)\b/i;
 const OTHER_NOISE = /\b(flights?|airfares?|conference|webinar|lyrics|obituary|breaking news|spell caster|love spell)\b/i;
@@ -121,7 +129,7 @@ const SELLER = /\b(dm|inbox|whatsapp)\s+(us|me|now|to order)\b|\b(call|text)\s+(
 
 /** Sorts one result by its address and text. `seller` is true when an ask is mixed with seller wording; those never count as clear. */
 export function sortHit(url: string, text: string): Sorted {
-  if (TOPIC_PAGE.test(realUrl(url))) return { bucket: 'noise', why: 'topic page, not a post', seller: false };
+  if (isJunkAddress(url)) return { bucket: 'noise', why: 'topic page or hidden redirect, not a post', seller: false };
   if (JOB_ADVERT.test(text)) return { bucket: 'noise', why: 'job advert or job seeker', seller: false };
   const ask = ASK.test(text);
   if (!ask) return { bucket: 'noise', why: OTHER_NOISE.test(text) ? 'not a request (news, travel, events or similar)' : 'no request wording', seller: false };

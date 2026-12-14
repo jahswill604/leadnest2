@@ -1,4 +1,4 @@
-# LeadNest HANDOFF (Handoff 83, 14 December 2026, feature 085)
+# LeadNest HANDOFF (Handoff 84, 14 December 2026, feature 085c)
 
 Older handoffs (81 and before) are downloaded by the owner from the chat; feature notes are in `docs/features/`. All pushes go to `jahswill604/leadnest2`, branch `main`.
 
@@ -10,7 +10,7 @@ Older handoffs (81 and before) are downloaded by the owner from the chat; featur
 ## Freshness (owner, 2026-12-14)
 Every engine keeps posts for 72 hours (commit 46c8e46), with the same screening. A post already stored is never saved again.
 
-## Built: 084c, 085 and 085b (live activity: To check chip, running state from recent lines)
+## Built: 084c, 085, 085b and 085c (junk by address: engine skips topic pages and hidden Google redirects; Unclear page has Move junk to rejected with Undo)
 
 ## 085
 - 085: `/admin` has ONE main button "Find leads now" (`control-panel.tsx`, `control-actions.ts`): un-pauses, opens a research (Market Square + X) and runs a web search step. "Stop" stops all. "Automatic" is `engine_control.auto_mode`.

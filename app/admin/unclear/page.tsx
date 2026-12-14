@@ -5,6 +5,8 @@ import { countUnscanned } from '@/lib/engine/rescan';
 import { arrange, facets, topKeys, sourceOf, whysOf, hasContact, AGES, AGE_LABEL, PAGE_SIZE, SOURCES, WHY_LIST, type UnclearRow, type Filters } from '@/lib/engine/unclear-calc';
 import { DeleteLead } from '../leads/delete-lead';
 import { approveUnclearAction } from './actions';
+import { undoCountAction } from './bulk-actions';
+import { isJunkAddress } from '@/lib/engine/catchall-calc';
 import { BulkTools } from './bulk-bar';
 import { ScanButton } from './scan-button';
 
@@ -37,7 +39,8 @@ export default async function UnclearPage({ searchParams }: { searchParams: Prom
   const f: Filters = { source: one(sp.source), why: one(sp.why), city: one(sp.city), cat: one(sp.cat), age: one(sp.age), contact: one(sp.contact), q: one(sp.q)?.trim(), sort: one(sp.sort) };
   const page = Math.max(1, Number(one(sp.page)) || 1);
   const now = new Date();
-  const [{ rows, error }, left] = await Promise.all([loadAll(), countUnscanned()]);
+  const [{ rows, error }, left, undoCount] = await Promise.all([loadAll(), countUnscanned(), undoCountAction().catch(() => 0)]);
+  const junk = rows.filter((r) => isJunkAddress(r.source_url));
   const fc = facets(rows, now);
   const list = arrange(rows, f, now);
   const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
@@ -81,7 +84,7 @@ export default async function UnclearPage({ searchParams }: { searchParams: Prom
       </form>
 
       <form id={BULK} />
-      <BulkTools formId={BULK} hasPosts={shown.length > 0} jobCount={fc.why['Job post'] ?? 0} />
+      <BulkTools formId={BULK} hasPosts={shown.length > 0} jobCount={fc.why['Job post'] ?? 0} junkCount={junk.length} junkSample={junk.slice(0, 4).map((r) => r.source_url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60))} undoCount={undoCount} />
 
       {!error && shown.length === 0 && <div className="adm-card"><p>{rows.length === 0 ? 'Nothing to review.' : 'No post matches these filters.'}</p></div>}
       {shown.map((l) => (
