@@ -15,6 +15,7 @@ import { nextStatus, type Status } from './x-cycle-calc';
 import { isPaused } from './control';
 import { postedFromUrl } from './url-date';
 import { bookStep } from './search-step';
+import { topUpCatchall } from './catchall-topup';
 import { logActivity } from './activity';
 import { PORT_HARCOURT } from './cities';
 import {
@@ -127,6 +128,8 @@ export async function runCatchallStep(opts: { now?: Date; budgetMs?: number; man
   }
 
   await ensureOpeners(db, now);
+  // Feature 087: when fewer phrases are due than this step can search, Groq writes new ones (cooldown inside).
+  if ((await dueOpeners(db, plan.searches, now, false)).length < plan.searches) await topUpCatchall(now);
   const openers = await dueOpeners(db, plan.searches, now, !!opts.manual);
   await say(`${openers.length} searches ready (${openers.filter((o) => o.status === 'winner').length} winners), ${Math.floor(budget.pot)} credits in the pot.`);
 
