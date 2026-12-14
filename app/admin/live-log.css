@@ -34,3 +34,4 @@
 .lv-good { background: #f0f6ff; color: var(--brand-strong); font-weight: 700; }
 .lv-bad { color: #c2410c; }
 .lv-empty { display: block !important; color: var(--muted); }
+.lv-check { background: #fff7ed; color: #9a3412; font-weight: 600; }

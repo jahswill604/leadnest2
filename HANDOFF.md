@@ -10,7 +10,9 @@ Older handoffs (81 and before) are downloaded by the owner from the chat; featur
 ## Freshness (owner, 2026-12-14)
 Every engine keeps posts for 72 hours (commit 46c8e46), with the same screening. A post already stored is never saved again.
 
-## Built: 084c and 085
+## Built: 084c, 085 and 085b (live activity: To check chip, running state from recent lines)
+
+## 085
 - 085: `/admin` has ONE main button "Find leads now" (`control-panel.tsx`, `control-actions.ts`): un-pauses, opens a research (Market Square + X) and runs a web search step. "Stop" stops all. "Automatic" is `engine_control.auto_mode`.
 - Web search also steps on the minute timer while a research is open, and on the 30 minute heartbeat when Automatic is ON. There is no separate search switch any more. Lock in `catchall-switch.ts`.
 - Credits panel and Reset are on Settings. Keys and jobs are on their own pages.
