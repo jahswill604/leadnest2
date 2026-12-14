@@ -10,9 +10,10 @@ test('today (28 day rule) a query rotates through three date slices', () => {
   assert.deepEqual(xWindow(3, now), xWindow(0, now));
 });
 
-test('from 13 December (24 hour rule) every try uses only the newest slice', () => {
+test('from 13 December (72 hour rule) a query rotates through the two slices inside 3 days', () => {
   const now = new Date('2026-12-14T10:00:00Z');
-  for (const tries of [0, 1, 2, 3, 7]) {
-    assert.deepEqual(xWindow(tries, now), { from: '2026-12-13', to: '2026-12-14' });
-  }
+  assert.deepEqual(xWindow(0, now), { from: '2026-12-13', to: '2026-12-14' });
+  assert.deepEqual(xWindow(1, now), { from: '2026-12-11', to: '2026-12-12' });
+  assert.deepEqual(xWindow(2, now), xWindow(0, now));
+  assert.deepEqual(xWindow(3, now), xWindow(1, now));
 });
