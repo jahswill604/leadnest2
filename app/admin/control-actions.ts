@@ -7,10 +7,12 @@ import { logEvent } from '@/lib/engine/events';
 import { logActivity } from '@/lib/engine/activity';
 import { beginResearch, endResearch, researchState, setAutoMode } from '@/lib/engine/research';
 import { runSearchOnce } from '@/lib/engine/catchall-switch';
+import { runAgentOnce } from '@/lib/engine/agent-switch';
 import { budgetLeft } from '@/lib/engine/budget';
 
 // Feature 085. The owner's three controls: Find leads now, Stop, Automatic.
-/** One press starts everything: un-pauses, opens a research (Market Square and X, run by the minute timer) and runs a web search step now. */
+// Feature 084d: the press also starts one Firecrawl agent run (default cap 100 credits) when none is working. The minute timer then watches it and saves its leads.
+/** One press starts everything: un-pauses, opens a research (Market Square and X, run by the minute timer), runs a web search step now and starts an agent run. */
 export async function findLeadsAction(): Promise<string> {
   await requireAdmin();
   await setPaused(false, null);
@@ -28,8 +30,16 @@ export async function findLeadsAction(): Promise<string> {
     console.error('web search failed', e);
     web = 'Web search had an error. See the live activity.';
   }
+  let agent = '';
+  try {
+    const a = await runAgentOnce({ manual: true });
+    agent = `Agent: ${a.why}`;
+  } catch (e) {
+    console.error('agent start failed', e);
+    agent = 'Agent had an error. See the live activity.';
+  }
   revalidatePath('/admin');
-  return over ? `${web} Market Square and X wait until tomorrow (credits used up). You can lock your phone.` : `${web} Market Square and X carry on by themselves. You can lock your phone.`;
+  return over ? `${web} ${agent} Market Square and X wait until tomorrow (credits used up). You can lock your phone.` : `${web} ${agent} Market Square and X carry on by themselves. You can lock your phone.`;
 }
 
 export async function stopEverythingAction() {

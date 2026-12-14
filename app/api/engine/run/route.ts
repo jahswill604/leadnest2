@@ -2,6 +2,7 @@ import { NextResponse, after } from 'next/server';
 import { autoTick, runOneStep, researchState } from '@/lib/engine/research';
 import { cycleTick } from '@/lib/engine/x-cycle';
 import { runSearchOnce } from '@/lib/engine/catchall-switch';
+import { runAgentOnce } from '@/lib/engine/agent-switch';
 
 export const maxDuration = 60; // covers the background step that runs after the answer
 
@@ -27,6 +28,10 @@ export async function GET(req: Request) {
     after(async () => {
       await runSearchOnce({ budgetMs: 20_000 });
     });
+    // Feature 084d: the minute timer only WATCHES an open agent run and saves its results. It never starts one (a start spends credits).
+    after(async () => {
+      await runAgentOnce({ start: false });
+    });
     return NextResponse.json({ accepted: true }, { status: 202 });
   }
   // Feature 060: the weekly X query cycle advances on the heartbeat (one small step), whatever the research mode is.
@@ -36,6 +41,10 @@ export async function GET(req: Request) {
   // Feature 085: with Automatic ON, each heartbeat also runs one short web search step.
   after(async () => {
     if ((await researchState()).auto_mode) await runSearchOnce({ budgetMs: 20_000 });
+  });
+  // Feature 084d: with Automatic ON, the heartbeat also starts an agent run (4 hours after the last one ended) or carries the open one on.
+  after(async () => {
+    if ((await researchState()).auto_mode) await runAgentOnce();
   });
   const tick = await autoTick();
   if (!tick.ran) return NextResponse.json(tick);
