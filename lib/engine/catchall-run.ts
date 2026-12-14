@@ -1,11 +1,14 @@
 // Feature 084b. The search runner: ONE bounded step per call (about 30 seconds). Called by the /admin button and the heartbeat (084c, catchall-switch.ts).
 // A step: read the saved state, start a new day if needed, ask planStep (catchall-budget-calc.ts) whether to search, pick the due openers,
 // search them, sort and screen every result, save the real requests (clear) and the doubtful ones (unclear) to `leads`, put the noise in
-// `rejected_items`, update each opener's status, then book the step (a step that found nothing new makes the engine rest 4 hours).
+// `rejected_items`, update each opener's status, then book the step.
 // The state lives in public.engine_kv under the key `search_run`. Every step is written to engine_log (source 'research', lines start with "Search:").
 // Feature 084a4 (owner, 2026-12-14): this engine keeps posts from the last 3 days (SEARCH_WINDOW_HOURS).
 // Feature 084c: credits are counted under 'search' (not 'social'). The post date is read from the address when it holds one; a post with no date at all goes to Unclear.
 // A post already in `leads` or `rejected_items` is skipped before anything else (knownUrls), so a repeat is never saved twice.
+// Feature 089 (owner, 2026-12-14): the search keeps going in ROUNDS, like the Firecrawl agent. A phrase is due once per round (not "3 hours since its last use").
+// When phrases run low, Groq writes more (told how the results word their requests). The round ends after DRY_LIMIT searches in a row with no new request,
+// or when no new phrase can be found; only then does the engine rest 4 hours. The next round starts after the rest. Rules: catchall-round-calc.ts.
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { buildLead } from './lead';
 import { screenLead } from './check-intent';
@@ -23,15 +26,18 @@ import {
   OPENER_PREFIX, RESULT_LIMIT, RECENT_FILTER, SEARCH_COST, SEARCH_WINDOW_HOURS, seedRows, nextOpeners, searchText, realUrl, platformOf, sortHit, ageHint, tooOld,
   emptyTally, oldestOpeners, type Tally, type OpenerRow,
 } from './catchall-calc';
-import { searchDailyCap, rollBudget, planStep } from './catchall-budget-calc';
+import { searchDailyCap, rollBudget, planStep, PAUSE_MS, PAUSE_HOURS } from './catchall-budget-calc';
 import { STATE_KEY, parseState, addTally, addRun, siteOf, profileOf, type SearchState } from './catchall-state';
+import {
+  ROUND_KEY, DRY_LIMIT, READY_MIN, newRound, parseRound, roundStale, afterSearch, endRound, needsTopUp, addLearned, type Round,
+} from './catchall-round-calc';
 
 type Db = ReturnType<typeof createAdminSupabase>;
 export type StepOutcome = 'ran' | 'resting' | 'capped' | 'halted' | 'credits';
 export interface StepResult { outcome: StepOutcome; why: string; tally: Tally }
 
 const STEP_MS = 30_000; // a Vercel step is cut off at 60 seconds; one search can take up to 25
-const DUE_HOURS = 3; // an opener searched less than this long ago is not searched again (shorter than the 4 hour rest, so every opener is due after a rest)
+const DUE_HOURS = 3; // only used when no round is given: an opener searched less than this long ago is not due
 const FAIL_LIMIT = 3;
 const UNKNOWN_BALANCE = 1_000_000; // the real Firecrawl balance is not read here: post() stops the step with AllKeysSpentError when every key is empty
 const say = (m: string) => logActivity('research', `Search: ${m}`);
@@ -54,6 +60,20 @@ async function saveState(db: Db, s: SearchState) {
   if (error) console.error('search state not saved', error.message);
 }
 
+/** Feature 089. The open round, or a new one when there is none, the last one is over, or it has been open too long. */
+async function loadRound(db: Db, now: Date): Promise<Round> {
+  const { data } = await db.from('engine_kv').select('value').eq('key', ROUND_KEY).maybeSingle();
+  const saved = parseRound(data?.value);
+  if (saved && !saved.over && !roundStale(saved, now)) return saved;
+  await say(`new round: every phrase is searched once, Groq writes more when they run low, and the round ends when ${DRY_LIMIT} searches in a row find nothing new.`);
+  return newRound(now);
+}
+
+async function saveRound(db: Db, r: Round) {
+  const { error } = await db.from('engine_kv').upsert({ key: ROUND_KEY, value: r }, { onConflict: 'key' });
+  if (error) console.error('search round not saved', error.message);
+}
+
 /** Puts the starting openers in `sources` the first time. If the table has no `origin` column the rows are saved without it. */
 async function ensureOpeners(db: Db, now: Date) {
   const { count } = await db.from('sources').select('id', { count: 'exact', head: true }).eq('platform', 'catchall').eq('kind', 'query');
@@ -68,13 +88,14 @@ async function ensureOpeners(db: Db, now: Date) {
 }
 
 type Stored = OpenerRow & { leadsFound: number; tries: number };
-async function dueOpeners(db: Db, size: number, now: Date, manual = false): Promise<Stored[]> {
+/** The phrases to search now. `since` is when the round started: a phrase searched since then is done for this round (feature 089). */
+async function dueOpeners(db: Db, size: number, now: Date, manual = false, since?: string): Promise<Stored[]> {
   const { data } = await db.from('sources').select('url, status, last_checked_at, last_found_at, leads_found, tries').eq('platform', 'catchall').eq('kind', 'query');
   const all: Stored[] = (data ?? []).map((r) => ({
     url: String(r.url), status: (r.status ?? 'trial') as OpenerRow['status'], lastCheckedAt: (r.last_checked_at as string | null) ?? null,
     lastFoundAt: (r.last_found_at as string | null) ?? null, leadsFound: Number(r.leads_found ?? 0), tries: Number(r.tries ?? 0),
   }));
-  const cutoff = new Date(now.getTime() - DUE_HOURS * 3_600_000).toISOString();
+  const cutoff = since ?? new Date(now.getTime() - DUE_HOURS * 3_600_000).toISOString();
   let chosen = nextOpeners(all, size, cutoff);
   // Feature 086: the owner pressed the button and every phrase was used lately: search the ones used longest ago, so the press always does something.
   if (manual && chosen.length === 0) chosen = oldestOpeners(all, size);
@@ -129,9 +150,15 @@ export async function runCatchallStep(opts: { now?: Date; budgetMs?: number; man
   }
 
   await ensureOpeners(db, now);
-  // Feature 087: when fewer phrases are due than this step can search, Groq writes new ones (cooldown inside).
-  if ((await dueOpeners(db, plan.searches, now, false)).length < plan.searches) await topUpCatchall(now);
-  const openers = await dueOpeners(db, plan.searches, now, !!opts.manual);
+  // Feature 089: the round decides what is due. When phrases run low, Groq writes more right now (no 3 hour wait), told how this round's results word their requests.
+  let round = await loadRound(db, now);
+  const ready = await dueOpeners(db, plan.searches, now, false, round.startedAt);
+  if (needsTopUp(round, ready.length, Math.min(READY_MIN, plan.searches))) {
+    await topUpCatchall(now, { force: true, words: round.learned });
+    round = { ...round, topUps: round.topUps + 1 };
+  }
+  const openers = await dueOpeners(db, plan.searches, now, !!opts.manual, round.startedAt);
+  if (openers.length === 0) round = endRound(round, 'every phrase was searched and no new ones could be written');
   await say(`${openers.length} searches ready (${openers.filter((o) => o.status === 'winner').length} winners), ${Math.floor(budget.pot)} credits in the pot.`);
 
   let outcome: StepOutcome = 'ran';
@@ -158,6 +185,7 @@ export async function runCatchallStep(opts: { now?: Date; budgetMs?: number; man
       const urls = hits.map((h) => realUrl(h.url));
       const seen = await knownUrls(db, urls); // anything already in the database is a repeat and is never saved again
       const rejects: { url: string; reason: string }[] = [];
+      const askTexts: string[] = []; // how the requests in this search's results are worded, shown to Groq for the next phrases
       let fresh = 0;
       let saved = 0;
       let unclear = 0;
@@ -170,6 +198,7 @@ export async function runCatchallStep(opts: { now?: Date; budgetMs?: number; man
         const text = [h.title, h.description].filter(Boolean).join('. ').replace(/\s+/g, ' ').trim();
         const sorted = sortHit(url, text);
         if (sorted.bucket === 'noise') { tally.noise += 1; rejects.push({ url, reason: `search: ${sorted.why}` }); await skipLine(sorted.why, url); continue; }
+        askTexts.push(text);
         const exact = postedFromUrl(url, now);
         const hint = exact ? { at: exact.getTime(), how: 'date in the address' } : ageHint(text, now);
         if (hint && tooOld(hint.at, now)) { tally.old += 1; rejects.push({ url, reason: `search: too old (${hint.how})` }); await skipLine(`too old, ${hint.how}`, url); continue; }
@@ -207,6 +236,11 @@ export async function runCatchallStep(opts: { now?: Date; budgetMs?: number; man
       await say(`  result: ${hits.length} results, ${fresh} new, ${saved} saved, ${unclear} unclear, ${credits} credits.`);
       // Book what was spent after every search, so a step cut off by the server cannot spend the same credits twice.
       await saveState(db, { ...state, budget: { ...budget, pot: Math.max(0, budget.pot - tally.credits), spentToday: budget.spentToday + tally.credits } });
+      // Feature 089: book the search in the round. Any new request (real or unclear) clears the dry count; DRY_LIMIT dry searches in a row end the round.
+      round = afterSearch(addLearned(round, askTexts), saved + unclear);
+      await saveRound(db, round);
+      await say(`  round: ${round.searched} searched, ${round.dry} in a row with nothing new (the round ends at ${DRY_LIMIT}).`);
+      if (round.over) { await say(`round finished: ${round.why}.`); break; }
     } catch (e) {
       if (e instanceof AllKeysSpentError) { await say('stopped: every Firecrawl key is used up.'); outcome = 'credits'; break; }
       failRun += 1;
@@ -216,8 +250,10 @@ export async function runCatchallStep(opts: { now?: Date; budgetMs?: number; man
     }
   }
 
-  const stillDue = outcome === 'ran' ? (await dueOpeners(db, 1, now)).length : 0;
-  budget = bookStep(budget, now, { searched: tally.searched, credits: tally.credits, newLeads: tally.match + tally.unclear, stillDue });
+  await saveRound(db, round);
+  // The engine rests only when the ROUND is over, not after one step with nothing new. A step cut short by a halt or empty keys never keeps the round open for another try.
+  budget = bookStep(budget, now, { searched: tally.searched, credits: tally.credits, newLeads: tally.match + tally.unclear, stillDue: round.over || outcome !== 'ran' ? 0 : 1 });
+  if (round.over) budget = { ...budget, pausedUntil: new Date(now.getTime() + PAUSE_MS).toISOString(), why: `Round finished (${round.why}). Resting ${PAUSE_HOURS} hours, then a new round.` };
   const note = budget.why;
   const next: SearchState = {
     budget,
@@ -226,6 +262,6 @@ export async function runCatchallStep(opts: { now?: Date; budgetMs?: number; man
     note,
   };
   await saveState(db, next);
-  await say(`step done: ${tally.searched} searches, ${tally.credits} credits, ${tally.match} real, ${tally.unclear} unclear, ${tally.noise} noise, ${tally.old} old, ${tally.repeats} repeats. ${note ?? 'New requests are still coming, carrying on.'}`);
+  await say(`step done: ${tally.searched} searches, ${tally.credits} credits, ${tally.match} real, ${tally.unclear} unclear, ${tally.noise} noise, ${tally.old} old, ${tally.repeats} repeats. ${note ?? 'The round carries on with the next phrases.'}`);
   return { outcome, why: note ?? 'Carrying on.', tally };
 }
