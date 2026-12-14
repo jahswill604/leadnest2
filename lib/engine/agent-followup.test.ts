@@ -15,7 +15,7 @@ test('the follow-up brief names only the niches it is given, goes wide and asks 
   assert.doesNotMatch(b, /- Cars:/);
   assert.match(b, /at least 4 differently worded searches/);
   assert.match(b, /Go wide, then deep/);
-  assert.match(b, /Pidgin/);
+  assert.match(b, /abeg who fit/);
   assert.match(b, /about 400 credits/);
   assert.match(b, /2026-12-06/);
   assert.match(b, /the niche, exactly as named/);
