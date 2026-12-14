@@ -43,8 +43,11 @@ export async function GET(req: Request) {
     if ((await researchState()).auto_mode) await runSearchOnce({ budgetMs: 20_000 });
   });
   // Feature 084d: with Automatic ON, the heartbeat also starts an agent run (4 hours after the last one ended) or carries the open one on.
+  // Feature 091: with Automatic OFF it still WATCHES an open run and saves its results (it never starts one), so a run the owner started is never left unread
+  // when the minute timer is off (the timer only calls while a research is open).
   after(async () => {
-    if ((await researchState()).auto_mode) await runAgentOnce();
+    const auto = (await researchState()).auto_mode;
+    await runAgentOnce(auto ? {} : { start: false });
   });
   const tick = await autoTick();
   if (!tick.ran) return NextResponse.json(tick);

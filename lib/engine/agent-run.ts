@@ -32,6 +32,8 @@ const DAYS = SEARCH_WINDOW_HOURS / 24; // every engine keeps posts for 72 hours 
 const PROMPT_LIMIT = 9_900;
 const say = (m: string) => logActivity('research', `Agent: ${m}`);
 const errText = (e: unknown) => (e instanceof Error ? e.message : typeof e === 'object' && e !== null && 'message' in e ? String((e as { message: unknown }).message) : String(e));
+/** Feature 091: a database error that comes from the DATA itself (Postgres class 22 or 23: bad value, constraint) never goes away by trying again. */
+const isDataError = (e: unknown) => typeof e === 'object' && e !== null && 'code' in e && /^(22|23)/.test(String((e as { code: unknown }).code));
 
 async function load(db: Db): Promise<AgentRun> {
   const { data } = await db.from('engine_kv').select('value').eq('key', AGENT_RUN_KEY).maybeSingle();
@@ -149,6 +151,12 @@ export async function runAgentStep(opts: { now?: Date; manual?: boolean; cap?: n
         if (r === 'unclear') unclear += 1;
         done.push(it.url);
       } catch (e) {
+        if (isDataError(e)) {
+          // Feature 091: the database refuses this result for good. Mark it handled so one bad result cannot hold the run (and the lock) for ever.
+          await say(`dropped ${it.url}: the database refused it (${errText(e)}).`);
+          done.push(it.url);
+          continue;
+        }
         await say(`could not save ${it.url} (${errText(e)}), it is tried again next step.`);
         break;
       }
