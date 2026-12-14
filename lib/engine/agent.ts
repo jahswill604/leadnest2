@@ -200,6 +200,7 @@ export async function startAgent(prompt: string, maxCredits: number): Promise<{ 
     throw new Error('No Firecrawl key has credits left for the agent'); // the main engine is NOT paused for this
   }
   let busy = 0;
+  const why: string[] = []; // 082q: what Firecrawl said on each 429, so the log shows the real reason
   for (const r of ranked) {
     const k = r.k;
     // Set up like Firecrawl's own playground: all tools (exchange on), medium thinking, browsing from Nigeria. If Firecrawl rejects an extra, retry with the plain request.
@@ -209,14 +210,20 @@ export async function startAgent(prompt: string, maxCredits: number): Promise<{ 
     if (res.status === 400) res = await send({ effort: 'medium', location: { country: 'NG' } });
     if (res.status === 400) res = await send({});
     if (res.status === 402 || res.status === 401) { await ks.markSpent(k); continue; }
-    if (res.status === 429) { busy += 1; continue; }
+    if (res.status === 429) {
+      busy += 1;
+      const wait = res.headers.get('retry-after');
+      const said = (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200);
+      why.push(`slot ${k.slot}: 429${wait ? `, retry-after ${wait}s` : ''}, ${said || 'no message'}`);
+      continue;
+    }
     if (!res.ok) throw new Error(`Agent start failed (${res.status}): ${(await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200)}`);
     const json: unknown = await res.json();
     const id = isObj(json) ? text(json.id) || text(json.jobId) : '';
     if (!id) throw new Error('Agent start gave no job id');
     return { id, cap: r.cap, note: `Key slot ${k.slot}${r.left !== null ? `, about ${Math.floor(r.left)} credits left on it` : ', balance not readable'}.` };
   }
-  if (busy > 0) throw new Error(`Firecrawl per-minute limit on ${busy} key(s), try again shortly`);
+  if (busy > 0) throw new Error(`Firecrawl per-minute limit on ${busy} key(s), try again shortly. Firecrawl said: ${why.join(' | ')}`);
   throw new Error('No Firecrawl key has credits left for the agent'); // the main engine is NOT paused for this
 }
 
