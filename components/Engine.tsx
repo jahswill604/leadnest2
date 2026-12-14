@@ -6,7 +6,7 @@ const STAGES: { icon: IconName; title: string; text: string }[] = [
   { icon: "search", title: "Scan public requests", text: "Fresh posts from people in Port Harcourt asking to buy, rent or hire." },
   { icon: "shield", title: "Verify every post", text: "Real person, posted in the last 28 days, contact written in the post." },
   { icon: "gauge", title: "Score from 0 to 100", text: "Action, urgency, budget, area and freshness decide the score." },
-  { icon: "bell", title: "Alert you on a match", text: "Only leads that fit your niche and your area reach you." },
+  { icon: "inbox", title: "Show you the matches", text: "Only leads that fit your niche and your area reach your dashboard." },
 ];
 
 export default function Engine() {

@@ -8,13 +8,10 @@ export default function PrivacyPage() {
     <SiteShell>
       <div className="container prose">
         <h1>Privacy</h1>
-        <p className="muted">
-          Draft policy. Have a qualified lawyer review it before you launch publicly.
-        </p>
 
         <h2>What we collect</h2>
         <p>
-          Your account details (through our sign-in provider), the niche, location and alert choices
+          Your account details (through our sign-in provider), the niche, location and lead preferences
           you give us, and the leads you save.
         </p>
 
@@ -27,8 +24,7 @@ export default function PrivacyPage() {
 
         <h2>How we use data</h2>
         <p>
-          To run {SITE.name}: to match leads to your niche, send you alerts and keep your saved
-          leads. We do not sell your personal data.
+          To run {SITE.name}: to match leads to your niche, show them in your dashboard and keep your saved leads. We do not sell your personal data.
         </p>
 
         <h2>Your rights</h2>

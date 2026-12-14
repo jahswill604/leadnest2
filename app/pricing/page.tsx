@@ -23,8 +23,9 @@ export default function PricingPage() {
             <ul className="plain-list">
               <li>Daily fresh leads for {SITE.city}</li>
               <li>Choose your niches and areas</li>
-              <li>Lead dashboard and saved leads</li>
-              <li>Email alerts</li>
+              <li>Lead dashboard with search and filters</li>
+              <li>Save leads and track each one</li>
+              <li>Call, WhatsApp and profile links on every lead</li>
             </ul>
             <AuthCta />
           </div>
@@ -33,7 +34,7 @@ export default function PricingPage() {
             <p className="price">Coming soon</p>
             <ul className="plain-list">
               <li>More cities and sources</li>
-              <li>WhatsApp and Telegram alerts</li>
+              <li>Email, WhatsApp and Telegram alerts</li>
               <li>Connect your own social pages</li>
             </ul>
             <span className="btn btn-outline btn-lg" aria-disabled="true">

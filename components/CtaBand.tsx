@@ -8,7 +8,7 @@ export default function CtaBand() {
         <div>
           <Show when="signed-out">
             <h2>Reply to the next lead before anyone else does</h2>
-            <p>Create a free account, choose your niche, and we alert you when a matching request appears.</p>
+            <p>Create a free account, choose your niche, and see matching requests as soon as we find them.</p>
           </Show>
           <Show when="signed-in">
             <h2>Your next lead is on its way</h2>
