@@ -19,14 +19,15 @@ export default async function ActivityPage() {
     db.from('credit_days').select('day, source, credits').gte('day', since).order('day', { ascending: false }),
   ]);
 
-  const perDay = new Map<string, { websites: number; social: number }>();
+  const perDay = new Map<string, { websites: number; social: number; search: number }>();
   for (const r of (days.data ?? []) as Day[]) {
-    const d = perDay.get(r.day) ?? { websites: 0, social: 0 };
+    const d = perDay.get(r.day) ?? { websites: 0, social: 0, search: 0 };
     if (r.source === 'social') d.social += r.credits;
+    else if (r.source === 'search') d.search += r.credits;
     else d.websites += r.credits;
     perDay.set(r.day, d);
   }
-  const dayRows = [...perDay.entries()].map(([day, v]) => ({ day, ...v, total: v.websites + v.social }));
+  const dayRows = [...perDay.entries()].map(([day, v]) => ({ day, ...v, total: v.websites + v.social + v.search }));
   const max = Math.max(1, ...dayRows.map((d) => d.total));
 
   return (
@@ -38,7 +39,7 @@ export default async function ActivityPage() {
         {dayRows.length === 0 && <p className="adm-muted">No credits counted yet.</p>}
         {dayRows.map((d) => (
           <div className="adm-day" key={d.day}>
-            <p><strong>{d.day}</strong> <span className="adm-muted">Market Square {d.websites} / X {d.social}</span><b className="adm-count">{d.total}</b></p>
+            <p><strong>{d.day}</strong> <span className="adm-muted">Market Square {d.websites} / X {d.social} / Search {d.search}</span><b className="adm-count">{d.total}</b></p>
             <div className="adm-meter"><i style={{ width: `${Math.round((d.total / max) * 100)}%` }} /></div>
           </div>
         ))}

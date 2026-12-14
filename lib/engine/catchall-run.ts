@@ -1,9 +1,10 @@
-// Feature 084b. The search runner: ONE bounded step per call (about 30 seconds). Nothing calls it yet (084c adds the button and the daily tick).
+// Feature 084b. The search runner: ONE bounded step per call (about 30 seconds). Called by the /admin button and the heartbeat (084c, catchall-switch.ts).
 // A step: read the saved state, start a new day if needed, ask planStep (catchall-budget-calc.ts) whether to search, pick the due openers,
 // search them, sort and screen every result, save the real requests (clear) and the doubtful ones (unclear) to `leads`, put the noise in
 // `rejected_items`, update each opener's status, then book the step (a step that found nothing new makes the engine rest 4 hours).
 // The state lives in public.engine_kv under the key `search_run`. Every step is written to engine_log (source 'research', lines start with "Search:").
-// Feature 084a4 (owner, 2026-12-14): this engine keeps posts from the last 3 days (SEARCH_WINDOW_HOURS), the rest of the app keeps 24 hours.
+// Feature 084a4 (owner, 2026-12-14): this engine keeps posts from the last 3 days (SEARCH_WINDOW_HOURS).
+// Feature 084c: credits are counted under 'search' (not 'social'). The post date is read from the address when it holds one; a post with no date at all goes to Unclear.
 // A post already in `leads` or `rejected_items` is skipped before anything else (knownUrls), so a repeat is never saved twice.
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { buildLead } from './lead';
@@ -12,14 +13,15 @@ import { parseXPost } from './social';
 import { post, findWebHits, reportedCost, AllKeysSpentError } from './firecrawl';
 import { nextStatus, type Status } from './x-cycle-calc';
 import { isPaused } from './control';
-import { recordCredits } from './budget';
+import { postedFromUrl } from './url-date';
+import { bookStep } from './search-step';
 import { logActivity } from './activity';
 import { PORT_HARCOURT } from './cities';
 import {
   OPENER_PREFIX, RESULT_LIMIT, RECENT_FILTER, SEARCH_COST, SEARCH_WINDOW_HOURS, seedRows, nextOpeners, searchText, realUrl, platformOf, sortHit, ageHint, tooOld,
   emptyTally, type Tally, type OpenerRow,
 } from './catchall-calc';
-import { searchDailyCap, rollBudget, planStep, afterStep } from './catchall-budget-calc';
+import { searchDailyCap, rollBudget, planStep } from './catchall-budget-calc';
 import { STATE_KEY, parseState, addTally, addRun, siteOf, profileOf, type SearchState } from './catchall-state';
 
 type Db = ReturnType<typeof createAdminSupabase>;
@@ -84,6 +86,12 @@ async function knownUrls(db: Db, urls: string[]): Promise<Set<string>> {
   return seen;
 }
 
+/** The search engine's own meter. Never throws: losing a count must not stop a search. */
+async function recordSearchCredits(db: Db, n: number) {
+  const { error } = await db.rpc('add_credits', { p_day: new Date().toISOString().slice(0, 10), p_source: 'search', p_n: Math.round(n) });
+  if (error) console.error('search credit count failed', error.message);
+}
+
 /** What a search cost: the figure Firecrawl reports, else about 2 credits per 10 results, and nothing when there were no results. */
 function costOf(json: unknown, results: number): number {
   const rep = reportedCost(json);
@@ -93,7 +101,7 @@ function costOf(json: unknown, results: number): number {
   return results > 0 ? Math.ceil(results / 10) * SEARCH_COST : 0;
 }
 
-export async function runCatchallStep(opts: { now?: Date; budgetMs?: number } = {}): Promise<StepResult> {
+export async function runCatchallStep(opts: { now?: Date; budgetMs?: number; manual?: boolean } = {}): Promise<StepResult> {
   const db = createAdminSupabase();
   const now = opts.now ?? new Date();
   const deadline = Date.now() + (opts.budgetMs ?? STEP_MS);
@@ -101,6 +109,7 @@ export async function runCatchallStep(opts: { now?: Date; budgetMs?: number } = 
   const state = await loadState(db, now, cap);
   let budget = rollBudget(state.budget, now, cap);
   const tally = emptyTally();
+  if (opts.manual) budget = { ...budget, pausedUntil: null, why: null }; // the owner's press ends a rest, the cap still applies
 
   if (await isPaused()) return { outcome: 'halted', why: 'The engine is paused.', tally };
 
@@ -129,7 +138,7 @@ export async function runCatchallStep(opts: { now?: Date; budgetMs?: number } = 
       const json: unknown = await res.json();
       const hits = findWebHits(json);
       const credits = costOf(json, hits.length);
-      if (credits > 0) await recordCredits('social', credits);
+      if (credits > 0) await recordSearchCredits(db, credits);
       failRun = 0;
       tally.searched += 1;
       tally.credits += credits;
@@ -150,9 +159,10 @@ export async function runCatchallStep(opts: { now?: Date; budgetMs?: number } = 
         const text = [h.title, h.description].filter(Boolean).join('. ').replace(/\s+/g, ' ').trim();
         const sorted = sortHit(url, text);
         if (sorted.bucket === 'noise') { tally.noise += 1; rejects.push({ url, reason: `search: ${sorted.why}` }); continue; }
-        const hint = ageHint(text, now);
+        const exact = postedFromUrl(url, now);
+        const hint = exact ? { at: exact.getTime(), how: 'date in the address' } : ageHint(text, now);
         if (hint && tooOld(hint.at, now)) { tally.old += 1; rejects.push({ url, reason: `search: too old (${hint.how})` }); continue; }
-        const postedAt = new Date(Math.min(hint?.at ?? now.getTime(), now.getTime())).toISOString(); // no date in the snippet: the search was limited to the last 3 days, so it counts as found now
+        const postedAt = new Date(Math.min(hint?.at ?? now.getTime(), now.getTime())).toISOString(); // no date anywhere: it counts as found now, but is held as Unclear below
         const prof = profileOf(url);
         const parsed = parseXPost({ id: url, username: 'poster', url, text, created_at: postedAt }, now, { anyCity: true, windowHours: SEARCH_WINDOW_HOURS });
         if (!parsed.ok) { tally.noise += 1; rejects.push({ url, reason: `search: ${parsed.reason}` }); continue; }
@@ -161,6 +171,8 @@ export async function runCatchallStep(opts: { now?: Date; budgetMs?: number } = 
         let lead = await screenLead(row, { chooseCity: true });
         if (!lead) { tally.old += 1; rejects.push({ url, reason: 'search: too weak or too old' }); continue; }
         if (lead.intent_status === 'clear' && sorted.seller) lead = { ...lead, intent_status: 'unclear', intent_reason: 'request mixed with seller wording' };
+        // The search time filter lets old posts through, so an undated post is never shown to users without the owner's look.
+        if (!hint && lead.intent_status === 'clear') lead = { ...lead, intent_status: 'unclear', intent_reason: 'no date shown, check it is recent' };
         const { error } = await db.from('leads').upsert(lead, { onConflict: 'source_url', ignoreDuplicates: true });
         if (error) throw error;
         if (lead.intent_status === 'clear') {
@@ -182,6 +194,8 @@ export async function runCatchallStep(opts: { now?: Date; budgetMs?: number } = 
       }).eq('url', s.url);
       if (s.status !== nx.status) await say(`  opener is now ${nx.status}: ${query}`);
       await say(`  result: ${hits.length} results, ${fresh} new, ${saved} saved, ${unclear} unclear, ${credits} credits.`);
+      // Book what was spent after every search, so a step cut off by the server cannot spend the same credits twice.
+      await saveState(db, { ...state, budget: { ...budget, pot: Math.max(0, budget.pot - tally.credits), spentToday: budget.spentToday + tally.credits } });
     } catch (e) {
       if (e instanceof AllKeysSpentError) { await say('stopped: every Firecrawl key is used up.'); outcome = 'credits'; break; }
       failRun += 1;
@@ -191,7 +205,8 @@ export async function runCatchallStep(opts: { now?: Date; budgetMs?: number } = 
     }
   }
 
-  budget = afterStep(budget, now, { credits: tally.credits, newLeads: tally.match + tally.unclear });
+  const stillDue = outcome === 'ran' ? (await dueOpeners(db, 1, now)).length : 0;
+  budget = bookStep(budget, now, { searched: tally.searched, credits: tally.credits, newLeads: tally.match + tally.unclear, stillDue });
   const note = budget.why;
   const next: SearchState = {
     budget,

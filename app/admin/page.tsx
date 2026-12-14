@@ -12,6 +12,10 @@ import { LiveLog } from './live-log';
 import { LeadCounts } from './lead-counts';
 import { KeyStatus } from './key-status';
 import { ResetPanel } from './reset-panel';
+import { SearchPanel } from './search-panel';
+import { searchOn } from '@/lib/engine/catchall-switch';
+import { parseState, STATE_KEY } from '@/lib/engine/catchall-state';
+import { rollBudget, searchDailyCap } from '@/lib/engine/catchall-budget-calc';
 import './admin.css';
 
 export const dynamic = 'force-dynamic';
@@ -31,6 +35,11 @@ export default async function AdminPage() {
     researchState(),
     budgetLeft().catch(() => null),
   ]);
+  const [isSearchOn, searchRow] = await Promise.all([searchOn(), db.from('engine_kv').select('value').eq('key', STATE_KEY).maybeSingle()]);
+  const cap = searchDailyCap(process.env.SEARCH_DAILY_CAP);
+  const search = parseState(searchRow.data?.value, new Date(), cap);
+  const pot = rollBudget(search.budget, new Date(), cap);
+  const resting = pot.pausedUntil && Date.parse(pot.pausedUntil) > Date.now() ? pot.pausedUntil : null;
   const credits = (todays.data ?? []).reduce((n, r) => n + (r.credits_used ?? 0), 0);
   const stalled = isStalled(research, state.paused, new Date()); // feature 053: open research that has stopped moving
 
@@ -72,6 +81,9 @@ export default async function AdminPage() {
         paused={state.paused}
         pauseReason={state.pause_reason}
       />
+
+      <h2>Search engine</h2>
+      <SearchPanel on={isSearchOn} paused={state.paused} pot={pot.pot} spentToday={pot.spentToday} cap={cap} pausedUntil={resting} why={pot.why} real={search.totals.match} unclear={search.totals.unclear} />
 
       <LiveLog active={research.research_active} paused={state.paused} />
 

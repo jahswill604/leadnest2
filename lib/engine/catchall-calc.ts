@@ -1,7 +1,7 @@
 // Feature 084a. The plain rules of the new daily SEARCH engine (the design in LeadNest Handoff 76). No database, no network, so every rule is tested.
 // One short opener per search plus "Port Harcourt", no site: part (the catch-all), with the platforms that already have their own daily check left out.
 // Every result is sorted into ask (a real request or maybe one, goes on to the intent check) or noise (counted, never shown as a lead).
-// Nothing in this file is used by the app yet (084b adds the runner).
+// Used by catchall-run.ts.
 import { phraseToQueries, trialSlots } from './x-cycle-calc';
 
 export const CITY = 'Port Harcourt';
@@ -9,7 +9,7 @@ export const SEARCH_COST = 2; // about 2 credits per 10 results; a search with n
 export const RESULT_LIMIT = 30; // a bigger limit costs nothing extra and finds no more (Handoff 76), 30 is plenty
 // Owner decision 2026-12-14: this engine looks at the last 3 days, so a request that was posted earlier but not saved yet is still picked up.
 // Repeats are never saved twice (the runner skips every address already in `leads` or `rejected_items`).
-// The rest of the app keeps its 24 hour rule; this engine passes SEARCH_WINDOW_HOURS to buildLead and parseXPost (084a4).
+// The whole app now uses 72 hours too (084a5); this engine still passes SEARCH_WINDOW_HOURS itself.
 export const RECENT_FILTER = 'qdr:d3'; // Google style "past 3 days". It leaks some old posts, so the age is checked again below
 export const RECENT_DAYS = 3;
 export const SEARCH_WINDOW_HOURS = RECENT_DAYS * 24; // 72
@@ -59,7 +59,7 @@ export function nextOpeners(rows: OpenerRow[], size: number, cutoffIso: string):
   const due = rows.filter((r) => (r.status === 'winner' || r.status === 'trial') && (!r.lastCheckedAt || r.lastCheckedAt < cutoffIso));
   const winners = due.filter((r) => r.status === 'winner').sort((a, b) => (b.lastFoundAt ?? '').localeCompare(a.lastFoundAt ?? ''));
   const trials = due.filter((r) => r.status === 'trial').sort((a, b) => (a.lastCheckedAt ?? '').localeCompare(b.lastCheckedAt ?? ''));
-  const n = trialSlots(size, winners.length, trials.length);
+  const n = size <= 1 && winners.length ? 0 : trialSlots(size, winners.length, trials.length); // a single slot goes to a winner
   return [...winners.slice(0, Math.max(0, size - n)), ...trials.slice(0, n)].slice(0, size);
 }
 
@@ -114,7 +114,7 @@ export type Bucket = 'ask' | 'noise';
 export type Sorted = { bucket: Bucket; why: string; seller: boolean };
 
 const TOPIC_PAGE = /tiktok\.com\/(discover|tag|search)\b|instagram\.com\/(explore|tags)\b|\/hashtag\/|\/search\?/i;
-const ASK = /\b(i need|i['\u2019]m looking for|i am looking for|looking for|who knows|who fit|who get|anyone (know|knows|who can|that can|with)|please recommend|recommend(ation|ations)?|where can i (get|find|buy)|in need of|need an?\b|wanted)\b/i;
+const ASK = /\b(i need|i['’]m looking for|i am looking for|looking for|who knows|who fit|who get|anyone (know|knows|who can|that can|with)|please recommend|recommend(ation|ations)?|where can i (get|find|buy)|in need of|need an?\b|wanted)\b/i;
 const JOB_ADVERT = /\b(vacanc(y|ies)|we are hiring|now hiring|apply (now|here)|job seeker|seeking (a )?(job|employment|work)|looking for (a )?(job|employment|work)\b|open to work)\b/i;
 const OTHER_NOISE = /\b(flights?|airfares?|conference|webinar|lyrics|obituary|breaking news|spell caster|love spell)\b/i;
 const SELLER = /\b(dm|inbox|whatsapp)\s+(us|me|now|to order)\b|\b(call|text)\s+(us|now)\b|\bwe (offer|sell|deliver|provide|make|do)\b|\border now\b|\bfor sale\b|\bcontact us\b/i;
@@ -134,7 +134,7 @@ const DAY = 86_400_000;
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const MONTH = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
 const REL = /\b(\d{1,3})\s*(minutes?|mins?|hours?|hrs?|days?|weeks?|wks?|months?|mos?|years?|yrs?|[mhdwy])\s+ago\b/i;
-const SHORT = /(?:^|[\s\u00b7\u2022|.,-])(\d{1,2})\s?([hdwy])(?=$|[\s\u00b7\u2022|.,)-])/i;
+const SHORT = /(?:^|[\s·•|.,-])(\d{1,2})\s?([hdwy])(?=$|[\s·•|.,)-])/i;
 const ISO = /\b(20\d{2})-(\d{2})-(\d{2})\b/;
 const MDY = new RegExp(`\\b${MONTH}\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(20\\d{2}))?\\b`, 'i');
 const DMY = new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+${MONTH}\\.?(?:,?\\s+(20\\d{2}))?\\b`, 'i');

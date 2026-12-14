@@ -1,6 +1,7 @@
 import { NextResponse, after } from 'next/server';
 import { autoTick, runOneStep } from '@/lib/engine/research';
 import { cycleTick } from '@/lib/engine/x-cycle';
+import { searchOn, runSearchOnce } from '@/lib/engine/catchall-switch';
 
 export const maxDuration = 60; // covers the background step that runs after the answer
 
@@ -27,6 +28,10 @@ export async function GET(req: Request) {
   // Feature 060: the weekly X query cycle advances on the heartbeat (one small step), whatever the research mode is.
   after(async () => {
     await cycleTick();
+  });
+  // Feature 084c: when the owner has switched the search engine ON, each heartbeat also runs one short search step.
+  after(async () => {
+    if (await searchOn()) await runSearchOnce({ budgetMs: 20_000 });
   });
   const tick = await autoTick();
   if (!tick.ran) return NextResponse.json(tick);
