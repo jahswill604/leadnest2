@@ -7,8 +7,9 @@ import { phraseToQueries, trialSlots } from './x-cycle-calc';
 export const CITY = 'Port Harcourt';
 export const SEARCH_COST = 2; // about 2 credits per 10 results; a search with no results costs 0
 export const RESULT_LIMIT = 30; // a bigger limit costs nothing extra and finds no more (Handoff 76), 30 is plenty
-export const RECENT_FILTER = 'qdr:d3'; // Google style "past 3 days". It leaks some old posts, so the age is checked again below
-export const RECENT_DAYS = 3;
+// Handoff 80 (owner agreed): was qdr:d3 and 3 days. buildLead only keeps posts from the last 24 hours (feature 048), so asking for 3 days paid for posts that were then dropped.
+export const RECENT_FILTER = 'qdr:d'; // Google style "past day". It leaks some old posts, so the age is checked again below
+export const RECENT_DAYS = 1;
 export const MAX_SEARCHES_PER_RUN = 10;
 // Platforms that have their own daily check. The catch-all leaves them out so its searches reach TikTok, LinkedIn, Reddit, Instagram, Threads and new sites.
 export const DAILY_PLATFORMS = ['facebook.com', 'x.com', 'nairaland.com'];
