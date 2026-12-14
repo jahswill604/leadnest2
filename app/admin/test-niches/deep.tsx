@@ -101,7 +101,8 @@ export function Deep() {
       }
       say(`Round ${round}: ${fresh_.length} new, ${shown} to check. Left out: ${hidden} not requests, ${old} older than 7 days, ${dup} already saved.${unknown ? ` ${unknown} with no date found.` : ''}`);
       if (st.state === 'failed') { why = 'error'; break; }
-      if (fresh_.length === 0) { why = 'nothing new'; break; }
+      if (fresh_.length === 0 && round > 1) { why = 'nothing new'; break; }
+      if (fresh_.length === 0) say(`Round ${round} found nothing new, so the next round tries again${all ? ' on every niche' : ''}.`); // 082j: an empty first round is retried once
       if (st.state === 'stopped' && !all) { why = 'cap'; break; } // an all-niches round that hit its cap still goes on to the next round
       if (PRESS_CAP - used < MIN_CAP) { why = 'press cap'; break; }
       if (round === rounds) why = all ? 'one job' : 'rounds';

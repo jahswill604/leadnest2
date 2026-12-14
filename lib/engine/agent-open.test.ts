@@ -24,7 +24,7 @@ test('the open all-niches brief goes wide: no site list, no site: searches, no p
   assert.doesNotMatch(b, /WHERE TO LOOK/);
   assert.doesNotMatch(b, /PASS 1/);
   assert.doesNotMatch(b, /every one must be searched/);
-  assert.ok(b.length < 6_000, `brief is ${b.length} characters`);
+  assert.ok(b.length < 6_500, `brief is ${b.length} characters`);
 });
 
 test('the open single brief names the thing, goes wide and stays under the prompt limit with a long skip list', () => {
@@ -37,4 +37,14 @@ test('the open single brief names the thing, goes wide and stays under the promp
   assert.doesNotMatch(b, /site:/);
   assert.ok(b.length < 10_000);
   assert.doesNotMatch(buildOpenBrief({ thing: 'a plumber', now: NOW, days: 7, skip: [] }), /ALREADY FOUND/);
+});
+
+test('082j: the open brief tells the agent not to search with dates, to keep undated posts and not to stop early', () => {
+  const b = buildOpenAllBrief({ niches, now: NOW, days: 7, skip: [], credits: 800 });
+  assert.match(b, /Do not put dates or month names in your search words/);
+  assert.match(b, /still a valid lead/);
+  assert.match(b, /Do not stop early/);
+  const skip = Array.from({ length: 400 }, (_, i) => `https://www.facebook.com/groups/1234567890/posts/${i}${'9'.repeat(14)}/`);
+  const withSkip = buildOpenAllBrief({ niches, now: NOW, days: 7, skip, credits: 800 });
+  assert.ok(withSkip.length < 10_000, `brief with a full skip list is ${withSkip.length} characters`);
 });
