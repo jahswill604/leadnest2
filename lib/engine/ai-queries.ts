@@ -1,10 +1,11 @@
-// Feature 060: Groq writes new X ask phrases from research notes and the current winners. One call per cycle.
-// The code (phraseToQueries) builds the real queries as "phrase" "Port Harcourt", so the format cannot drift.
+// Feature 060: Groq writes new ask phrases from research notes and the current winners. One call per cycle.
+// Feature 087: the phrases are platform-neutral (they work on X, TikTok, Instagram, Facebook, Reddit, LinkedIn, Threads, forums and the open web),
+// because the one search covers every platform. The code (phraseToQueries) builds the real queries as "phrase" "Port Harcourt", so the format cannot drift.
 import { parseGenerated } from './x-cycle-calc';
 
 const ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
 const MODEL = 'openai/gpt-oss-120b';
-const SYSTEM = `You write SHORT ASK PHRASES that Nigerians type on X (Twitter) when they want to BUY, RENT or HIRE something in Port Harcourt. The search matches the exact words, so a phrase must be what a person really types at the start of a request.
+const SYSTEM = `You write SHORT ASK PHRASES that Nigerians type in a public post or comment (on X, TikTok, Instagram, Facebook, Reddit, LinkedIn, Threads or a forum) when they want to BUY, RENT or HIRE something in Port Harcourt. The search matches the exact words across all of these places, so a phrase must be what a person really types at the start of a request, and must not belong to only one platform (no hashtags, no "RT", no "thread", no "DM me").
 STRICT RULES (the code rejects anything else):
 - Each phrase is 1 to 4 words, like the winning ones: "I need", "I'm looking for", "where can I get", "please recommend", "in need of", "who knows", "anyone know".
 - Never end a phrase with a, an, the, reliable, good or trusted.
@@ -29,7 +30,7 @@ export function buildPrompt(i: GenIn): string {
   ].join('\n\n');
 }
 
-export async function generateQueries(i: GenIn): Promise<GenOut> {
+export async function generateQueries(i: GenIn, timeoutMs = 30_000): Promise<GenOut> {
   const key = process.env.GROQ_API_KEY;
   if (!key) return { ok: false, status: 0, retryAfter: 0 };
   try {
@@ -44,7 +45,7 @@ export async function generateQueries(i: GenIn): Promise<GenOut> {
         response_format: { type: 'json_object' },
         messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: buildPrompt(i) }],
       }),
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) {
       console.error('query generation unavailable', res.status);
