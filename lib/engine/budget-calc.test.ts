@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseUsage, daysLeft, dailyAllowance, creditsLeftBySource } from './budget-calc';
+import { parseUsage, daysLeft, dailyAllowance, creditsLeftBySource, dailyCap, applyDailyCap, DEFAULT_DAILY_CAP } from './budget-calc';
 
 const now = new Date('2026-12-12T12:00:00Z');
 
@@ -34,4 +34,30 @@ test('split (websites share 50%): websites are capped at their share, social tak
 
 test('the 2026-12-12 case: Market Square already past its share leaves it nothing and X keeps what is left', () => {
   assert.deepEqual(creditsLeftBySource(1378, { websites: 1023, social: 0 }), { websites: 0, social: 355 });
+});
+
+test('083b: the daily cap defaults to 50 and only a positive number from the environment changes it', () => {
+  assert.equal(DEFAULT_DAILY_CAP, 50);
+  assert.equal(dailyCap(undefined), 50);
+  assert.equal(dailyCap(''), 50);
+  assert.equal(dailyCap('0'), 50);
+  assert.equal(dailyCap('-20'), 50);
+  assert.equal(dailyCap('abc'), 50);
+  assert.equal(dailyCap('80'), 80);
+  assert.equal(dailyCap('80.9'), 80);
+});
+
+test('083b: the cap lowers a big allowance to 50, leaves a small one alone, and never goes below 0', () => {
+  assert.equal(applyDailyCap(1378, 50), 50);
+  assert.equal(applyDailyCap(50, 50), 50);
+  assert.equal(applyDailyCap(30, 50), 30);
+  assert.equal(applyDailyCap(0, 50), 0);
+  assert.equal(applyDailyCap(-5, 50), 0);
+  assert.equal(applyDailyCap(135.9, 100), 100);
+});
+
+test('083b: with a 50 cap the day splits 25 websites and 25 social, and extra credits for today sit on top', () => {
+  const base = applyDailyCap(1378, 50);
+  assert.deepEqual(creditsLeftBySource(base, { websites: 0, social: 0 }), { websites: 25, social: 25 });
+  assert.deepEqual(creditsLeftBySource(base + 100, { websites: 0, social: 0 }), { websites: 75, social: 75 });
 });
