@@ -52,12 +52,14 @@ export function Deep() {
     let used = 0;
     let why = '';
     for (let round = 1; round <= rounds; round++) {
-      // 082f: after round 1, an all-niches press looks again only at the niches that gave few or no results.
-      const weak = all && round > 1 ? NICHES.filter((n) => (gotBy[n.name] ?? 0) < WEAK).map((n) => n.name) : [];
-      if (all && round > 1 && weak.length === 0) { why = 'enough'; break; }
-      const s = await (all ? startAllNichesAction([...seen.current], PRESS_CAP - used, weak) : startDeepAction(ask, [...seen.current], PRESS_CAP - used)).catch(() => ({ ok: false as const, message: 'Could not start the agent.' }));
+      // 082f: later all-niches rounds look again only at the niches that gave few or no results.
+      // 082k: all-niches rounds: 1 = open search on every niche, 2 = every niche on every site except Facebook, 3+ = the thin niches again.
+      const phase: 'open' | 'other' = all && round === 2 ? 'other' : 'open';
+      const weak = all && round > 2 ? NICHES.filter((n) => (gotBy[n.name] ?? 0) < WEAK).map((n) => n.name) : [];
+      if (all && round > 2 && weak.length === 0) { why = 'enough'; break; }
+      const s = await (all ? startAllNichesAction([...seen.current], PRESS_CAP - used, weak, phase) : startDeepAction(ask, [...seen.current], PRESS_CAP - used)).catch(() => ({ ok: false as const, message: 'Could not start the agent.' }));
       if (!s.ok) { say(s.message); why = 'error'; break; }
-      say(`Round ${round}: agent started with up to ${s.cap} credits.${s.note ? ` ${s.note}` : ''}${weak.length ? ` Looking again at: ${weak.join(', ')}.` : ''} Watch its live activity below. Keep this screen open.`);
+      say(`Round ${round}: agent started with up to ${s.cap} credits.${s.note ? ` ${s.note}` : ''}${phase === 'other' ? ' Searching every site except Facebook.' : ''}${weak.length ? ` Looking again at: ${weak.join(', ')}.` : ''} Watch its live activity below. Keep this screen open.`);
       since.current = '';
       setLive((x) => [...x, { id: `round-${round}-${Date.now()}`, at: '', who: 'main', kind: 'plan', text: `Round ${round} started` }]);
       let st: AgentStatus | null = null;
@@ -101,7 +103,7 @@ export function Deep() {
       }
       say(`Round ${round}: ${fresh_.length} new, ${shown} to check. Left out: ${hidden} not requests, ${old} older than 7 days, ${dup} already saved.${unknown ? ` ${unknown} with no date found.` : ''}`);
       if (st.state === 'failed') { why = 'error'; break; }
-      if (fresh_.length === 0 && round > 1) { why = 'nothing new'; break; }
+      if (fresh_.length === 0 && round > 1 && !all) { why = 'nothing new'; break; } // an all-niches press always runs its next round
       if (fresh_.length === 0) say(`Round ${round} found nothing new, so the next round tries again${all ? ' on every niche' : ''}.`); // 082j: an empty first round is retried once
       if (st.state === 'stopped' && !all) { why = 'cap'; break; } // an all-niches round that hit its cap still goes on to the next round
       if (PRESS_CAP - used < MIN_CAP) { why = 'press cap'; break; }
