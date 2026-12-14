@@ -176,6 +176,25 @@ export async function keyCredits(key: string): Promise<number | null> {
   } catch { return null; }
 }
 
+// 082r: the free plan allows only about 3 requests a minute per account, and a refused request seems to count too. Starting a round used to send a balance check
+// plus one or more start requests to EVERY key, which used up the limit and made round 2 wait. So a key's balance is remembered for a few minutes (one check per key,
+// not one per round), and the start options that Firecrawl accepted are remembered too (no more refused tries). A cold server instance just asks again, as before.
+const BALANCE_TTL_MS = 10 * 60_000;
+const balances = new Map<string, { left: number | null; at: number }>();
+async function cachedCredits(fp: string, key: string): Promise<number | null> {
+  const c = balances.get(fp);
+  if (c && c.left !== null && Date.now() - c.at < BALANCE_TTL_MS) return c.left;
+  const left = await keyCredits(key);
+  balances.set(fp, { left, at: Date.now() });
+  return left;
+}
+const START_VARIANTS: object[] = [
+  { effort: 'medium', exchange: { enabled: true }, location: { country: 'NG' } },
+  { effort: 'medium', location: { country: 'NG' } },
+  {},
+];
+let goodVariant = 0;
+
 /** Orders keys for a job (082i): known balances first, most credits first, keys under the minimum left out; keys whose balance could not be read come last.
  *  `cap` is what the job may use on that key: the wanted cap, but never more than the key holds (Firecrawl ends a run when the key runs dry, which showed as a small "per-request limit"). */
 export function rankKeys<T>(keys: { k: T; left: number | null }[], need: number): { k: T; left: number | null; cap: number }[] {
@@ -192,7 +211,7 @@ export function rankKeys<T>(keys: { k: T; left: number | null }[], need: number)
 export async function startAgent(prompt: string, maxCredits: number): Promise<{ id: string; cap: number; note: string }> {
   const ks = await import('./key-state'); // loaded here so the helpers above stay testable without a database
   const { usable } = await ks.keysToTry();
-  const lefts = await Promise.all(usable.map(async (k) => ({ k, left: await keyCredits(k.key) })));
+  const lefts = await Promise.all(usable.map(async (k) => ({ k, left: await cachedCredits(k.fp, k.key) })));
   const ranked = rankKeys(lefts, maxCredits);
   if (!ranked.length) {
     const best = lefts.reduce((m, x) => (x.left !== null && x.left > m ? x.left : m), 0);
@@ -203,12 +222,13 @@ export async function startAgent(prompt: string, maxCredits: number): Promise<{ 
   const why: string[] = []; // 082q: what Firecrawl said on each 429, so the log shows the real reason
   for (const r of ranked) {
     const k = r.k;
-    // Set up like Firecrawl's own playground: all tools (exchange on), medium thinking, browsing from Nigeria. If Firecrawl rejects an extra, retry with the plain request.
+    // Set up like Firecrawl's own playground: all tools (exchange on), medium thinking, browsing from Nigeria. If Firecrawl rejects an extra, fall back to a plainer request (082r: and remember which one worked).
     const body = { prompt, schema: AGENT_SCHEMA, maxCredits: r.cap };
     const send = (extra: object) => fetch(API, { method: 'POST', headers: { Authorization: `Bearer ${k.key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, ...extra }), signal: AbortSignal.timeout(25_000) });
-    let res = await send({ effort: 'medium', exchange: { enabled: true }, location: { country: 'NG' } });
-    if (res.status === 400) res = await send({ effort: 'medium', location: { country: 'NG' } });
-    if (res.status === 400) res = await send({});
+    let v = goodVariant;
+    let res = await send(START_VARIANTS[v]);
+    while (res.status === 400 && v < START_VARIANTS.length - 1) { v += 1; res = await send(START_VARIANTS[v]); }
+    if (res.ok) goodVariant = v;
     if (res.status === 402 || res.status === 401) { await ks.markSpent(k); continue; }
     if (res.status === 429) {
       busy += 1;
