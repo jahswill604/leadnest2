@@ -16,6 +16,7 @@ import { isPaused } from './control';
 import { postedFromUrl } from './url-date';
 import { bookStep } from './search-step';
 import { topUpCatchall } from './catchall-topup';
+import { keepOrder } from './catchall-gen-calc';
 import { logActivity } from './activity';
 import { PORT_HARCOURT } from './cities';
 import {
@@ -77,8 +78,8 @@ async function dueOpeners(db: Db, size: number, now: Date, manual = false): Prom
   let chosen = nextOpeners(all, size, cutoff);
   // Feature 086: the owner pressed the button and every phrase was used lately: search the ones used longest ago, so the press always does something.
   if (manual && chosen.length === 0) chosen = oldestOpeners(all, size);
-  const picked = new Set(chosen.map((r) => r.url));
-  return all.filter((r) => picked.has(r.url));
+  // Feature 088: keep the order they were chosen in (best first). A step only has time for about 2 searches, so the order decides which ones run.
+  return keepOrder(chosen, all);
 }
 
 /** Addresses already saved as leads or already rejected. Looked up in chunks so a long list never overflows the request address. */
