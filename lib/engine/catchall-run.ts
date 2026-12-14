@@ -3,6 +3,8 @@
 // search them, sort and screen every result, save the real requests (clear) and the doubtful ones (unclear) to `leads`, put the noise in
 // `rejected_items`, update each opener's status, then book the step (a step that found nothing new makes the engine rest 4 hours).
 // The state lives in public.engine_kv under the key `search_run`. Every step is written to engine_log (source 'research', lines start with "Search:").
+// Feature 084a4 (owner, 2026-12-14): this engine keeps posts from the last 3 days (SEARCH_WINDOW_HOURS), the rest of the app keeps 24 hours.
+// A post already in `leads` or `rejected_items` is skipped before anything else (knownUrls), so a repeat is never saved twice.
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { buildLead } from './lead';
 import { screenLead } from './check-intent';
@@ -14,7 +16,7 @@ import { recordCredits } from './budget';
 import { logActivity } from './activity';
 import { PORT_HARCOURT } from './cities';
 import {
-  OPENER_PREFIX, RESULT_LIMIT, RECENT_FILTER, SEARCH_COST, seedRows, nextOpeners, searchText, realUrl, platformOf, sortHit, ageHint, tooOld,
+  OPENER_PREFIX, RESULT_LIMIT, RECENT_FILTER, SEARCH_COST, SEARCH_WINDOW_HOURS, seedRows, nextOpeners, searchText, realUrl, platformOf, sortHit, ageHint, tooOld,
   emptyTally, type Tally, type OpenerRow,
 } from './catchall-calc';
 import { searchDailyCap, rollBudget, planStep, afterStep } from './catchall-budget-calc';
@@ -134,7 +136,7 @@ export async function runCatchallStep(opts: { now?: Date; budgetMs?: number } = 
       tally.results += hits.length;
 
       const urls = hits.map((h) => realUrl(h.url));
-      const seen = await knownUrls(db, urls);
+      const seen = await knownUrls(db, urls); // anything already in the database is a repeat and is never saved again
       const rejects: { url: string; reason: string }[] = [];
       let fresh = 0;
       let saved = 0;
@@ -150,11 +152,11 @@ export async function runCatchallStep(opts: { now?: Date; budgetMs?: number } = 
         if (sorted.bucket === 'noise') { tally.noise += 1; rejects.push({ url, reason: `search: ${sorted.why}` }); continue; }
         const hint = ageHint(text, now);
         if (hint && tooOld(hint.at, now)) { tally.old += 1; rejects.push({ url, reason: `search: too old (${hint.how})` }); continue; }
-        const postedAt = new Date(Math.min(hint?.at ?? now.getTime(), now.getTime())).toISOString(); // no date in the snippet: the search was limited to recent posts, so it counts as found now
+        const postedAt = new Date(Math.min(hint?.at ?? now.getTime(), now.getTime())).toISOString(); // no date in the snippet: the search was limited to the last 3 days, so it counts as found now
         const prof = profileOf(url);
-        const parsed = parseXPost({ id: url, username: 'poster', url, text, created_at: postedAt }, now, { anyCity: true });
+        const parsed = parseXPost({ id: url, username: 'poster', url, text, created_at: postedAt }, now, { anyCity: true, windowHours: SEARCH_WINDOW_HOURS });
         if (!parsed.ok) { tally.noise += 1; rejects.push({ url, reason: `search: ${parsed.reason}` }); continue; }
-        const row = buildLead({ ...parsed.lead, platform: siteOf(platformOf(url)), contact: prof?.profile ?? url, contactKind: 'profile' }, now);
+        const row = buildLead({ ...parsed.lead, platform: siteOf(platformOf(url)), contact: prof?.profile ?? url, contactKind: 'profile' }, now, SEARCH_WINDOW_HOURS);
         if (row) row.poster = prof ? `@${prof.handle}` : null;
         let lead = await screenLead(row, { chooseCity: true });
         if (!lead) { tally.old += 1; rejects.push({ url, reason: 'search: too weak or too old' }); continue; }
