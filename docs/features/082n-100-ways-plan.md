@@ -1,0 +1,8 @@
+# 082n. The agent plans 100 ways to ask, per niche, before it searches
+
+Owner: every niche has many ways a request can be made; the agent must plan at least 100 for each niche first, then search with them. For extra niches (outside the app's 9) it first decides which niche is worth searching (example: medical), writes 100+ ways for it, then searches. Jobs rule NOT changed (company job adverts stay "not a lead"; owner will revisit).
+
+- `agent-open.ts` `nicheFirst`: REQUEST PLAN: before any search, write at least 100 ways for EACH listed niche (items, wordings, questions, problems, urgent/casual, Nigerian English and Pidgin, spellings, budgets, areas, comments under sellers' posts); put several into one search and rotate through all 100 so none is unused (900 single searches do not fit the credits); new ones when a search dries up. In open and sweep briefs, extras: the agent first asks which outside niche is worth searching, writes 100+ ways for each it picks, searches with them, tags "Other: <name>", at most about a quarter of credits. Follow-up rounds: 100 ways for the thin niches only, no extras.
+- Single-thing brief: at least 100 ways to ask for that thing first.
+- To make room under 10,000 characters: shorter date sentence, shorter sweep intro, two examples removed from `GOOD_ALL`. Links already found now fill what is left (sweep about 680 characters, about 7 links; open about 1,100). The app still skips posts it has seen or saved.
+- Tests: 166 pass; `tsc --noEmit` only the old `business.test.ts` error. NOT run: Vercel build, live run. Not known: whether the agent really writes 100 per niche or how many credits that planning uses; read the live feed.

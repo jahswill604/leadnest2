@@ -118,3 +118,23 @@ test('082m: the single-thing brief names the app niches', async () => {
   for (const n of NICHES) assert.match(b, new RegExp(n.name));
   assert.match(b, /a tutor/);
 });
+
+test('082n: the multi-niche briefs make the agent plan at least 100 ways per niche first and rotate through them; extra niches get their own 100-way plan', async () => {
+  const { buildFollowUpBrief } = await import('./agent-followup');
+  const a = { niches, now: NOW, days: 7, skip: [], credits: 800 };
+  for (const b of [buildOpenAllBrief(a), buildSweepBrief(a), buildFollowUpBrief(a)]) {
+    assert.match(b, /REQUEST PLAN \(do this before any search\): for EACH listed niche write out at least 100 different ways/);
+    assert.match(b, /rotate through all 100 for every niche/);
+  }
+  for (const b of [buildOpenAllBrief(a), buildSweepBrief(a)]) {
+    assert.match(b, /ask yourself which such niche is worth searching/);
+    assert.match(b, /for each one you pick write out at least 100 ways/);
+    assert.match(b, /medical/);
+  }
+  assert.doesNotMatch(buildFollowUpBrief(a), /ask yourself which such niche/);
+  assert.match(buildOpenBrief({ thing: 'a tutor', now: NOW, days: 7, skip: [] }), /write out at least 100 different ways/);
+});
+
+test('082n: the Jobs rule is unchanged: company job adverts are still listed as not a lead', () => {
+  assert.match(buildOpenAllBrief({ niches, now: NOW, days: 7, skip: [], credits: 800 }), /company job adverts and vacancies/);
+});
