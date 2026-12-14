@@ -6,6 +6,7 @@
 // Feature 084a4 (owner, 2026-12-14): this engine keeps posts from the last 3 days (SEARCH_WINDOW_HOURS).
 // Feature 084c: credits are counted under 'search' (not 'social'). The post date is read from the address when it holds one; a post with no date at all goes to Unclear.
 // A post already in `leads` or `rejected_items` is skipped before anything else (knownUrls), so a repeat is never saved twice.
+// Feature 090: 10 results per search (3 times cheaper) and hidden Google links are resolved (catchall-redirect.ts).
 // Feature 089 (owner, 2026-12-14): the search keeps going in ROUNDS, like the Firecrawl agent. A phrase is due once per round (not "3 hours since its last use").
 // When phrases run low, Groq writes more (told how the results word their requests). The round ends after DRY_LIMIT searches in a row with no new request,
 // or when no new phrase can be found; only then does the engine rest 4 hours. The next round starts after the rest. Rules: catchall-round-calc.ts.
@@ -20,10 +21,11 @@ import { postedFromUrl } from './url-date';
 import { bookStep } from './search-step';
 import { topUpCatchall } from './catchall-topup';
 import { keepOrder } from './catchall-gen-calc';
+import { resolveHidden } from './catchall-redirect';
 import { logActivity } from './activity';
 import { PORT_HARCOURT } from './cities';
 import {
-  OPENER_PREFIX, RESULT_LIMIT, RECENT_FILTER, SEARCH_COST, SEARCH_WINDOW_HOURS, seedRows, nextOpeners, searchText, realUrl, platformOf, sortHit, ageHint, tooOld,
+  OPENER_PREFIX, RECENT_FILTER, SEARCH_COST, SEARCH_WINDOW_HOURS, seedRows, nextOpeners, searchText, realUrl, platformOf, sortHit, ageHint, tooOld,
   emptyTally, oldestOpeners, type Tally, type OpenerRow,
 } from './catchall-calc';
 import { searchDailyCap, rollBudget, planStep, PAUSE_MS, PAUSE_HOURS } from './catchall-budget-calc';
@@ -38,6 +40,7 @@ export interface StepResult { outcome: StepOutcome; why: string; tally: Tally }
 
 const STEP_MS = 30_000; // a Vercel step is cut off at 60 seconds; one search can take up to 25
 const DUE_HOURS = 3; // only used when no round is given: an opener searched less than this long ago is not due
+const SEARCH_LIMIT = 10; // Feature 090: 30 results cost 6 credits, 10 cost 2. The same credits now buy 3 times as many searches.
 const FAIL_LIMIT = 3;
 const UNKNOWN_BALANCE = 1_000_000; // the real Firecrawl balance is not read here: post() stops the step with AllKeysSpentError when every key is empty
 const say = (m: string) => logActivity('research', `Search: ${m}`);
@@ -170,10 +173,13 @@ export async function runCatchallStep(opts: { now?: Date; budgetMs?: number; man
     let found = 0;
     try {
       await say(`searching ${query}`);
-      const res = await post('/v2/search', { query: searchText(query), limit: RESULT_LIMIT, sources: ['web'], tbs: RECENT_FILTER });
+      const res = await post('/v2/search', { query: searchText(query), limit: SEARCH_LIMIT, sources: ['web'], tbs: RECENT_FILTER });
       if (!res.ok) throw new Error(`Firecrawl search ${res.status}`);
       const json: unknown = await res.json();
-      const hits = findWebHits(json);
+      // Feature 090: hidden Google links (google.com/goto?url=TOKEN) are followed to the real post address instead of being thrown away.
+      const found0 = await resolveHidden(findWebHits(json));
+      const hits = found0.hits;
+      if (found0.hidden > 0) await say(`  ${found0.resolved} of ${found0.hidden} hidden links resolved to real addresses${found0.resolved < found0.hidden && found0.sample ? ` (the rest: ${found0.sample})` : ''}.`);
       const credits = costOf(json, hits.length);
       if (credits > 0) await recordSearchCredits(db, credits);
       failRun = 0;
