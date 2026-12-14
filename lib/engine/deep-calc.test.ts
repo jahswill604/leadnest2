@@ -23,7 +23,7 @@ test('walls are social hosts; time filter follows the freshness rule', () => {
   assert.equal(WALL.test('facebook.com'), true);
   assert.equal(WALL.test('nairaland.com'), false);
   assert.equal(tbsFor(new Date('2026-12-12T10:00:00Z')), 'qdr:m'); // 28 day rule today
-  assert.equal(tbsFor(new Date('2026-12-14T10:00:00Z')), 'qdr:d'); // 24 hour rule
+  assert.equal(tbsFor(new Date('2026-12-14T10:00:00Z')), 'qdr:d3'); // 3 day rule
 });
 
 test('open searches can carry an item word; new sources skip walls and giants', () => {

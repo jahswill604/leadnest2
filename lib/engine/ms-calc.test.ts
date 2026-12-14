@@ -36,9 +36,9 @@ test('newest first, known and old pages left out, counts reported', () => {
   assert.equal(r.unknown, 4);
 });
 
-test('under the 24 hour rule a page changed two days ago is not read', () => {
+test('under the 3 day rule a page changed five days ago is not read', () => {
   const now = new Date('2026-12-14T10:00:00Z');
-  const r = pickNew([{ loc: 'https://x.com/requests/a', lastmod: '2026-12-12T00:00:00.000Z' }, { loc: 'https://x.com/requests/b', lastmod: '2026-12-14T01:00:00.000Z' }], new Set(), now);
+  const r = pickNew([{ loc: 'https://x.com/requests/a', lastmod: '2026-12-09T00:00:00.000Z' }, { loc: 'https://x.com/requests/b', lastmod: '2026-12-14T01:00:00.000Z' }], new Set(), now);
   assert.deepEqual(r.urls, ['https://x.com/requests/b']);
 });
 

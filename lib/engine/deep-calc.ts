@@ -41,5 +41,5 @@ export function hitOk(url: string, host: string): boolean {
 /** Google-style time filter that follows the one freshness setting. */
 export function tbsFor(now: Date): string {
   const d = freshDays(now);
-  return d <= 1 ? 'qdr:d' : d <= 7 ? 'qdr:w' : 'qdr:m';
+  return d <= 1 ? 'qdr:d' : d < 7 ? `qdr:d${d}` : d === 7 ? 'qdr:w' : 'qdr:m';
 }
