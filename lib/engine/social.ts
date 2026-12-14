@@ -30,8 +30,9 @@ export const BUYER_COMMENT =
  * Feature 079a (owner): opts.anyCity accepts a post that names ANY known Nigerian city, not only Port Harcourt. The city is the first one the text
  * names (Port Harcourt first); a post that names several is settled later by screenLead (check-intent.ts) with the AI. A post that names no city
  * at all is still rejected as "not Port Harcourt". Without anyCity nothing changes.
+ * Feature 084a4 (owner): opts.windowHours is a freshness window of the engine's own (the search engine uses 72). Left out, the 24 hour rule applies.
  */
-export function parseXPost(p: XPost, now: Date, opts: { cityKnown?: boolean; buyerComment?: boolean; city?: string; anyCity?: boolean } = {}): ParseResult {
+export function parseXPost(p: XPost, now: Date, opts: { cityKnown?: boolean; buyerComment?: boolean; city?: string; anyCity?: boolean; windowHours?: number } = {}): ParseResult {
   const no = (reason: string): ParseResult => ({ ok: false, reason });
   const text = p.text.replace(/\s+/g, ' ').trim();
   if (/^RT @/.test(text)) return no('repost');
@@ -49,7 +50,7 @@ export function parseXPost(p: XPost, now: Date, opts: { cityKnown?: boolean; buy
   const t = Date.parse(p.created_at);
   if (Number.isNaN(t)) return no('no posted date');
   const postedAt = new Date(t).toISOString();
-  const stale = staleReason(postedAt, now);
+  const stale = staleReason(postedAt, now, opts.windowHours);
   if (stale) return no(stale);
   if (!opts.buyerComment && !detectAction(text)) return no('no clear request');
   const intent = judgeIntent(text); // feature 047: a real person asking, not an advert, reply, opinion or meme
