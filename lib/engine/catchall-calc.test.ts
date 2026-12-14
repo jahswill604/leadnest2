@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   queryFor, searchText, seedRows, nextOpeners, searchesAffordable, realUrl, platformOf, sortHit, ageHint, tooOld, perCredit,
-  emptyTally, SEED_OPENERS, DAILY_PLATFORMS, type OpenerRow,
+  emptyTally, SEED_OPENERS, DAILY_PLATFORMS, RECENT_FILTER, RECENT_DAYS, type OpenerRow,
 } from './catchall-calc';
 
 const NOW = new Date('2026-12-14T12:00:00Z');
@@ -94,11 +94,18 @@ test('ageHint reads relative ages, short ages, ISO dates and month names, and sa
   assert.equal(ageHint('please recommend a good tailor in Port Harcourt', NOW), null);
 });
 
-test('tooOld allows the 3 day window plus one day of grace', () => {
+test('the search asks for the past day only, matching the 24 hour lead rule', () => {
+  assert.equal(RECENT_FILTER, 'qdr:d');
+  assert.equal(RECENT_DAYS, 1);
+});
+
+test('tooOld allows the 1 day window plus one day of grace', () => {
   assert.equal(tooOld(NOW.getTime() - 1 * DAY, NOW), false);
-  assert.equal(tooOld(NOW.getTime() - 4 * DAY, NOW), false);
-  assert.equal(tooOld(NOW.getTime() - 5 * DAY, NOW), true);
+  assert.equal(tooOld(NOW.getTime() - 2 * DAY, NOW), false);
+  assert.equal(tooOld(NOW.getTime() - 3 * DAY, NOW), true);
   assert.equal(tooOld(NOW.getTime() - 2 * 365 * DAY, NOW), true);
+  assert.equal(tooOld(NOW.getTime() - 4 * DAY, NOW, 3), false); // a wider window can still be passed in
+  assert.equal(tooOld(NOW.getTime() - 5 * DAY, NOW, 3), true);
 });
 
 test('perCredit and emptyTally', () => {
