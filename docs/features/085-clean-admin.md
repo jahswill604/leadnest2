@@ -8,3 +8,4 @@
 - A post kept as Unclear is saved in `leads` and waits on the Unclear page. It never shows as "Saved". The live activity now has a "To check" chip for those lines (amber), next to Saved and Errors.
 - The Now strip no longer says "Idle" while a step is writing lines: a line in the last 90 seconds counts as running ("Searching the web").
 - Web search lines are labelled "Web search".
+- Timer: `engine_tick` now also fires while Automatic is ON (migration `20261214220000_tick_when_automatic.sql`, applied). With every phrase used in the last 3 hours the step stops quietly, so the log stays calm; the 170 credit cap still applies.
