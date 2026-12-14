@@ -31,9 +31,9 @@ const AREAS = [
 const findArea = (text: string) =>
   AREAS.find((a) => new RegExp(`\\b${a}\\b`, 'i').test(text));
 
-/** A parsed request page to a `leads` row, or null when it is too weak or too old to store. */
-export function buildLead(p: ParsedLead, now = new Date()): LeadRow | null {
-  if (staleReason(p.postedAt, now)) return null; // feature 048: from 2026-12-13 only the last 24 hours
+/** A parsed request page to a `leads` row, or null when it is too weak or too old to store. `windowHours` is only for an engine with its own wider window (084a4). */
+export function buildLead(p: ParsedLead, now = new Date(), windowHours?: number): LeadRow | null {
+  if (staleReason(p.postedAt, now, windowHours)) return null; // feature 048: from 2026-12-13 only the last 24 hours (unless the engine has its own window)
   const age = ageInDays(p.postedAt, now);
   const city = p.city || 'Port Harcourt';
   const area = city === 'Port Harcourt' ? findArea(`${p.title} ${p.location}`) : undefined;
