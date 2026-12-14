@@ -1,6 +1,6 @@
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { buildPool } from './key-pool';
-import { parseUsage, dailyAllowance, creditsLeftBySource, FALLBACK_PER_KEY, type KeyInfo } from './budget-calc';
+import { parseUsage, dailyAllowance, creditsLeftBySource, dailyCap, applyDailyCap, FALLBACK_PER_KEY, type KeyInfo } from './budget-calc';
 
 // Feature 034. The day's allowance is worked out ONCE per UTC day from what every key really has left
 // (GET /v2/team/credit-usage costs no credits). Spending is counted in public.credit_days.
@@ -8,6 +8,8 @@ import { parseUsage, dailyAllowance, creditsLeftBySource, FALLBACK_PER_KEY, type
 // Feature 080 (owner decision 2026-12-13): the daily cap is ON again, and extra credits are for TODAY ONLY.
 // Anything not used by the end of the UTC day is gone. Tomorrow starts from its own allowance (worked out from what the keys still hold).
 // The old carry-over of unused extra credits was removed. The column credit_allowance.carry_bonus is no longer read.
+// Feature 083b (owner decision 2026-12-14): the day's OWN allowance is capped at 50 credits (env DAILY_CREDIT_CAP changes it).
+// The cap is applied every time the row is read, so a row stored earlier today is capped too. Extra credits (bonus) are not capped.
 export type Source = 'websites' | 'social';
 export type AllowanceRow = { allowance: number; bonus: number };
 const db = () => createAdminSupabase();
@@ -16,6 +18,9 @@ const dayOf = (d: Date) => d.toISOString().slice(0, 10);
 // Feature 080: the cap is back on. Set to true only to let every source search until Firecrawl itself refuses.
 export const NO_DAILY_CAP = false;
 const OPEN = 1_000_000_000;
+
+/** 083b: the stored row is never changed; the cap is applied on the way out. */
+const capped = (r: AllowanceRow): AllowanceRow => ({ allowance: applyDailyCap(r.allowance, dailyCap(process.env.DAILY_CREDIT_CAP)), bonus: r.bonus });
 
 async function keyInfo(key: string): Promise<KeyInfo | null> {
   try {
@@ -32,18 +37,18 @@ async function readRow(day: string): Promise<AllowanceRow | undefined> {
   return { allowance: data.allowance, bonus: Number(data.bonus ?? 0) };
 }
 
-/** Today's row (own allowance plus extra). The first caller of the day computes and stores it; everyone else reads it. */
+/** Today's row (own allowance plus extra). The first caller of the day computes and stores it; everyone else reads it. The own allowance is capped (083b). */
 export async function todaysRow(now = new Date()): Promise<AllowanceRow> {
   const day = dayOf(now);
   const have = await readRow(day);
-  if (have) return have;
+  if (have) return capped(have);
   const pool = buildPool(process.env);
   const infos = (await Promise.all(pool.map((k) => keyInfo(k.key)))).filter((x): x is KeyInfo => x !== null);
   const base = infos.length ? dailyAllowance(infos, now) : pool.length * FALLBACK_PER_KEY;
   await db()
     .from('credit_allowance')
     .upsert({ day, allowance: base, detail: { keys: pool.length, answered: infos.length } }, { onConflict: 'day', ignoreDuplicates: true });
-  return (await readRow(day)) ?? { allowance: base, bonus: 0 };
+  return capped((await readRow(day)) ?? { allowance: base, bonus: 0 });
 }
 
 /** What may be spent today in total: the day's own allowance plus any extra the owner added today. */
