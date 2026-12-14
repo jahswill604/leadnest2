@@ -9,8 +9,12 @@ import { LIST_CHECKS } from '@/lib/engine/agent-open';
 import { NICHES } from '@/lib/site';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const POLL_MS = 4_000; // how often the live activity refreshes
+const POLL_MS = 10_000; // how often the live activity refreshes (082p: was 4 seconds; each check asks Firecrawl, and the free plan allows few requests a minute)
 const ROUND_TIMEOUT_MS = 20 * 60_000;
+// 082p: when Firecrawl says "per-minute limit" at the start of a round, wait and try again instead of ending the press.
+const RETRY_WAIT_MS = 60_000;
+const RETRY_MAX = 3;
+const limited = (m: string) => /per-minute|try again shortly|rate.?limit/i.test(m);
 const WEAK = 2; // 082f: a niche with fewer results than this gets another look in the next all-niches round
 const ICON: Record<TraceLine['kind'], string> = { plan: '▶', think: '💭', search: '🔎', open: '📄', tool: '🔧', done: '✓', problem: '⚠️', agent: '👥' };
 // 082m: the niche of a result, matched to the app's own niche names; anything else is "Other" (outside the app's niches) or "Not tagged".
@@ -83,7 +87,17 @@ export function Deep() {
       const weak = all && round > 2 ? NICHES.filter((n) => (gotBy[n.name] ?? 0) < WEAK).map((n) => n.name) : [];
       if (all && round > 2 && weak.length === 0) { why = 'enough'; break; }
       roundText.current = [];
-      const s = await (all ? startAllNichesAction([...seen.current], PRESS_CAP - used, weak, phase, digest()) : startDeepAction(ask, [...seen.current], PRESS_CAP - used)).catch(() => ({ ok: false as const, message: 'Could not start the agent.' }));
+      const begin = () => (all ? startAllNichesAction([...seen.current], PRESS_CAP - used, weak, phase, digest()) : startDeepAction(ask, [...seen.current], PRESS_CAP - used)).catch(() => ({ ok: false as const, message: 'Could not start the agent.' }));
+      let first = await begin();
+      // 082p: Firecrawl's per-minute limit is not a reason to end the press. Wait a minute and ask again, up to RETRY_MAX times.
+      for (let tries = 1; !first.ok && limited(first.message) && tries <= RETRY_MAX; tries++) {
+        say(`Round ${round}: Firecrawl per-minute limit. Waiting 60 seconds, then trying again (try ${tries} of ${RETRY_MAX}).`);
+        setWorking(`Round ${round}: waiting 60 seconds for Firecrawl's per-minute limit (try ${tries} of ${RETRY_MAX})`);
+        await sleep(RETRY_WAIT_MS);
+        setWorking('');
+        first = await begin();
+      }
+      const s = first;
       if (!s.ok) { say(s.message); why = 'error'; break; }
       say(`Round ${round}: agent started with up to ${s.cap} credits.${s.note ? ` ${s.note}` : ''}${all ? ' Must-visit list first (about 60% of the credits), then its own choice (about 40%).' : ''}${all && round > 1 ? ' Told which places earlier rounds already searched.' : ''}${phase === 'sweep' ? ' Sweeping every kind of place one by one, Facebook and all other sites.' : ''}${weak.length ? ` Looking again at: ${weak.join(', ')}.` : ''} Watch its live activity below. Keep this screen open.`);
       since.current = '';
