@@ -7,6 +7,7 @@ import { logEvent } from '@/lib/engine/events';
 import { logActivity } from '@/lib/engine/activity';
 import { beginResearch, endResearch, researchState, setAutoMode } from '@/lib/engine/research';
 import { runSearchOnce } from '@/lib/engine/catchall-switch';
+import { budgetLeft } from '@/lib/engine/budget';
 
 // Feature 085. The owner's three controls: Find leads now, Stop, Automatic.
 /** One press starts everything: un-pauses, opens a research (Market Square and X, run by the minute timer) and runs a web search step now. */
@@ -16,7 +17,9 @@ export async function findLeadsAction(): Promise<string> {
   const s = await researchState();
   if (!s.research_active) await beginResearch();
   await logEvent('owner_action', 'Owner pressed Find leads now.');
-  await logActivity('research', 'Started by you. Market Square and X begin within a minute.');
+  const b = await budgetLeft().catch(() => null);
+  const over = !!b && b.spent.websites + b.spent.social >= b.allowance;
+  await logActivity('research', over ? `Started by you. Market Square and X wait: today's credits are used up (${b!.spent.websites + b!.spent.social} of ${b!.allowance}).` : 'Started by you. Market Square and X begin within a minute.');
   let web = '';
   try {
     const r = await runSearchOnce({ manual: true, budgetMs: 25_000 });
@@ -26,7 +29,7 @@ export async function findLeadsAction(): Promise<string> {
     web = 'Web search had an error. See the live activity.';
   }
   revalidatePath('/admin');
-  return `${web} Market Square and X carry on by themselves. You can lock your phone.`;
+  return over ? `${web} Market Square and X wait until tomorrow (credits used up). You can lock your phone.` : `${web} Market Square and X carry on by themselves. You can lock your phone.`;
 }
 
 export async function stopEverythingAction() {

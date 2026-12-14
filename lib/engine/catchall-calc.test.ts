@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  queryFor, searchText, seedRows, nextOpeners, searchesAffordable, realUrl, platformOf, sortHit, isJunkAddress, ageHint, tooOld, perCredit,
+  queryFor, searchText, seedRows, nextOpeners, searchesAffordable, realUrl, platformOf, sortHit, isJunkAddress, oldestOpeners, ageHint, tooOld, perCredit,
   emptyTally, SEED_OPENERS, DAILY_PLATFORMS, RECENT_FILTER, RECENT_DAYS, SEARCH_WINDOW_HOURS, type OpenerRow,
 } from './catchall-calc';
 
@@ -125,4 +125,11 @@ test('isJunkAddress: only topic pages and hidden Google redirects, never a real 
   assert.equal(isJunkAddress('https://www.threads.com/@someone/post/Dg2JxrGF8PN/'), false);
   assert.equal(isJunkAddress('https://www.tiktok.com/@someone/video/7718531613381889288'), false);
   assert.equal(sortHit('https://www.google.com/goto?url=CAESxw', 'I need a tailor in Port Harcourt').bucket, 'noise');
+});
+
+test('oldestOpeners: the longest-ago phrases first, never a retired one', () => {
+  const r = (url: string, status: OpenerRow['status'], lastCheckedAt: string | null): OpenerRow => ({ url, status, lastCheckedAt, lastFoundAt: null });
+  const rows = [r('a', 'winner', '2026-12-14T20:59:00Z'), r('b', 'trial', '2026-12-14T20:54:00Z'), r('c', 'trial', null), r('d', 'retired' as OpenerRow['status'], null)];
+  assert.deepEqual(oldestOpeners(rows, 2).map((x) => x.url), ['c', 'b']);
+  assert.equal(oldestOpeners(rows, 0).length, 0);
 });

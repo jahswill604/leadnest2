@@ -63,6 +63,14 @@ export function nextOpeners(rows: OpenerRow[], size: number, cutoffIso: string):
   return [...winners.slice(0, Math.max(0, size - n)), ...trials.slice(0, n)].slice(0, size);
 }
 
+/** Feature 086. When the owner presses the button and nothing is due, the phrases that were searched longest ago go first (winners and trials alike). */
+export function oldestOpeners(rows: OpenerRow[], size: number): OpenerRow[] {
+  return rows
+    .filter((r) => r.status === 'winner' || r.status === 'trial')
+    .sort((a, b) => (a.lastCheckedAt ?? '').localeCompare(b.lastCheckedAt ?? ''))
+    .slice(0, Math.max(0, size));
+}
+
 /** How many searches the credits allow, never more than a run may do. */
 export function searchesAffordable(credits: number, perSearch = SEARCH_COST, max = MAX_SEARCHES_PER_RUN): number {
   if (!Number.isFinite(credits) || credits < perSearch) return 0;

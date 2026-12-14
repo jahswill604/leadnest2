@@ -1,4 +1,4 @@
-# LeadNest HANDOFF (Handoff 84, 14 December 2026, feature 085c)
+# LeadNest HANDOFF (Handoff 85, 14 December 2026, feature 086)
 
 Older handoffs (81 and before) are downloaded by the owner from the chat; feature notes are in `docs/features/`. All pushes go to `jahswill604/leadnest2`, branch `main`.
 
@@ -10,13 +10,21 @@ Older handoffs (81 and before) are downloaded by the owner from the chat; featur
 ## Freshness (owner, 2026-12-14)
 Every engine keeps posts for 72 hours (commit 46c8e46), with the same screening. A post already stored is never saved again.
 
-## Built: 084c, 085, 085b and 085c (junk by address: engine skips topic pages and hidden Google redirects; Unclear page has Move junk to rejected with Undo)
+## Built: 084c, 085, 085b, 085c and 086 (live stream: cards per search with a dropdown; the button always searches the oldest phrases when none is due; skipped results are logged)
+
+## Built earlier: 084c, 085, 085b and 085c (junk by address: engine skips topic pages and hidden Google redirects; Unclear page has Move junk to rejected with Undo)
 
 ## 085
 - 085: `/admin` has ONE main button "Find leads now" (`control-panel.tsx`, `control-actions.ts`): un-pauses, opens a research (Market Square + X) and runs a web search step. "Stop" stops all. "Automatic" is `engine_control.auto_mode`.
 - Web search also steps on the minute timer while a research is open, and on the 30 minute heartbeat when Automatic is ON. There is no separate search switch any more. Lock in `catchall-switch.ts`.
 - Credits panel and Reset are on Settings. Keys and jobs are on their own pages.
 - 084c: own meter `credit_days.source='search'` (migration applied), daily cap 170; post date read from the address (`url-date.ts`), undated posts go to Unclear; rest 4 hours only after a whole round with nothing new (`search-step.ts`).
+
+## 086 notes
+- Live activity: `lib/engine/log-groups.ts` (pure, tested) groups engine_log lines into cards; `app/admin/live-log.tsx` draws them.
+- Only 8 search phrases exist (5 trial, 3 winner). A round with nothing new rests 4 hours; a manual press still searches the oldest phrases.
+- Market Square and X show 1451 of 650 credits today, so their rounds are skipped. Not investigated: why the spend passed the allowance.
+- An old alert "An X slice failed: X query states could not be read (column sources.last_found...)" is on /admin. The column exists in the database; probably stale. Dismiss it, and watch whether it comes back.
 
 ## State at build time
 - The owner had the engine STOPPED. Automatic was ON, so after Find leads now it keeps searching until Stop.

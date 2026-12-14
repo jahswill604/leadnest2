@@ -19,7 +19,7 @@ import { logActivity } from './activity';
 import { PORT_HARCOURT } from './cities';
 import {
   OPENER_PREFIX, RESULT_LIMIT, RECENT_FILTER, SEARCH_COST, SEARCH_WINDOW_HOURS, seedRows, nextOpeners, searchText, realUrl, platformOf, sortHit, ageHint, tooOld,
-  emptyTally, type Tally, type OpenerRow,
+  emptyTally, oldestOpeners, type Tally, type OpenerRow,
 } from './catchall-calc';
 import { searchDailyCap, rollBudget, planStep } from './catchall-budget-calc';
 import { STATE_KEY, parseState, addTally, addRun, siteOf, profileOf, type SearchState } from './catchall-state';
@@ -33,6 +33,9 @@ const DUE_HOURS = 3; // an opener searched less than this long ago is not search
 const FAIL_LIMIT = 3;
 const UNKNOWN_BALANCE = 1_000_000; // the real Firecrawl balance is not read here: post() stops the step with AllKeysSpentError when every key is empty
 const say = (m: string) => logActivity('research', `Search: ${m}`);
+/** A short, readable form of an address for the log: no scheme, no long tokens. */
+const shortUrl = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/([?&]url=)[^&]{12,}/, '$1...').slice(0, 70);
+const skipLine = (why: string, url: string) => say(`skipped (${why.replace(/^search: /, '')}): ${shortUrl(url)}`);
 const errText = (e: unknown): string => {
   if (e instanceof Error) return e.message;
   if (typeof e === 'object' && e !== null && 'message' in e) return String((e as { message: unknown }).message);
@@ -63,14 +66,17 @@ async function ensureOpeners(db: Db, now: Date) {
 }
 
 type Stored = OpenerRow & { leadsFound: number; tries: number };
-async function dueOpeners(db: Db, size: number, now: Date): Promise<Stored[]> {
+async function dueOpeners(db: Db, size: number, now: Date, manual = false): Promise<Stored[]> {
   const { data } = await db.from('sources').select('url, status, last_checked_at, last_found_at, leads_found, tries').eq('platform', 'catchall').eq('kind', 'query');
   const all: Stored[] = (data ?? []).map((r) => ({
     url: String(r.url), status: (r.status ?? 'trial') as OpenerRow['status'], lastCheckedAt: (r.last_checked_at as string | null) ?? null,
     lastFoundAt: (r.last_found_at as string | null) ?? null, leadsFound: Number(r.leads_found ?? 0), tries: Number(r.tries ?? 0),
   }));
   const cutoff = new Date(now.getTime() - DUE_HOURS * 3_600_000).toISOString();
-  const picked = new Set(nextOpeners(all, size, cutoff).map((r) => r.url));
+  let chosen = nextOpeners(all, size, cutoff);
+  // Feature 086: the owner pressed the button and every phrase was used lately: search the ones used longest ago, so the press always does something.
+  if (manual && chosen.length === 0) chosen = oldestOpeners(all, size);
+  const picked = new Set(chosen.map((r) => r.url));
   return all.filter((r) => picked.has(r.url));
 }
 
@@ -121,7 +127,7 @@ export async function runCatchallStep(opts: { now?: Date; budgetMs?: number; man
   }
 
   await ensureOpeners(db, now);
-  const openers = await dueOpeners(db, plan.searches, now);
+  const openers = await dueOpeners(db, plan.searches, now, !!opts.manual);
   await say(`${openers.length} searches ready (${openers.filter((o) => o.status === 'winner').length} winners), ${Math.floor(budget.pot)} credits in the pot.`);
 
   let outcome: StepOutcome = 'ran';
@@ -144,6 +150,7 @@ export async function runCatchallStep(opts: { now?: Date; budgetMs?: number; man
       tally.credits += credits;
       tally.results += hits.length;
 
+      await say(`  got ${hits.length} results, checking each one.`);
       const urls = hits.map((h) => realUrl(h.url));
       const seen = await knownUrls(db, urls); // anything already in the database is a repeat and is never saved again
       const rejects: { url: string; reason: string }[] = [];
@@ -152,24 +159,24 @@ export async function runCatchallStep(opts: { now?: Date; budgetMs?: number; man
       let unclear = 0;
       for (const h of hits) {
         const url = realUrl(h.url);
-        if (seen.has(url)) { tally.repeats += 1; continue; }
+        if (seen.has(url)) { tally.repeats += 1; await skipLine('already seen', url); continue; }
         seen.add(url);
         fresh += 1;
         tally.fresh += 1;
         const text = [h.title, h.description].filter(Boolean).join('. ').replace(/\s+/g, ' ').trim();
         const sorted = sortHit(url, text);
-        if (sorted.bucket === 'noise') { tally.noise += 1; rejects.push({ url, reason: `search: ${sorted.why}` }); continue; }
+        if (sorted.bucket === 'noise') { tally.noise += 1; rejects.push({ url, reason: `search: ${sorted.why}` }); await skipLine(sorted.why, url); continue; }
         const exact = postedFromUrl(url, now);
         const hint = exact ? { at: exact.getTime(), how: 'date in the address' } : ageHint(text, now);
-        if (hint && tooOld(hint.at, now)) { tally.old += 1; rejects.push({ url, reason: `search: too old (${hint.how})` }); continue; }
+        if (hint && tooOld(hint.at, now)) { tally.old += 1; rejects.push({ url, reason: `search: too old (${hint.how})` }); await skipLine(`too old, ${hint.how}`, url); continue; }
         const postedAt = new Date(Math.min(hint?.at ?? now.getTime(), now.getTime())).toISOString(); // no date anywhere: it counts as found now, but is held as Unclear below
         const prof = profileOf(url);
         const parsed = parseXPost({ id: url, username: 'poster', url, text, created_at: postedAt }, now, { anyCity: true, windowHours: SEARCH_WINDOW_HOURS });
-        if (!parsed.ok) { tally.noise += 1; rejects.push({ url, reason: `search: ${parsed.reason}` }); continue; }
+        if (!parsed.ok) { tally.noise += 1; rejects.push({ url, reason: `search: ${parsed.reason}` }); await skipLine(parsed.reason, url); continue; }
         const row = buildLead({ ...parsed.lead, platform: siteOf(platformOf(url)), contact: prof?.profile ?? url, contactKind: 'profile' }, now, SEARCH_WINDOW_HOURS);
         if (row) row.poster = prof ? `@${prof.handle}` : null;
         let lead = await screenLead(row, { chooseCity: true });
-        if (!lead) { tally.old += 1; rejects.push({ url, reason: 'search: too weak or too old' }); continue; }
+        if (!lead) { tally.old += 1; rejects.push({ url, reason: 'search: too weak or too old' }); await skipLine('too weak or too old', url); continue; }
         if (lead.intent_status === 'clear' && sorted.seller) lead = { ...lead, intent_status: 'unclear', intent_reason: 'request mixed with seller wording' };
         // The search time filter lets old posts through, so an undated post is never shown to users without the owner's look.
         if (!hint && lead.intent_status === 'clear') lead = { ...lead, intent_status: 'unclear', intent_reason: 'no date shown, check it is recent' };
