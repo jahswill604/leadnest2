@@ -2,7 +2,9 @@ import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
 import Icon from "@/components/Icon";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { contactActions } from "@/lib/engine/contact-buttons";
 import "@/components/lead-feed.css";
+import "@/components/lead-actions.css";
 
 export const metadata = { title: "Dashboard" };
 export const dynamic = "force-dynamic";
@@ -47,24 +49,6 @@ function effective(l: Lead): Temp {
   if (d > 14) return "cold";
   if (d > 7) return "warm";
   return l.temperature === "hot" ? "hot" : "warm";
-}
-
-// The contact field can hold a phone number and a profile link, joined by " | ".
-function contactParts(contact: string) {
-  return contact
-    .split("|")
-    .map((p) => p.trim())
-    .filter((p) => p && p.toLowerCase() !== "not found");
-}
-
-function ContactButton({ part, first }: { part: string; first: boolean }) {
-  const cls = first ? "lf-act primary" : "lf-act";
-  if (/^https?:\/\//i.test(part)) {
-    const label = part.includes("x.com/") ? "Open profile on X" : "Open profile";
-    return <a className={cls} href={part} target="_blank" rel="noopener noreferrer nofollow">{label}</a>;
-  }
-  const digits = part.replace(/[^\d+]/g, "");
-  return <a className={cls} href={`tel:${digits}`}>Call {part}</a>;
 }
 
 export default async function DashboardPage({
@@ -190,7 +174,7 @@ export default async function DashboardPage({
       ) : (
         <div className="lf-list">
           {leads.map((l) => {
-            const parts = contactParts(l.contact);
+            const actions = contactActions(l.contact, l.post_text, l.source_url);
             return (
               <article key={l.id} className="lf-card">
                 <div className="lf-top">
@@ -206,8 +190,16 @@ export default async function DashboardPage({
                   {l.poster ? <span>Posted by {l.poster}</span> : null}
                 </div>
                 <div className="lf-actions">
-                  {parts.map((p, i) => <ContactButton key={p} part={p} first={i === 0} />)}
-                  <a className="lf-act" href={l.source_url} target="_blank" rel="noopener noreferrer nofollow">View original post</a>
+                  {actions.map((a, i) => (
+                    <a
+                      key={a.kind}
+                      className={`lf-act${i === 0 ? " primary" : ""}${a.kind === "whatsapp" ? " wa" : ""}`}
+                      href={a.href}
+                      {...(a.kind === "call" ? {} : { target: "_blank", rel: "noopener noreferrer nofollow" })}
+                    >
+                      {a.label}
+                    </a>
+                  ))}
                 </div>
               </article>
             );
