@@ -8,7 +8,20 @@ export const RESERVE = 0.1; // 10% of every key is never planned for
 // Feature 070c (owner: widen website search to 1,000+ public sources): raised from 0.25 to 0.5.
 export const WEBSITES_SHARE = 0.5;
 export const FALLBACK_PER_KEY = 30; // used only when Firecrawl cannot be asked how many credits are left
+// Feature 083b (owner decision 2026-12-14): the day's own allowance never goes above 50 credits. Set DAILY_CREDIT_CAP in the environment to change it.
+export const DEFAULT_DAILY_CAP = 50;
 const DAY_MS = 86_400_000;
+
+/** Reads the daily cap from the environment value (DAILY_CREDIT_CAP). Missing, empty, zero, negative or junk means the default of 50. */
+export function dailyCap(raw: string | undefined): number {
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : DEFAULT_DAILY_CAP;
+}
+
+/** The day's own allowance never goes above the cap and never below 0. Extra credits the owner adds for today (bonus) sit on top and are not capped. */
+export function applyDailyCap(allowance: number, cap: number): number {
+  return Math.min(Math.max(0, Math.floor(allowance)), cap);
+}
 
 /** Reads GET /v2/team/credit-usage. Returns null when the answer has no usable number. */
 export function parseUsage(json: unknown): KeyInfo | null {
