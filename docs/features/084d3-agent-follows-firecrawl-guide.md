@@ -1,0 +1,9 @@
+# 084d3. The agent runner follows the Firecrawl guide: thread, follow-ups, live work in the log
+
+Owner (2026-12-14): the agent on /admin returned no message and was not using the Firecrawl agent strategy. He pasted Firecrawl's "use the agent in your own agent" guide (effort medium, `exchange: { enabled: true, toolkits: [] }`, poll until completed, a `threadId` for follow-ups on the same thread).
+- `agent-thread.ts`: `startJob` (new thread: guide's setup, key with most credits; follow-up: `threadId` + prompt on the key that owns the thread) and `pollJob` (status, trace lines, `threadId`). `agent.ts` and the Deep search test page are untouched.
+- `agent-run.ts`: the live log now shows the agent's own work every step (its plans, searches, pages opened, 12 lines per step, newest time kept in `agent_run.since`). When a turn ends and it found something new, the runner asks the SAME thread for more (at most 2 follow-ups, only with credits left under the run cap, different phrase slice). Credits are counted per job, added up in the run.
+- `agent-run-calc.ts`: `threadId`, `followups`, `turnNew`, `since`, `canFollowUp`, `nextTurn`, `followUpPrompt`. 10 tests pass (2 new).
+- Not known (check the live log): (1) whether the job answer carries `threadId` (log says "thread open" or "id not given yet"; without one no follow-up starts); (2) whether a follow-up POST with `threadId` returns a new job id and returns the full list again; (3) whether `creditsUsed` of a follow-up is per turn or total for the thread (the run adds them up, so a total would be counted twice); (4) whether `toolkits: []` means no providers or all (it is the guide's own value).
+- Why the earlier press showed nothing is NOT known: no agent lines were in the last hour of runtime logs. Vercel build was READY. A page opened before a deploy can show "Failed to find Server Action" (seen once for /admin/keys): reload the page after every deploy.
+- NOT run: `tsc --noEmit`, a live agent run.

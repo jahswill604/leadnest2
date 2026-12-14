@@ -1,7 +1,8 @@
 // Feature 084d. The Firecrawl agent RUNNER that SAVES leads (agent.ts and the Deep search test page save nothing).
 // ONE bounded step per call: start a job (cap 100/200/300, default 100) when none is working, otherwise read it (free), and once it has ended
 // screen its results BATCH at a time and save them to `leads`, the same way the web search does (72 hour window, doubtful ones go to Unclear).
-// State: public.engine_kv key `agent_run` (rules in agent-run-calc.ts). Credits are counted once, when the job ends, under source 'agent'
+// 084d3: it follows Firecrawl's own guide (agent-thread.ts): effort medium, a thread, the agent's work shown in the live log, and up to 2 follow-ups in the SAME thread
+// while a turn still finds something new. State: public.engine_kv key `agent_run` (rules in agent-run-calc.ts). Credits are counted when each job ends, under source 'agent'
 // (the agent is paid separately from the daily search cap and from Market Square / X). Log lines start with "Agent:".
 // NOT known: whether Firecrawl hands back partial results while a job is still working (readStatus gives none then), so results are saved when the job ends.
 import { createAdminSupabase } from '@/lib/supabase/admin';
@@ -12,13 +13,15 @@ import { dateFromPage } from './page-read';
 import { isPaused } from './control';
 import { logActivity } from './activity';
 import { PORT_HARCOURT } from './cities';
-import { startAgent, agentPoll, type AgentItem } from './agent';
+import type { AgentItem } from './agent';
+import { startJob, pollJob } from './agent-thread';
+import { MIN_CAP } from './agent-limits';
 import { buildOpenAllBrief, alreadyFound } from './agent-open';
 import { OPENER_PREFIX, SEARCH_WINDOW_HOURS, platformOf, tooOld } from './catchall-calc';
 import { siteOf, profileOf } from './catchall-state';
 import { NICHES } from '../site';
 import {
-  AGENT_RUN_KEY, parseAgentRun, canStart, startRun, tooLong, takeBatch, markHandled, sliceOf, sliceLine, chooseCap, type AgentRun,
+  AGENT_RUN_KEY, parseAgentRun, canStart, startRun, tooLong, takeBatch, markHandled, sliceOf, sliceLine, chooseCap, nextTurn, canFollowUp, followUpPrompt, type AgentRun,
 } from './agent-run-calc';
 
 type Db = ReturnType<typeof createAdminSupabase>;
@@ -86,9 +89,9 @@ async function begin(db: Db, run: AgentRun, now: Date, cap: number): Promise<{ r
   const base = buildOpenAllBrief({ niches: all, now, days: DAYS, skip: [], credits: cap });
   const withSlice = [base, sliceLine(slice)].filter(Boolean).join('\n\n');
   const brief = [withSlice, alreadyFound(run.handled.slice(-150), PROMPT_LIMIT - withSlice.length - 2)].filter(Boolean).join('\n\n');
-  const { id, cap: sent, note } = await startAgent(brief.slice(0, 10_000), cap);
-  await say(`run ${run.round + 1} started, up to ${sent} credits, ${slice.length} starting phrases. ${note}`);
-  return { run: startRun(run, id, sent, now), step: { outcome: 'started', why: `Agent run started (up to ${sent} credits).` } };
+  const { id, threadId, cap: sent, note } = await startJob(brief.slice(0, 10_000), cap);
+  await say(`run ${run.round + 1} started (effort medium, thread ${threadId ? 'open' : 'id not given yet'}), up to ${sent} credits, ${slice.length} starting phrases. ${note}`);
+  return { run: { ...startRun(run, id, sent, now), threadId }, step: { outcome: 'started', why: `Agent run started (up to ${sent} credits).` } };
 }
 
 /** One step. `manual` is the owner's press (starts a run at once). `cap` is only used when a run starts. */
@@ -107,14 +110,20 @@ export async function runAgentStep(opts: { now?: Date; manual?: boolean; cap?: n
       return b.step;
     }
     // A job is open: read it (free).
-    const poll = await agentPoll(run.jobId as string, '');
+    const poll = await pollJob(run.jobId as string, run.since ?? '');
     const st = poll.status;
+    // What the agent is doing, in the live log (its plans, searches and pages opened).
+    for (const l of poll.lines.slice(0, 12)) await say(`${l.who === 'main' ? '' : `[${l.who}] `}${l.text}`);
+    const newest = poll.lines.length ? poll.lines[poll.lines.length - 1].at : run.since;
+    if (poll.lines.length > 12) await say(`(${poll.lines.length - 12} more lines of its work not shown)`);
+    if ((poll.threadId && poll.threadId !== run.threadId) || newest !== run.since) run = { ...run, threadId: poll.threadId ?? run.threadId, since: newest };
     if (st.state === 'working') {
       if (tooLong(run, now)) {
         await say('the job has been working too long, giving up on it.');
         await save(db, { ...run, phase: 'idle', jobId: null, finishedAt: now.toISOString(), note: 'gave up: too slow' });
         return { outcome: 'finished', why: 'The agent job took too long and was dropped.' };
       }
+      await save(db, run);
       return { outcome: 'waiting', why: `The agent is still working (${st.credits} credits so far).` };
     }
     if (st.state === 'failed') {
@@ -127,7 +136,7 @@ export async function runAgentStep(opts: { now?: Date; manual?: boolean; cap?: n
     if (!run.counted) {
       await countCredits(db, st.credits);
       await say(`job ${st.state}: ${st.items.length} results, ${st.credits} credits used.${st.note ? ` ${st.note}` : ''}`);
-      run = { ...run, counted: true, credits: st.credits };
+      run = { ...run, counted: true, credits: run.credits + st.credits };
     }
     const { batch, left } = takeBatch(st.items, run.handled);
     let saved = 0;
@@ -144,10 +153,22 @@ export async function runAgentStep(opts: { now?: Date; manual?: boolean; cap?: n
         break;
       }
     }
-    run = { ...run, handled: markHandled(run.handled, done), saved: run.saved + saved, unclear: run.unclear + unclear };
+    run = { ...run, handled: markHandled(run.handled, done), saved: run.saved + saved, unclear: run.unclear + unclear, turnNew: run.turnNew + done.length };
     if (left > 0 || done.length < batch.length) {
       await save(db, run);
       return { outcome: 'saving', why: `Saved ${saved}, ${unclear} unclear; ${left + (batch.length - done.length)} results still to check.` };
+    }
+    // The guide's "same thread" step: if this turn found something new, ask the same agent for more (it still has its pages and results).
+    if (st.state === 'done' && canFollowUp(run, MIN_CAP)) {
+      try {
+        const slice = sliceOf(await phrases(db), run.round + run.followups + 1);
+        const job = await startJob(followUpPrompt(run.handled.length, slice), run.cap - run.credits, run.threadId);
+        await say(`follow-up ${run.followups + 1} started in the same thread, up to ${job.cap} more credits. ${job.note}`);
+        await save(db, nextTurn(run, job.id, now));
+        return { outcome: 'started', why: `Follow-up ${run.followups + 1} started (same thread).` };
+      } catch (e) {
+        await say(`no follow-up (${errText(e)}), finishing the run.`);
+      }
     }
     await say(`run ${run.round} finished: ${run.saved} saved, ${run.unclear} unclear, ${run.credits} credits.`);
     await save(db, { ...run, phase: 'idle', jobId: null, finishedAt: now.toISOString(), note: `${run.saved} saved, ${run.unclear} unclear` });

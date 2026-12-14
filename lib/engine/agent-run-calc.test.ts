@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyRun, parseAgentRun, chooseCap, canStart, startRun, tooLong, takeBatch, markHandled, sliceOf, sliceLine, MAX_HANDLED } from './agent-run-calc';
+import { emptyRun, parseAgentRun, chooseCap, canStart, startRun, tooLong, takeBatch, markHandled, sliceOf, sliceLine, MAX_HANDLED, nextTurn, canFollowUp, followUpPrompt } from './agent-run-calc';
 
 const t0 = new Date('2026-12-14T10:00:00Z');
 const mins = (n: number) => new Date(t0.getTime() + n * 60_000);
@@ -73,4 +73,25 @@ test('each run gets a different slice and it wraps around', () => {
   assert.equal(sliceOf(['a', 'b'], 7, 10).length, 2);
   assert.equal(sliceLine([]), '');
   assert.match(sliceLine(['who knows']), /"who knows"/);
+});
+
+test('a follow-up needs a thread, something new, room under the cap and fewer than 2 follow-ups', () => {
+  const base = { ...startRun(emptyRun(), 'j', 100, t0), threadId: 'th', turnNew: 3, credits: 40 };
+  assert.equal(canFollowUp(base, 20), true);
+  assert.equal(canFollowUp({ ...base, threadId: null }, 20), false);
+  assert.equal(canFollowUp({ ...base, turnNew: 0 }, 20), false);
+  assert.equal(canFollowUp({ ...base, credits: 90 }, 20), false);
+  assert.equal(canFollowUp({ ...base, followups: 2 }, 20), false);
+});
+
+test('next turn keeps the thread and the totals, resets the turn', () => {
+  const r = nextTurn({ ...startRun(emptyRun(), 'j', 100, t0), threadId: 'th', saved: 4, credits: 30, turnNew: 5, counted: true, since: 'x' }, 'j2', mins(10));
+  assert.equal(r.jobId, 'j2');
+  assert.equal(r.threadId, 'th');
+  assert.equal(r.saved, 4);
+  assert.equal(r.followups, 1);
+  assert.equal(r.turnNew, 0);
+  assert.equal(r.counted, false);
+  assert.equal(r.since, null);
+  assert.match(followUpPrompt(7, ['who knows']), /7 requests/);
 });
