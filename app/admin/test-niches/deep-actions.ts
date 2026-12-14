@@ -20,7 +20,6 @@ import type { Found } from './everywhere-actions';
 // 082g: every button now sends an OPEN brief (agent-open.ts): the agent chooses its own sites and goes wide.
 // 082h: the app's daily credit budget no longer limits an agent round. Only the per-round and per-press caps in agent-limits.ts apply.
 // 082i: startAgent picks the Firecrawl key with the most credits left and returns the cap really sent, so the screen shows the true number.
-// 082o: startAllNichesAction takes `visited`, the places earlier rounds searched (collected by the screen from the live feed), and puts it in the brief.
 // Credits used are still counted (recordCredits) so the daily meter stays true.
 const DAYS = 7;
 const WEEK = DAYS * 86_400_000;
@@ -46,19 +45,18 @@ export async function startDeepAction(ask: string, skip: string[], pressLeft: nu
 }
 
 /** One agent round for Port Harcourt. With no `only`, it covers every niche (round 1, or round 2 with phase 'sweep'). With `only` (082f), it is a follow-up round on just those niches.
- *  `visited` (082o) is the short list of places earlier rounds searched. Test page only: nothing is saved. */
-export async function startAllNichesAction(skip: string[], pressLeft: number, only: string[] = [], phase: 'open' | 'sweep' = 'open', visited: string[] = []): Promise<StartResult> {
+ *  Test page only: nothing is saved. */
+export async function startAllNichesAction(skip: string[], pressLeft: number, only: string[] = [], phase: 'open' | 'sweep' = 'open'): Promise<StartResult> {
   await requireAdmin();
   try {
     const cap = roundCap(NO_DAILY_LIMIT, Math.min(Math.max(0, Number(pressLeft) || 0), PRESS_CAP), ALL_CAP);
     if (cap < MIN_CAP) return { ok: false, message: `Only ${cap} credits are left for this press. Press the button again to start a new one.` };
     const links = (Array.isArray(skip) ? skip : []).filter((u) => typeof u === 'string').map((u) => u.slice(0, 300)).slice(0, 300);
-    const seenPlaces = (Array.isArray(visited) ? visited : []).filter((v) => typeof v === 'string').map((v) => v.replace(/[\r\n]+/g, ' ').trim().slice(0, 60)).filter(Boolean).slice(0, 60);
     const want = new Set((Array.isArray(only) ? only : []).filter((n) => typeof n === 'string'));
     const picked = NICHES.filter((n) => want.has(n.name)).map((n) => ({ name: n.name, text: n.text }));
-    const args = { now: new Date(), days: DAYS, skip: links, credits: cap, visited: seenPlaces };
+    const args = { now: new Date(), days: DAYS, skip: links, credits: cap };
     const all = NICHES.map((n) => ({ name: n.name, text: n.text }));
-    // Round 1 is the open search; round 2 (phase 'sweep') goes through every kind of place; later rounds go back to the thin niches. Every round: must-visit list first (082o).
+    // 082k: round 1 is the open search; round 2 (phase 'other') repeats every niche on every site except Facebook; later rounds go back to the thin niches.
     const brief = picked.length
       ? buildFollowUpBrief({ ...args, niches: picked })
       : phase === 'sweep'
