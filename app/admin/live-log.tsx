@@ -13,7 +13,7 @@ const isError = (m: string) => /ERROR|FAILED|PAUSED/.test(m);
 const isSaved = (m: string) => m.startsWith('SAVED');
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-// Feature 052. Order on the page: stats, then the Now strip, then the feed (newest line first, fixed height, scrolls inside).
+// Feature 052. Order on the page: the Now strip, then the feed (newest line first, fixed height, scrolls inside).
 export function LiveLog({ active, paused = false }: { active: boolean; paused?: boolean }) {
   const [d, setD] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
@@ -40,21 +40,19 @@ export function LiveLog({ active, paused = false }: { active: boolean; paused?: 
     return () => { stop = true; clearInterval(t); };
   }, []);
 
-  const p = d?.p;
   const lines = d?.lines ?? []; // newest first
   const latest = lines[0];
-  const pausedLine = lines.find((l) => l.message.startsWith('PAUSED'));
   const savedCount = lines.filter((l) => isSaved(l.message)).length;
   const errorCount = lines.filter((l) => isError(l.message)).length;
   const shown = lines.filter((l) => (filter === 'saved' ? isSaved(l.message) : filter === 'errors' ? isError(l.message) : true));
 
   let tone: 'run' | 'pause' | 'idle' = 'idle';
   let title = 'Idle';
-  let text = 'Press Run research now and the work will show here.';
+  let text = 'Press Find leads now and the work will show here.';
   if (paused) {
     tone = 'pause';
-    title = 'Paused';
-    text = pausedLine?.message.replace(/^PAUSED:\s*/, '') ?? 'The engine is paused. Resume it from the Research box.';
+    title = 'Stopped';
+    text = 'Press Find leads now to start again.';
   } else if (active) {
     tone = 'run';
     title = latest ? NOW_LABEL[latest.source] ?? latest.source : 'Research running';
@@ -66,12 +64,6 @@ export function LiveLog({ active, paused = false }: { active: boolean; paused?: 
   return (
     <section className="adm-card lv">
       <h3 className="lv-title">Live activity</h3>
-
-      <div className="lv-stats">
-        <span><b>{p ? p.leads : '-'}</b>Leads</span>
-        <span><b>{p ? p.spentWebsites : '-'}</b>Market Square credits today</span>
-        <span><b>{p ? p.spentX : '-'}</b>X credits today</span>
-      </div>
 
       <div className={`lv-now lv-now-${tone}`} role="status" aria-live="polite">
         <span className={tone === 'run' ? 'lv-spin' : tone === 'pause' ? 'lv-dot lv-dot-pause' : 'lv-dot'} />

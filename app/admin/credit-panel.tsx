@@ -42,12 +42,7 @@ export function CreditPanel({ base, bonus, spent }: Props) {
         <input id="credit-amount" className="adm-input" inputMode="numeric" pattern="[0-9]*" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ''))} autoComplete="off" />
         <button type="button" className="adm-btn adm-primary" disabled={!valid} onClick={add}>Add and continue research</button>
       </div>
-      <p className="adm-muted">
-        Adding credits raises today’s allowance at once and carries on the research where it stopped. Pages and posts already read are never read or saved again, and searches done in the last 20 hours are skipped.
-      </p>
-      <p className="adm-muted">
-        Extra credits are for today only. Anything left at the end of the day is gone, and tomorrow starts from its own allowance. Credits you spend are really taken from your Firecrawl keys, so tomorrow’s plan starts from what the keys still hold.
-      </p>
+      <p className="adm-muted">Extra credits are for today only.</p>
       {result && <p className={result.ok ? 'adm-good' : 'adm-error'} role="status">{result.message}</p>}
     </section>
   );

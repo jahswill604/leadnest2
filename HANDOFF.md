@@ -1,4 +1,4 @@
-# LeadNest HANDOFF (Handoff 82, 14 December 2026, feature 084c)
+# LeadNest HANDOFF (Handoff 83, 14 December 2026, feature 085)
 
 Older handoffs (81 and before) are downloaded by the owner from the chat; feature notes are in `docs/features/`. All pushes go to `jahswill604/leadnest2`, branch `main`.
 
@@ -10,26 +10,25 @@ Older handoffs (81 and before) are downloaded by the owner from the chat; featur
 ## Freshness (owner, 2026-12-14)
 Every engine keeps posts for 72 hours (commit 46c8e46), with the same screening. A post already stored is never saved again.
 
-## Built: 084c
-- `/admin` "Search engine" box: `app/admin/search-panel.tsx`, `search-actions.ts`, `lib/engine/catchall-switch.ts` (switch `search_switch`, lock `search_lock` in `engine_kv`). OFF by default. Heartbeat runs a step when ON.
-- Own meter: `credit_days.source='search'`; migration `20261214210000_search_credit_meter.sql` APPLIED. Daily cap 170 (`SEARCH_DAILY_CAP`).
-- `lib/engine/url-date.ts`: real post date from the address. Undated posts from the search engine go to Unclear ("no date shown, check it is recent").
-- `lib/engine/search-step.ts`: rest 4 hours only after a whole round with nothing new.
-- A manual press ends a rest; the cap and the global pause still apply.
+## Built: 084c and 085
+- 085: `/admin` has ONE main button "Find leads now" (`control-panel.tsx`, `control-actions.ts`): un-pauses, opens a research (Market Square + X) and runs a web search step. "Stop" stops all. "Automatic" is `engine_control.auto_mode`.
+- Web search also steps on the minute timer while a research is open, and on the 30 minute heartbeat when Automatic is ON. There is no separate search switch any more. Lock in `catchall-switch.ts`.
+- Credits panel and Reset are on Settings. Keys and jobs are on their own pages.
+- 084c: own meter `credit_days.source='search'` (migration applied), daily cap 170; post date read from the address (`url-date.ts`), undated posts go to Unclear; rest 4 hours only after a whole round with nothing new (`search-step.ts`).
 
 ## State at build time
-- The engine is PAUSED by the owner. No search runs until Resume. Resume also restarts the main research (auto mode on, a research is open).
-- The search engine has never run live (no openers in `sources` yet).
+- The owner had the engine STOPPED. Automatic was ON, so after Find leads now it keeps searching until Stop.
+- The web search has never run live. The GitHub heartbeat is not confirmed to be calling the site.
 
 ## Known gaps
 1. Time filter: a live `qdr:d3` search was accepted but returned a post marked "2y". Do not trust it; the date checks do the work.
-2. The same request reposted on a different address is not caught.
+2. Reposts with identical text are skipped by the database trigger `leads_skip_duplicate`; edited reposts are not. A skipped one is still counted as saved.
 3. Public text in `lib/site.ts` and `app/page.tsx` still says 28 days, 7/14 day hot and warm, and a phone number in the post. Ask the owner before changing.
 4. A snippet that names no city is rejected. Measure on 2 or 3 runs.
 5. Check the Firecrawl keys can carry about 170 search credits a day on top of the rest.
 6. Replace the Clerk secret key that is in the public repo before launch.
 
 ## Next (each gets its own handoff)
-1. Owner presses Run search now; read the live log and tune.
+1. Owner presses Find leads now; read the live log and tune.
 2. 084d agent runner that saves (cap 100, 200 or 300, default 100; state in `engine_kv` `agent_run`). Open: agent clicks out of the daily cap or paid separately (suggested: separately).
 3. 084e live stream. 4. 084f engine comparison (`perCredit`). 5. 084g remove Test niches (move `saveNicheAction` first).

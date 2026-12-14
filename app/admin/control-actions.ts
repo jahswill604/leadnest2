@@ -1,0 +1,45 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { requireAdmin } from '@/lib/admin';
+import { setPaused, stopAll } from '@/lib/engine/control';
+import { logEvent } from '@/lib/engine/events';
+import { logActivity } from '@/lib/engine/activity';
+import { beginResearch, endResearch, researchState, setAutoMode } from '@/lib/engine/research';
+import { runSearchOnce } from '@/lib/engine/catchall-switch';
+
+// Feature 085. The owner's three controls: Find leads now, Stop, Automatic.
+/** One press starts everything: un-pauses, opens a research (Market Square and X, run by the minute timer) and runs a web search step now. */
+export async function findLeadsAction(): Promise<string> {
+  await requireAdmin();
+  await setPaused(false, null);
+  const s = await researchState();
+  if (!s.research_active) await beginResearch();
+  await logEvent('owner_action', 'Owner pressed Find leads now.');
+  await logActivity('research', 'Started by you. Market Square and X begin within a minute.');
+  let web = '';
+  try {
+    const r = await runSearchOnce({ manual: true, budgetMs: 25_000 });
+    web = r.outcome === 'ran' ? `Web search: ${r.tally.match} new leads, ${r.tally.unclear} for you to check.` : `Web search: ${r.why}`;
+  } catch (e) {
+    console.error('web search failed', e);
+    web = 'Web search had an error. See the live activity.';
+  }
+  revalidatePath('/admin');
+  return `${web} Market Square and X carry on by themselves. You can lock your phone.`;
+}
+
+export async function stopEverythingAction() {
+  await requireAdmin();
+  await stopAll('Stopped by you.');
+  await endResearch('Stopped by you.');
+  await logEvent('owner_action', 'Owner pressed Stop.');
+  revalidatePath('/admin');
+}
+
+export async function setAutomaticAction(on: boolean) {
+  await requireAdmin();
+  await setAutoMode(on);
+  await logEvent('owner_action', `Owner switched Automatic ${on ? 'ON' : 'OFF'}.`);
+  revalidatePath('/admin');
+}

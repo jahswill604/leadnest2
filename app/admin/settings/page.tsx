@@ -4,6 +4,9 @@ import { researchState } from '@/lib/engine/research';
 import { EngineSwitches } from './engine-switches';
 import { cycleRow, cycleStats } from '@/lib/engine/x-cycle';
 import { CyclePanel } from './cycle-panel';
+import { budgetLeft } from '@/lib/engine/budget';
+import { CreditPanel } from '../credit-panel';
+import { ResetPanel } from '../reset-panel';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60; // the query cycle runs as server actions of this page
@@ -32,6 +35,7 @@ const LINKS = [
 export default async function SettingsPage() {
   await requireAdmin();
   const [state, research, cycle, stats] = await Promise.all([pauseState(), researchState(), cycleRow(), cycleStats()]);
+  const budget = await budgetLeft().catch(() => null);
   const set = (n: string) => Boolean(process.env[n]?.trim());
   const admins = (process.env.ADMIN_USER_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean).length;
   const commit = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7);
@@ -42,6 +46,8 @@ export default async function SettingsPage() {
 
       <h2>Engine switches</h2>
       <EngineSwitches auto={research.auto_mode} paused={state.paused} pauseReason={state.pause_reason} />
+
+      {budget && <CreditPanel base={budget.base} bonus={budget.bonus} spent={budget.spent.websites + budget.spent.social} />}
 
       <h2>X queries</h2>
       <CyclePanel stats={stats} enabled={cycle.enabled} running={cycle.phase === 'running'} left={cycle.todo.length} lastRun={cycle.last_run_at} note={cycle.note} />
@@ -72,6 +78,8 @@ export default async function SettingsPage() {
       <div className="adm-card">
         {LINKS.map((l) => <p key={l.href}><a href={l.href} target="_blank" rel="noreferrer">{l.label}</a></p>)}
       </div>
+
+      <ResetPanel />
     </main>
   );
 }
