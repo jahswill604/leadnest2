@@ -6,6 +6,7 @@ import LeadFeed, { type FeedItem } from "@/components/LeadFeed";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { contactActions } from "@/lib/engine/contact-buttons";
 import { LEAD_COLUMNS, PAGE_SIZE, ageDays, effective, norm, type Lead } from "@/lib/lead-view";
+import { PRO_DAYS, PRO_PRICE_NAIRA, TRIAL_DAYS, isTrialPlan, proEnded } from "@/lib/plans";
 import "@/components/lead-feed.css";
 import "@/components/feed-v2.css";
 import "@/components/polish-097.css";
@@ -31,9 +32,32 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("niches, neighborhoods, temperature, city")
+    .select("niches, neighborhoods, temperature, city, plan, plan_expires_at, trial_ends_at")
     .eq("user_id", userId ?? "")
     .maybeSingle();
+
+  // Feature 108b: a trial or paid Pro that has run out. New leads are closed until the person pays. Saved leads stay open.
+  // Older Free accounts (plan = 'free') and the owner (Pro with no end date) are never ended, so they pass this check.
+  // This is a screen gate, not a database lock: the leads are still readable by the database rules.
+  if (proEnded(profile?.plan, profile?.plan_expires_at)) {
+    const wasTrial = isTrialPlan(profile?.trial_ends_at, profile?.plan_expires_at);
+    return (
+      <div className="fv">
+        <h1 className="lc-sr">{wasTrial ? "Your trial has ended" : "Your Pro time has ended"}</h1>
+        <div className="empty">
+          <span className="how-ico"><Icon name="inbox" size={26} /></span>
+          <h2 style={{ fontSize: "1.4rem" }}>{wasTrial ? `Your ${TRIAL_DAYS}-day trial has ended` : "Your Pro time has ended"}</h2>
+          <p>
+            Pay for Pro to get new leads again: ₦{PRO_PRICE_NAIRA.toLocaleString("en-NG")} for {PRO_DAYS} days. Your saved leads stay open.
+          </p>
+          <Link className="btn btn-lg" href="/dashboard/settings#plan">Pay for Pro</Link>
+          <p style={{ marginTop: 14 }}>
+            <Link className="text-link" href="/dashboard/saved">Open your saved leads</Link>
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   const niches: string[] = profile?.niches ?? [];
   const hoods: string[] = profile?.neighborhoods ?? [];
