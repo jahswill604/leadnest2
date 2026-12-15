@@ -1,3 +1,15 @@
+# LeadNest HANDOFF (Handoff 104, 15 December 2026, feature 104)
+
+CURRENT STATE: read `docs/handoffs/LeadNest_Handoff104.md` first. It covers the admin redesign (pull request #16, merged) and the one Sign out change (branch `104-admin-redesign`). Feature note: `docs/features/104-admin-redesign-one-sign-out.md`.
+
+Status after the handoff was written (told by the owner, 15 December 2026, not checked in the repo): the `104-admin-redesign` branch is merged, pull request #15 is closed, and the admin looks good on the owner's phone. Still not done: the owner's Sign out check after deploy (Settings and admin), and the Vercel build check.
+
+Read order for a new agent: this file (rules), then Handoff 97, 99, 100, 101, 102, 103, 104 in `docs/handoffs/`.
+
+Next: email alerts (the owner chooses the provider and adds the key in Vercel himself), then Pro payment with Paystack, then `docs/BUILD_PLAN.md` (out of date).
+
+---
+
 # LeadNest HANDOFF (Handoff 97, 15 December 2026, features 096 and 097)
 
 CURRENT STATE: read `docs/handoffs/LeadNest_Handoff97.md` first. It holds the owner's decisions (one blue colour, Free = 1 niche, Pro = more, admin = all, new onboarding, settings and home page) and the build order. Chunk 1 (colour tokens) is built on branch `097-one-colour-tokens` (pull request #3, preview READY, NOT merged yet; the live site is still orange until it is merged). Handoff 96 (public pages redesign, merged) is `docs/handoffs/LeadNest_Handoff96.md`.

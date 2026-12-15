@@ -1,6 +1,6 @@
 # LeadNest HANDOFF 104 (15 December 2026)
 
-Follows Handoff 103. Feature 104: admin redesign and one Sign out. Read order for a new agent: `HANDOFF.md` (rules; it still points to Handoff 97), then Handoff 97, 99, 100, 101, 102, 103, this file. Feature note: `docs/features/104-admin-redesign-one-sign-out.md`.
+Follows Handoff 103. Feature 104: admin redesign and admin sign out. Read order for a new agent: `HANDOFF.md` (rules; it still points to Handoff 97), then Handoff 97, 99, 100, 101, 102, 103, this file.
 
 ## What was done
 1. **Pull request #14 (feature 103, lead detail page) is merged into `main`** (merge commit `c29f822`). Not changed in this session.
