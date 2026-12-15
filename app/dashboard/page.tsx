@@ -48,15 +48,22 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     .order("posted_at", { ascending: false })
     .limit(1000);
 
-  // Which of these leads this person has already saved (so the bookmark shows filled).
-  const { data: savedRows } = await supabase.from("saved_leads").select("lead_id").eq("user_id", userId ?? "");
-  const savedIds = new Set((savedRows ?? []).map((r: { lead_id: string }) => r.lead_id));
+  // Which of these leads this person has already saved or contacted (so the bookmark shows filled and contacted cards dim).
+  const { data: savedRows } = await supabase.from("saved_leads").select("lead_id, status").eq("user_id", userId ?? "");
+  const savedList = (savedRows ?? []) as { lead_id: string; status: string }[];
+  const savedIds = new Set(savedList.map((r) => r.lead_id));
+  const contactedIds = new Set(savedList.filter((r) => r.status === "contacted").map((r) => r.lead_id));
+
+  // Feature 100: leads this person marked "Not relevant". A failed read means nothing is hidden.
+  const { data: hiddenRows } = await supabase.from("hidden_leads").select("lead_id").eq("user_id", userId ?? "");
+  const hiddenIds = new Set(((hiddenRows ?? []) as { lead_id: string }[]).map((r) => r.lead_id));
 
   const wanted = new Set(niches.map(norm));
   const wantedHoods = hoods.map(norm);
 
   const base = ((data ?? []) as Lead[])
     .map((l) => ({ ...l, temperature: effective(l) }))
+    .filter((l) => !hiddenIds.has(l.id))
     .filter((l) => l.temperature !== "cold" || l.score >= MIN_COLD_SCORE)
     .filter((l) => l.niche && wanted.has(norm(l.niche)))
     .filter((l) => (hotOnly ? l.temperature === "hot" : true))
@@ -196,7 +203,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const items: FeedItem[] = leads.slice(0, MAX_SENT).map((l) => ({
     id: l.id,
     text: `${l.post_text} ${l.area ?? ""} ${l.niche ?? ""} ${l.poster ?? ""}`.toLowerCase(),
-    node: <LeadCard lead={l} saved={savedIds.has(l.id)} />,
+    node: <LeadCard lead={l} saved={savedIds.has(l.id)} contacted={contactedIds.has(l.id)} showHide />,
   }));
 
   return (

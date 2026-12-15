@@ -1,0 +1,31 @@
+/* Feature 100: contacted cards, Not relevant button, toast with Undo, Reply on X row. Uses only tokens from app/tokens.css. */
+.lc.lc-contacted { opacity: 0.78; }
+.lc-hide { font-size: 0.85rem; }
+.lc-x { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lc-x-note { flex-basis: 100%; margin: 0; font-size: 0.82rem; color: var(--muted, #5b6678); }
+.lc-toast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  z-index: 1000;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--brand-deep, #0f2a6b);
+  color: #fff;
+  box-shadow: 0 10px 30px rgba(15, 42, 107, 0.35);
+  font-size: 0.95rem;
+}
+.lc-toast button {
+  background: none;
+  border: 0;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: underline;
+  min-height: 44px;
+  padding: 0 6px;
+  cursor: pointer;
+}
