@@ -48,6 +48,7 @@ export function ControlPanel(p: Props) {
 
   return (
     <div className="adm-card">
+      <h2>Search engine</h2>
       <p className={`adm-state ${p.paused ? 'adm-paused' : working ? 'adm-running' : ''}`}>{p.paused ? 'STOPPED' : working ? 'WORKING' : 'READY'}</p>
       <div className="adm-row">
         <button className="adm-btn adm-primary" onClick={() => act(findLeadsAction)} disabled={busy}>{busy ? 'Please wait...' : 'Find leads now'}</button>
