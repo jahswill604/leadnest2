@@ -1,0 +1,138 @@
+/* Feature 103: lead detail page, the three-dot menu on cards, and the tappable parts of a card. Tokens only (app/tokens.css). */
+
+/* Card: the category line and the post text open the detail page. */
+.lc-open { color: inherit; text-decoration: none; }
+.lc-textlink { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.lc-textlink .lc-text { width: 100%; }
+.lc-more { display: inline-flex; align-items: center; gap: 4px; font-size: 0.88rem; font-weight: 700; color: var(--brand-strong); }
+
+/* Three-dot menu. */
+.lc-menu { position: relative; flex: none; }
+.lc-dots {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.lc-dots:hover, .lc-dots[aria-expanded="true"] { background: var(--brand-soft); color: var(--brand-strong); }
+.lc-dots:focus-visible, .lc-menu-item:focus-visible, .ld-back:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.lc-menu-list {
+  position: absolute;
+  right: 0;
+  top: 48px;
+  z-index: 20;
+  min-width: 240px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: var(--shadow-md);
+}
+.lc-menu-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.lc-menu-item:hover { background: var(--brand-soft); }
+.lc-toast a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* Lead detail page. */
+.ld { display: grid; gap: 16px; max-width: 720px; margin: 0 auto; padding-bottom: 32px; }
+.ld-back {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--brand-strong);
+  cursor: pointer;
+}
+.ld-head { display: flex; align-items: flex-start; gap: 12px; }
+.ld-headtext { min-width: 0; flex: 1; }
+.ld-title { margin: 0; font-size: 1.35rem; line-height: 1.25; }
+.ld-kicker { margin: 2px 0 0; font-size: 0.88rem; color: var(--muted); }
+.ld-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.ld-badge.hot { background: var(--brand); color: var(--on-brand); }
+.ld-badge.warm { background: var(--brand-soft); color: var(--brand-strong); }
+.ld-badge.cold { background: var(--cold-soft); color: var(--cold); }
+.ld-card { padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: #fff; box-shadow: var(--shadow-md); }
+.ld-card.hot { border-left: 5px solid var(--brand); }
+.ld-h { margin: 0 0 10px; font-size: 1.1rem; }
+.ld-sub { margin: 0 0 14px; font-size: 0.92rem; color: var(--muted); }
+.ld-intent { margin: 0 0 6px; font-size: 1.25rem; font-weight: 800; color: var(--brand-strong); }
+.ld-note { margin: 0 0 12px; font-size: 0.88rem; color: var(--muted); }
+.ld-facts { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ld-facts li { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.ld-facts li:last-child { border-bottom: 0; padding-bottom: 0; }
+.ld-facts span { color: var(--muted); }
+.ld-facts strong { text-align: right; overflow-wrap: anywhere; }
+.ld-quote {
+  margin: 0 0 12px;
+  padding: 14px 16px;
+  border-left: 4px solid var(--brand-mid);
+  border-radius: 8px;
+  background: var(--paper);
+  font-size: 1.02rem;
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.ld-meta { margin: 0 0 12px; font-size: 0.88rem; color: var(--muted); }
+.ld-field { display: grid; gap: 6px; margin-bottom: 12px; }
+.ld-field span { font-weight: 700; font-size: 0.92rem; }
+.ld-field input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 16px; /* 16px so iOS does not zoom in */
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+}
+.ld-draft { margin-top: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; }
+.ld-draft-top { display: grid; gap: 2px; margin-bottom: 8px; }
+.ld-draft-top span { font-size: 0.85rem; color: var(--muted); }
+.ld-draft-text { margin: 0 0 12px; padding: 12px; border-radius: 10px; background: var(--brand-soft); line-height: 1.55; overflow-wrap: anywhere; }
+.ld-draft-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ld-draft-actions .lc-btn { flex: 1 1 140px; }
+.ld-warn { margin: 12px 0 0; font-size: 0.88rem; color: var(--danger); }
+.ld-tips { display: grid; gap: 10px; margin: 0; padding-left: 20px; line-height: 1.5; }
+.ld-foot { display: flex; align-items: center; gap: 12px; }
+.ld-foot p { margin: 0; font-size: 0.92rem; color: var(--muted); }
+.ld-hidden { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--brand-soft); color: var(--brand-strong); font-weight: 600; }
+.ld-gone { padding: 24px; text-align: center; }
