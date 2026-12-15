@@ -1,0 +1,21 @@
+/* Feature 109c: the two plan cards on step 3 of the onboarding (components/OnboardingFlow.tsx).
+   Colours, radius and buttons come from the tokens (app/tokens.css) and app/globals.css. */
+.plan-list { display: grid; gap: 14px; margin-top: 20px; }
+.plan-card {
+  padding: 18px; background: var(--surface);
+  border: 2px solid var(--line); border-radius: var(--radius);
+}
+.plan-card-main { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+.plan-tag {
+  display: inline-block; margin-bottom: 8px; padding: 3px 10px;
+  font-size: 0.8rem; font-weight: 750; letter-spacing: 0.02em;
+  color: var(--brand-strong); background: var(--brand-soft); border-radius: 999px;
+}
+.plan-card h2 { font-size: clamp(1.15rem, 3.8vw, 1.35rem); }
+.plan-price { margin-top: 4px; font-size: 1.5rem; font-weight: 800; }
+.plan-price small { font-size: 0.95rem; font-weight: 600; color: var(--muted); }
+.plan-points { margin: 12px 0 16px; padding: 0; list-style: none; display: grid; gap: 6px; line-height: 1.4; }
+.plan-points li { padding-left: 24px; position: relative; }
+.plan-points li::before { content: "\2713"; position: absolute; left: 0; font-weight: 800; color: var(--brand-strong); }
+.plan-card .btn { width: 100%; }
+.plan-wait { margin-top: 20px; }
