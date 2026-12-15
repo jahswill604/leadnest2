@@ -1,6 +1,6 @@
 /* Feature 097: slim lead card. Loaded after lead-card.css. Class names start with lc2-; `.lc.lc2` beats the older `.lc` rules whatever the load order.
-   Same look as the public pages: soft borderless card, round buttons, orange pressed pill for the main action, blue for selection and structure. */
-.lc.lc2{position:relative;gap:10px;padding:14px 14px 14px 20px;border-radius:var(--radius);border-color:transparent;box-shadow:var(--shadow-sm)}
+   Same look as the public pages: soft borderless card, pill buttons with the same pressed feel, blue main action. */
+.lc.lc2{position:relative;gap:10px;padding:14px 14px 14px 20px;border-color:transparent;border-radius:var(--radius);box-shadow:var(--shadow-sm)}
 .lc2-edge{position:absolute;left:7px;top:14px;bottom:14px;width:3px;border-radius:2px;background:var(--line-strong)}
 .lc2.hot .lc2-edge{background:var(--hot)}
 .lc2.warm .lc2-edge{background:#d99a1c}
@@ -15,16 +15,13 @@
 .lc2-heat.cold{color:var(--muted)}
 .lc2 .lc-text{font-size:1rem;line-height:1.5}
 .lc2-meta{margin:0;font-size:.85rem;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
-.lc2 .lc-tags li{padding:3px 10px;border-radius:999px;font-size:.8rem}
-.lc2-actions{display:flex;align-items:center;gap:8px;margin-top:2px;padding-bottom:3px}
-.lc2-actions .lc-btn{flex:1;min-width:0;min-height:48px;border:1px solid transparent;border-radius:999px;font-weight:700;transition:transform .12s ease,box-shadow .12s ease,background-color .18s ease}
-.lc2-actions .lc-btn.main{background:var(--cta);border-color:var(--cta);color:var(--on-cta);box-shadow:0 3px 0 #c2540a}
-.lc2-actions .lc-btn.main:hover{background:var(--cta-strong);border-color:var(--cta-strong)}
-.lc2-actions .lc-btn.wa{box-shadow:0 3px 0 #0a5a31}
-.lc2-actions .lc-btn:active{transform:translateY(3px);box-shadow:0 0 0 transparent}
-.lc2-ib,.lc2-actions .lc-save{flex:none;width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--line-strong);border-radius:999px;background:#fff;color:var(--muted);text-decoration:none;box-shadow:0 3px 0 var(--line-strong)}
-.lc2-actions .lc-save[aria-pressed="true"]{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-strong);box-shadow:0 3px 0 #bcd2fb}
-.lc2-ib:active,.lc2-actions .lc-save:active{transform:translateY(3px);box-shadow:0 0 0 transparent}
+.lc2 .lc-tags li{padding:3px 9px;font-size:.8rem}
+.lc2-actions{display:flex;align-items:center;gap:8px;margin-top:2px}
+.lc2-actions .lc-btn{flex:1;min-width:0;min-height:44px;border-radius:999px;transition:transform .12s ease,box-shadow .12s ease}
+.lc2-actions .lc-btn.main{box-shadow:0 3px 0 var(--press)}
+.lc2-actions .lc-btn.wa{box-shadow:0 3px 0 #075e33}
+.lc2-actions .lc-btn:active{transform:translateY(3px);box-shadow:none}
+.lc2-ib,.lc2-actions .lc-save{flex:none;width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--line-strong);border-radius:999px;background:#fff;color:var(--muted);text-decoration:none}
+.lc2-actions .lc-save[aria-pressed="true"]{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-strong)}
 .lc2-ib:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .lc2-actions .lc-save-wrap:last-child{margin-left:auto}
-.lc2 .lc-pill{border-radius:999px}

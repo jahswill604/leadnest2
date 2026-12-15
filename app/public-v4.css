@@ -1,19 +1,26 @@
 /* 096: public pages redesign. Loaded after globals.css, so these rules win.
-   Light hero, signal rings from the logo, pill buttons with a pressed feel. */
+   Light hero, signal rings from the logo, pill buttons with a pressed feel.
+   097: ONE action colour. Blue is the colour of every main button on the home page and in the app.
+   Orange stays only as the small dot in the logo and as the Hot label on leads. */
 :root {
   --paper: #f3f6fd;
   --radius: 18px;
   --radius-lg: 26px;
+  --cta: #2563eb;
+  --cta-strong: #1d4ed8;
+  --on-cta: #ffffff;
+  --press: #1e3a8a;
   --shadow-sm: 0 1px 2px rgba(10, 23, 54, .05), 0 8px 20px -14px rgba(10, 23, 54, .25);
   --shadow-md: 0 2px 4px rgba(10, 23, 54, .04), 0 24px 48px -24px rgba(37, 99, 235, .35);
 }
 
 /* Buttons */
-.btn { border-radius: 999px; box-shadow: 0 3px 0 #c2540a; transition: transform .12s ease, box-shadow .12s ease, background-color .18s ease; }
-.btn:hover { transform: translateY(-1px); box-shadow: 0 4px 0 #c2540a; }
-.btn:active { transform: translateY(3px); box-shadow: 0 0 0 #c2540a; }
+.btn { border-radius: 999px; box-shadow: 0 3px 0 var(--press); transition: transform .12s ease, box-shadow .12s ease, background-color .18s ease; }
+.btn:hover { transform: translateY(-1px); box-shadow: 0 4px 0 var(--press); }
+.btn:active { transform: translateY(3px); box-shadow: 0 0 0 var(--press); }
 .btn-outline, .btn-ghost-light { box-shadow: 0 3px 0 var(--line-strong); }
 .btn-outline:hover, .btn-ghost-light:hover { box-shadow: 0 4px 0 var(--line-strong); }
+.lf-act.primary { color: var(--on-cta); }
 .menu-btn { border-radius: 999px; }
 
 /* Heroes */
