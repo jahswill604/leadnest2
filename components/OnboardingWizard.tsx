@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Icon from "./Icon";
 import "./onboarding-fields.css";
+import "./settings-101.css";
 import { NICHES, AREAS, SITE } from "@/lib/site";
 import { nicheLimit, type Plan } from "@/lib/plans";
 import { saveOnboarding } from "@/app/onboarding/actions";
@@ -17,8 +18,10 @@ import { saveOnboarding } from "@/app/onboarding/actions";
 // Owner rules: users choose only hot, or hot and warm; the freshness window is fixed at 28 days (do not add the 14 and 7 day options back).
 // The city is fixed to Port Harcourt; neighborhoods sit in a collapsible dropdown (closed by default).
 // Finish saves through the server action in app/onboarding/actions.ts and opens the dashboard.
-// Feature 085a: free accounts pick 1 niche (tapping another niche swaps the choice), pro accounts pick any number.
+// Feature 085a: free accounts pick 1 niche, pro accounts pick any number.
 // The real limit is enforced on the server and in the database; this screen only mirrors it.
+// Feature 101: on the free plan, tapping a second niche no longer swaps silently. A panel opens: "Free includes 1 niche" with
+// "Switch to <niche>" (replaces the current one) and "See Pro". The last niche cannot be removed (at least 1 is always kept).
 type Temperature = "hot" | "hot_warm";
 
 // Fixed freshness window. Saved as profiles.window_days = 28 (by the server action).
@@ -49,6 +52,8 @@ export default function OnboardingWizard({
 
   const [step, setStep] = useState(1);
   const [niches, setNiches] = useState<string[]>((initial?.niches ?? []).slice(0, limit));
+  // The niche a free person tapped while already following one. Null = no panel.
+  const [locked, setLocked] = useState<string | null>(null);
   const [areas, setAreas] = useState<string[]>(initial?.areas ?? []);
   const [areasOpen, setAreasOpen] = useState((initial?.areas ?? []).length > 0);
   const [temperature, setTemperature] = useState<Temperature>(initial?.temperature ?? "hot_warm");
@@ -86,12 +91,25 @@ export default function OnboardingWizard({
 
   const toggle = (name: string) => {
     setError("");
-    setNiches((cur) => {
-      if (cur.includes(name)) return cur.filter((n) => n !== name);
-      // Free plan: tapping another niche swaps the choice instead of adding a second one.
-      if (single) return [name];
-      return [...cur, name];
-    });
+    // Tapping the chosen niche again: remove it, but never the last one.
+    if (niches.includes(name)) {
+      if (niches.length > 1) setNiches(niches.filter((n) => n !== name));
+      setLocked(null);
+      return;
+    }
+    // Free plan, already following one: open the panel instead of changing anything.
+    if (single && niches.length === 1) {
+      setLocked(name);
+      return;
+    }
+    setLocked(null);
+    setNiches(single ? [name] : [...niches, name]);
+  };
+
+  const switchTo = () => {
+    if (!locked) return;
+    setNiches([locked]);
+    setLocked(null);
   };
 
   const toggleArea = (name: string) => {
@@ -104,6 +122,7 @@ export default function OnboardingWizard({
       return;
     }
     setError("");
+    setLocked(null);
     setStep((s) => Math.min(s + 1, TOTAL));
     window.scrollTo({ top: 0 });
   };
@@ -185,6 +204,19 @@ export default function OnboardingWizard({
                 );
               })}
             </div>
+
+            {locked ? (
+              <div className="niche-lock" role="status">
+                <strong>Free includes 1 niche</strong>
+                <p>You follow {niches[0]}. Switch to {locked}, or see Pro to follow more than one.</p>
+                <div className="niche-lock-actions">
+                  <button type="button" className="btn btn-lg" onClick={switchTo}>Switch to {locked}</button>
+                  <Link className="btn btn-outline btn-lg" href={editing ? "/dashboard/settings#plan" : "/pricing"}>See Pro</Link>
+                  <button type="button" className="niche-lock-keep" onClick={() => setLocked(null)}>Keep {niches[0]}</button>
+                </div>
+              </div>
+            ) : null}
+
             {error ? <p className="form-error" role="alert">{error}</p> : null}
           </section>
 

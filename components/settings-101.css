@@ -1,0 +1,68 @@
+/* Feature 101: locked niche panel (onboarding and Edit preferences) and the quiet Delete account area in Settings. */
+.niche-lock {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-mid);
+}
+.niche-lock strong { display: block; margin-bottom: 4px; color: var(--brand-ink); }
+.niche-lock p { margin: 0 0 12px; }
+.niche-lock-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.niche-lock-keep {
+  background: none;
+  border: 0;
+  padding: 0 6px;
+  min-height: 44px;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.delete-zone { margin-top: 28px; padding: 4px 0 24px; }
+.delete-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 44px;
+  font: inherit;
+  color: var(--danger, #b42318);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.delete-panel {
+  margin-top: 8px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--danger, #b42318);
+}
+.delete-panel p { margin: 0 0 12px; }
+.delete-panel label { display: block; margin-bottom: 6px; font-weight: 600; }
+.delete-panel input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 0 12px;
+  font-size: 16px; /* 16px so iOS does not zoom in */
+  border-radius: 10px;
+  border: 1px solid var(--brand-mid);
+  margin-bottom: 12px;
+}
+.delete-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn-danger {
+  background: var(--danger, #b42318);
+  color: #fff;
+  border: 0;
+}
+.btn-danger:disabled { opacity: 0.45; cursor: not-allowed; }
+.delete-error { color: var(--danger, #b42318); margin: 0 0 12px; }
+.settings-links { display: flex; flex-direction: column; margin: 0 0 18px; }
+.settings-links a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  border-bottom: 1px solid var(--brand-mid);
+  color: inherit;
+  text-decoration: none;
+}
