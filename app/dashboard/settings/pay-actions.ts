@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { initializeTransaction, paystackConfigured } from "@/lib/paystack";
-import { PRO_PRICE_KOBO } from "@/lib/plans";
+import { priceKobo, type PaidPlan } from "@/lib/billing";
 
 // Feature 105: "Pay for Pro". Starts a Paystack payment and sends the person to Paystack's own page.
 // The user id comes from the Clerk session. Nothing here marks anyone as paid: only the webhook does that.
@@ -26,7 +26,7 @@ const FROM_ONBOARDING: Where = {
   error: "/onboarding?pay=error",
 };
 
-async function begin(where: Where): Promise<never> {
+async function begin(where: Where, plan: PaidPlan): Promise<never> {
   const { userId } = await auth();
   if (!userId) redirect("/sign-in");
 
@@ -47,15 +47,15 @@ async function begin(where: Where): Promise<never> {
   try {
     const res = await initializeTransaction({
       email,
-      amountKobo: PRO_PRICE_KOBO,
+      amountKobo: priceKobo(plan),
       reference: `ln_${randomUUID().replace(/-/g, "")}`,
       callbackUrl: `${proto}://${host}${where.back}`,
-      metadata: { user_id: userId, plan: "pro" },
+      metadata: { user_id: userId, plan },
     });
     if (res.status && res.data?.authorization_url) url = res.data.authorization_url;
     else console.error("Paystack initialize refused", res.message);
   } catch (e) {
-    console.error("startProPayment failed", e);
+    console.error("start payment failed", e);
   }
 
   // redirect() works by throwing, so it must stay outside the try block.
@@ -63,10 +63,19 @@ async function begin(where: Where): Promise<never> {
 }
 
 export async function startProPayment() {
-  await begin(FROM_SETTINGS);
+  await begin(FROM_SETTINGS, "pro");
 }
 
 // Feature 109c: "Pay for Pro" on the plan step of onboarding. Paystack sends the person back to /onboarding?pay=done.
 export async function startOnboardingProPayment() {
-  await begin(FROM_ONBOARDING);
+  await begin(FROM_ONBOARDING, "pro");
+}
+
+// Feature 113 (110d): the same two buttons for Business.
+export async function startBusinessPayment() {
+  await begin(FROM_SETTINGS, "business");
+}
+
+export async function startOnboardingBusinessPayment() {
+  await begin(FROM_ONBOARDING, "business");
 }

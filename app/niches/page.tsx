@@ -2,14 +2,18 @@ import SiteShell from "@/components/SiteShell";
 import PageHero from "@/components/PageHero";
 import CtaBand from "@/components/CtaBand";
 import Icon from "@/components/Icon";
-import { NICHES } from "@/lib/site";
+import { getNicheOptions } from "@/lib/niche-catalog";
 
 export const metadata = {
   title: "Niches",
   description: "The kinds of requests LeadNest looks for in Port Harcourt.",
 };
 
-export default function NichesPage() {
+// Feature 113: the public page shows only the niches the owner has listed.
+export const dynamic = "force-dynamic";
+
+export default async function NichesPage() {
+  const niches = await getNicheOptions(false);
   return (
     <SiteShell>
       <PageHero
@@ -18,7 +22,7 @@ export default function NichesPage() {
       />
       <section className="container section-tight">
         <div className="niche-grid">
-          {NICHES.map((n) => (
+          {niches.map((n) => (
             <div className="niche" key={n.name}>
               <span className="niche-ico"><Icon name={n.icon} size={22} /></span>
               <div>
