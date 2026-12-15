@@ -1,0 +1,5 @@
+/* Feature 111: the state and city dropdowns on onboarding step 2. */
+.flow-select {
+  width: 100%;
+  min-height: 48px;
+}

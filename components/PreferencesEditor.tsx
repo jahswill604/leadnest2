@@ -14,6 +14,7 @@ import type { PreferencesInput, Temperature } from "@/lib/niche-settings";
 // Same owner rules as before: users choose only hot, or hot and warm; the freshness window is fixed at 28 days; the city is fixed;
 // neighborhoods sit in a fold that is closed unless some are chosen. Free includes 1 niche (a second tap opens the "Free includes 1 niche" panel,
 // and the last niche can not be removed); trial or paid Pro up to 3. The screen only mirrors the limit: the server action and the database check it again.
+// Feature 110b: Business and the owner can pick any number (the page sends 99 for "any number"), so the words change for them.
 const WINDOW_DAYS = 28;
 
 const TEMPERATURES: { value: Temperature; title: string; text: string }[] = [
@@ -24,6 +25,7 @@ const TEMPERATURES: { value: Temperature; title: string; text: string }[] = [
 export default function PreferencesEditor({ initial, maxNiches }: { initial: PreferencesInput; maxNiches: number }) {
   const router = useRouter();
   const single = maxNiches === 1;
+  const unlimited = maxNiches >= 99;
 
   const [niches, setNiches] = useState<string[]>(initial.niches);
   // The niche a free person tapped while already following one. Null = no panel.
@@ -49,7 +51,7 @@ export default function PreferencesEditor({ initial, maxNiches }: { initial: Pre
     }
     if (!single && niches.length >= maxNiches) {
       setLocked(null);
-      setError(`Pro includes up to ${maxNiches} niches. Tap one you picked to remove it first.`);
+      setError(`Your plan includes up to ${maxNiches} niches. Tap one you picked to remove it first.`);
       return;
     }
     setLocked(null);
@@ -96,7 +98,9 @@ export default function PreferencesEditor({ initial, maxNiches }: { initial: Pre
         <p className="app-sub">
           {single
             ? "Pick the one niche you want leads for. More niches come with Pro."
-            : `Pick up to ${maxNiches}. You will only see leads that match.`}
+            : unlimited
+              ? "Pick as many as you like. You will only see leads that match."
+              : `Pick up to ${maxNiches}. You will only see leads that match.`}
         </p>
         <div className="pick-grid" role="group" aria-labelledby="q-niche">
           {NICHES.map((n) => {

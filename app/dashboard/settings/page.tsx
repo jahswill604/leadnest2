@@ -5,7 +5,17 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { isAdminId } from "@/lib/admin";
 import { startProPayment } from "./pay-actions";
 import { paystackConfigured, paystackTestMode } from "@/lib/paystack";
-import { effectivePlan, isTrialPlan, proEnded, PRO_DAYS, PRO_PRICE_NAIRA, TRIAL_DAYS } from "@/lib/plans";
+import {
+  effectivePlan,
+  isTrialPlan,
+  proEnded,
+  BUSINESS_DAYS,
+  BUSINESS_PRICE_NAIRA,
+  PRO_DAYS,
+  PRO_PRICE_NAIRA,
+  TRIAL_DAYS,
+} from "@/lib/plans";
+import { BUSINESS_OPEN, PLAN_POINTS } from "@/lib/plan-copy";
 import DeleteAccount from "@/components/DeleteAccount";
 import "@/components/settings-101.css";
 import { SITE } from "@/lib/site";
@@ -18,13 +28,15 @@ const STRENGTH: Record<string, string> = {
   hot: "Hot leads only",
 };
 
-// Summary of the saved answers. "Edit preferences" opens the same three questions as onboarding, already filled in.
+// Summary of the saved answers. "Edit preferences" opens the preferences editor (feature 110b: straight there, no redirect through /onboarding).
 // Feature 099: Plan card. Free shows what is included and a "Notify me" button for Pro (no payment yet). Owner account shows Pro.
 // Feature 101: new order (Handoff 97 section 6): Account, Lead preferences, Plan, Support and legal, Sign out, Delete account last.
 // Delete account is hidden for the owner account (the server also refuses it).
 // Feature 105: Pro can be paid for with Paystack (30 days). Only the webhook switches the plan, never this page.
 // Feature 108b: the Plan card says when the 14-day trial ends, and what to do once it has ended.
 // A payment made during the trial adds the paid days AFTER the trial end (the webhook starts from the current end date).
+// Feature 110b: the Plan card knows Business (any number of niches).
+// Feature 110c: the Plan card also shows the Business plan to everyone who is not on it. It says "Opens soon" until feature 110d (BUSINESS_OPEN).
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ pay?: string }> }) {
   const { pay } = await searchParams;
   const { userId } = await auth();
@@ -40,7 +52,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   } catch {}
 
   const admin = isAdminId(userId);
-  const isPro = admin || effectivePlan(p?.plan, p?.plan_expires_at) === "pro";
+  const eff = effectivePlan(p?.plan, p?.plan_expires_at);
+  const isBusiness = !admin && eff === "business";
+  const isPro = admin || eff === "pro" || isBusiness;
   const proUntil = !admin && isPro && p?.plan_expires_at ? new Date(p.plan_expires_at) : null;
   const proUntilText = proUntil
     ? proUntil.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" })
@@ -48,25 +62,30 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const canPay = !admin && !!p && paystackConfigured();
   const testMode = paystackTestMode();
 
-  // Trial: the plan end date is still the trial end date (nothing paid yet). Ended: Pro ran out (trial or paid).
+  // Trial: the plan end date is still the trial end date (nothing paid yet). Ended: Pro or Business ran out (trial or paid).
   const trialFlag = isTrialPlan(p?.trial_ends_at, p?.plan_expires_at);
-  const onTrial = !admin && isPro && trialFlag;
+  const onTrial = !admin && isPro && !isBusiness && trialFlag;
   const ended = !admin && !isPro && proEnded(p?.plan, p?.plan_expires_at);
   const endedTrial = ended && trialFlag;
+  const endedName = p?.plan === "business" ? "Business" : "Pro";
 
   const planLabel = admin
-    ? "Pro (owner)"
-    : isPro
-      ? onTrial && proUntilText
-        ? `Free trial until ${proUntilText}`
-        : proUntilText
-          ? `Pro until ${proUntilText}`
-          : "Pro"
-      : ended
-        ? endedTrial
-          ? "Trial ended"
-          : "Pro ended"
-        : "Free (1 niche)";
+    ? "Owner (everything unlocked)"
+    : isBusiness
+      ? proUntilText
+        ? `Business until ${proUntilText}`
+        : "Business"
+      : isPro
+        ? onTrial && proUntilText
+          ? `Free trial until ${proUntilText}`
+          : proUntilText
+            ? `Pro until ${proUntilText}`
+            : "Pro"
+        : ended
+          ? endedTrial
+            ? "Trial ended"
+            : `${endedName} ended`
+          : "Free (1 niche)";
 
   const rows: [string, string][] = p
     ? [
@@ -118,7 +137,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <p className="muted" style={{ margin: "0 0 18px" }}>
           Email, WhatsApp and Telegram alerts are coming soon. For now, new leads appear in your dashboard.
         </p>
-        <Link className="btn btn-lg" href="/onboarding">Edit preferences</Link>
+        <Link className="btn btn-lg" href="/dashboard/settings/preferences">Edit preferences</Link>
       </div>
 
       <div className="panel" id="plan" style={{ marginTop: 16 }}>
@@ -138,19 +157,25 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <p style={{ margin: "0 0 16px" }}>
               <strong>
                 {admin
-                  ? "Pro (owner account)"
-                  : onTrial && proUntilText
-                    ? `Free trial until ${proUntilText}`
-                    : proUntilText
-                      ? `Pro until ${proUntilText}`
-                      : "Pro"}
+                  ? "Owner account (everything unlocked)"
+                  : isBusiness
+                    ? proUntilText
+                      ? `Business until ${proUntilText}`
+                      : "Business"
+                    : onTrial && proUntilText
+                      ? `Free trial until ${proUntilText}`
+                      : proUntilText
+                        ? `Pro until ${proUntilText}`
+                        : "Pro"}
               </strong>
               <br />
               {onTrial
                 ? `You have Pro for ${TRIAL_DAYS} days with up to 3 niches. No card needed.`
-                : "You can follow more than one niche."}
+                : admin || isBusiness
+                  ? "You can follow any number of niches."
+                  : "You can follow more than one niche."}
             </p>
-            {canPay && proUntil ? (
+            {canPay && proUntil && !isBusiness ? (
               <>
                 {testMode ? (
                   <p className="muted" style={{ margin: "0 0 12px" }}>Test mode: no real money is taken.</p>
@@ -175,7 +200,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             {ended ? (
               <>
                 <p style={{ margin: "0 0 6px" }}>
-                  <strong>{endedTrial ? `Your ${TRIAL_DAYS}-day trial has ended` : "Your Pro time has ended"}</strong>
+                  <strong>{endedTrial ? `Your ${TRIAL_DAYS}-day trial has ended` : `Your ${endedName} time has ended`}</strong>
                 </p>
                 <p style={{ margin: "0 0 16px" }}>Pay for Pro to get new leads again. Your saved leads stay open.</p>
               </>
@@ -207,6 +232,20 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             )}
           </>
         )}
+
+        {!admin && !isBusiness ? (
+          <div style={{ marginTop: 22 }}>
+            <p style={{ margin: "0 0 6px" }}>
+              <strong>Business: ₦{BUSINESS_PRICE_NAIRA.toLocaleString("en-NG")} for {BUSINESS_DAYS} days</strong>
+            </p>
+            <ul className="plain-list" style={{ margin: "0 0 10px" }}>
+              {PLAN_POINTS.business.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+            {BUSINESS_OPEN ? null : <p className="muted" style={{ margin: 0 }}>Opens soon.</p>}
+          </div>
+        ) : null}
       </div>
 
       <div className="panel" style={{ marginTop: 16 }}>

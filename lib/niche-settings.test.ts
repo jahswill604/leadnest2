@@ -7,13 +7,15 @@ const future = new Date(Date.now() + 5 * DAY).toISOString();
 const past = new Date(Date.now() - DAY).toISOString();
 const opts = (limit: number) => ({ limit, nicheNames: ["Real estate", "Cars", "Phones", "Fashion"], areaNames: ["GRA", "Rumuola"] });
 
-test("limit: free 1, trial or paid Pro 3, owner capped at 3, ended plan 1", () => {
+test("limit: free 1, trial or paid Pro 3, Business and owner any number, ended plan 1", () => {
   assert.equal(preferenceNicheLimit("free", null, false), 1);
   assert.equal(preferenceNicheLimit(null, null, false), 1);
   assert.equal(preferenceNicheLimit("pro", future, false), 3);
   assert.equal(preferenceNicheLimit("pro", past, false), 1);
-  assert.equal(preferenceNicheLimit("pro", null, false), 3);
-  assert.equal(preferenceNicheLimit("free", null, true), 3);
+  assert.equal(preferenceNicheLimit("pro", null, false), Number.POSITIVE_INFINITY);
+  assert.equal(preferenceNicheLimit("business", future, false), Number.POSITIVE_INFINITY);
+  assert.equal(preferenceNicheLimit("business", past, false), 1);
+  assert.equal(preferenceNicheLimit("free", null, true), Number.POSITIVE_INFINITY);
 });
 
 test("clean: keeps known niches and areas once each, drops unknown values", () => {
@@ -38,6 +40,15 @@ test("clean: too many niches is refused with the right message", () => {
   const pro = cleanPreferences({ niches: ["Cars", "Phones", "Fashion", "Real estate"], areas: [], temperature: "hot" }, opts(3));
   assert.equal(pro.ok, false);
   assert.match(!pro.ok ? pro.error : "", /up to 3/);
+});
+
+test("clean: Business and owner (any number) accept every niche", () => {
+  const r = cleanPreferences(
+    { niches: ["Cars", "Phones", "Fashion", "Real estate"], areas: [], temperature: "hot" },
+    opts(Number.POSITIVE_INFINITY)
+  );
+  assert.equal(r.ok, true);
+  assert.equal(r.ok && r.value.niches.length, 4);
 });
 
 test("clean: junk input does not crash", () => {

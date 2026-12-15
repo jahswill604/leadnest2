@@ -1,0 +1,6 @@
+/* Feature 110c: the Pricing page now has three plan cards (Free, Pro, Business).
+   One column on phones, three across on wide screens. Loaded only by app/pricing/page.tsx. */
+.plans.plans-3 { display: grid; gap: 16px; grid-template-columns: 1fr; }
+@media (min-width: 900px) {
+  .plans.plans-3 { grid-template-columns: repeat(3, 1fr); align-items: start; }
+}

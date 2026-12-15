@@ -5,12 +5,14 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { isAdminId } from "@/lib/admin";
 import { NICHES, AREAS } from "@/lib/site";
 import { preferenceNicheLimit } from "@/lib/niche-settings";
+import { screenNicheLimit } from "@/lib/plans";
 
 export const metadata = { title: "Edit preferences" };
 export const dynamic = "force-dynamic";
 
 // Feature 109e (Handoff 108, chunk 5): one page to change niches, neighborhoods and lead strength. It sits under /dashboard,
 // so the onboarding gate already applies (nobody who has not finished onboarding gets here).
+// Feature 110b: the niche limit comes from the plan (Free 1, Pro 3, Business and the owner any number, shown to the screen as 99).
 export default async function PreferencesPage() {
   const { userId } = await auth();
   const supabase = await createServerSupabase();
@@ -33,7 +35,7 @@ export default async function PreferencesPage() {
   }
 
   const known = NICHES.map((n) => n.name);
-  const maxNiches = preferenceNicheLimit(p.plan, p.plan_expires_at, isAdminId(userId));
+  const maxNiches = screenNicheLimit(preferenceNicheLimit(p.plan, p.plan_expires_at, isAdminId(userId)));
   return (
     <PreferencesEditor
       maxNiches={maxNiches}

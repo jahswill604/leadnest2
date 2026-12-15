@@ -7,9 +7,12 @@ import Icon from "./Icon";
 import "./onboarding-fields.css";
 import "./onboarding-flow.css";
 import "./onboarding-plan.css";
+import "./onboarding-location.css";
 import { NICHES } from "@/lib/site";
-import { PRO_DAYS, PRO_NICHE_LIMIT, PRO_PRICE_NAIRA, TRIAL_DAYS } from "@/lib/plans";
+import { BUSINESS_DAYS, BUSINESS_PRICE_NAIRA, PRO_DAYS, PRO_NICHE_LIMIT, PRO_PRICE_NAIRA, TRIAL_DAYS } from "@/lib/plans";
+import { BUSINESS_OPEN, PLAN_POINTS } from "@/lib/plan-copy";
 import { checkAbout, checkText, type AboutField } from "@/lib/onboarding-fields";
+import { NIGERIA_STATES, checkLocation, comingSoonNote, isStateOpen, openCities, type OpenLocation } from "@/lib/locations";
 import { saveName, saveAbout, startTrial, continueFromPlan, saveNiches } from "@/app/onboarding/flow-actions";
 import { startOnboardingProPayment } from "@/app/dashboard/settings/pay-actions";
 
@@ -19,9 +22,12 @@ import { startOnboardingProPayment } from "@/app/dashboard/settings/pay-actions"
 // The old three step wizard (components/OnboardingWizard.tsx) is still used to EDIT answers from Settings once onboarding is finished.
 // The screen only mirrors the rules. The server actions and the database check them again.
 //
-// Feature 109c: step 3 is the real plan screen. Two cards: the free trial (the highlighted default, no card needed) and Pro (Paystack).
+// Feature 109c: step 3 is the real plan screen. The free trial (the highlighted default, no card needed) and Pro (Paystack).
 // The trial starts on the server (startTrial). Pro is only ever granted by the Paystack webhook, so after paying the person comes back here
 // with ?pay=done and the screen waits, a few seconds at a time, until the database shows the plan was chosen, then moves to step 4.
+// Feature 110c: a third card, Business (any number of niches). It says "Opens soon" until Business can be paid for (BUSINESS_OPEN, feature 110d).
+// Feature 111 (Handoff 118): step 2 asks for the state and city with dropdowns (no typing, so no wrong spelling). Every state is listed, but only
+// states with an open city can be picked; the rest are greyed out and say "coming soon". The owner (isOwner) can pick any state.
 
 const TOTAL = 4;
 const MAX_WAIT_CHECKS = 12; // every 2.5 seconds, so about 30 seconds
@@ -32,6 +38,8 @@ export type FlowInitial = {
   step: number;
   fullName: string;
   businessName: string;
+  state: string;
+  city: string;
   area: string;
   phone: string;
   instagram: string;
@@ -44,7 +52,7 @@ export type FlowInitial = {
   pay: PayState;
 };
 
-type Errors = Partial<Record<AboutField | "fullName" | "form", string>>;
+type Errors = Partial<Record<AboutField | "fullName" | "form" | "state" | "city", string>>;
 
 function payNoteFor(pay: PayState): string {
   if (pay === "unavailable") return "Payment is not available right now. You can start the free trial instead.";
@@ -62,12 +70,24 @@ function PayButton() {
   );
 }
 
-export default function OnboardingFlow({ initial, maxNiches }: { initial: FlowInitial; maxNiches: number }) {
+export default function OnboardingFlow({
+  initial,
+  maxNiches,
+  openLocations,
+  isOwner,
+}: {
+  initial: FlowInitial;
+  maxNiches: number;
+  openLocations: OpenLocation[];
+  isOwner: boolean;
+}) {
   const router = useRouter();
   const [step, setStep] = useState(Math.min(Math.max(initial.step, 1), TOTAL));
   const [fullName, setFullName] = useState(initial.fullName);
   const [about, setAbout] = useState({
     businessName: initial.businessName,
+    state: initial.state,
+    city: initial.city,
     area: initial.area,
     phone: initial.phone,
     instagram: initial.instagram,
@@ -95,6 +115,18 @@ export default function OnboardingFlow({ initial, maxNiches }: { initial: FlowIn
   const setField = (k: keyof typeof about) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setAbout((a) => ({ ...a, [k]: e.target.value }));
     setErrors((er) => ({ ...er, [k]: undefined, links: undefined, form: undefined }));
+  };
+
+  // Feature 111: choosing a state clears the city. When the state has exactly one open city (Port Harcourt today) it is filled in for the person.
+  const onState = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const s = e.target.value;
+    const list = openCities(openLocations, s);
+    setAbout((a) => ({ ...a, state: s, city: list.length === 1 ? list[0] : "" }));
+    setErrors((er) => ({ ...er, state: undefined, city: undefined, form: undefined }));
+  };
+  const onCity = (e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) => {
+    setAbout((a) => ({ ...a, city: e.target.value }));
+    setErrors((er) => ({ ...er, city: undefined, form: undefined }));
   };
 
   const run = async (action: () => Promise<{ ok: true } | { ok: false; error: string; fields?: Errors }>, onOk: () => void) => {
@@ -146,7 +178,12 @@ export default function OnboardingFlow({ initial, maxNiches }: { initial: FlowIn
   const submitAbout = (e: React.FormEvent) => {
     e.preventDefault();
     const c = checkAbout(about);
-    if (!c.ok) return setErrors(c.errors);
+    const l = checkLocation(about.state, about.city, openLocations, isOwner);
+    if (!c.ok || !l.ok) {
+      const found: Errors = c.ok ? {} : { ...c.errors };
+      if (!l.ok) found[l.field] = l.error;
+      return setErrors(found);
+    }
     run(() => saveAbout(about), () => go(3));
   };
 
@@ -212,6 +249,9 @@ export default function OnboardingFlow({ initial, maxNiches }: { initial: FlowIn
   };
 
   const price = PRO_PRICE_NAIRA.toLocaleString("en-US");
+  const businessPrice = BUSINESS_PRICE_NAIRA.toLocaleString("en-US");
+  const cityChoices = openCities(openLocations, about.state);
+  const ownerTypesCity = isOwner && about.state !== "" && cityChoices.length === 0;
 
   return (
     <div className="wizard">
@@ -252,7 +292,69 @@ export default function OnboardingFlow({ initial, maxNiches }: { initial: FlowIn
           <h1 className="wizard-q">About you and your business</h1>
           <p className="app-sub">We need every answer here. It helps us match you with the right leads.</p>
           {field("businessName", "Business name", { autoComplete: "organization" })}
-          {field("area", "Your city or area", { autoComplete: "address-level2", placeholder: "For example GRA, Port Harcourt" })}
+
+          <div className="flow-field">
+            <label className="flow-label" htmlFor="f-state">Your state</label>
+            <select
+              id="f-state"
+              className="flow-input flow-select"
+              value={about.state}
+              onChange={onState}
+              aria-invalid={errors.state ? true : undefined}
+              aria-describedby={errors.state ? "f-state-e" : "f-state-h"}
+            >
+              <option value="">Select your state</option>
+              {NIGERIA_STATES.map((s) => {
+                const isOpen = isStateOpen(openLocations, s);
+                return (
+                  <option key={s} value={s} disabled={!isOpen && !isOwner}>
+                    {isOpen ? s : isOwner ? `${s} (not open to users yet)` : `${s} (coming soon)`}
+                  </option>
+                );
+              })}
+            </select>
+            {errors.state ? (
+              <p id="f-state-e" className="flow-error" role="alert">{errors.state}</p>
+            ) : (
+              <p id="f-state-h" className="flow-hint">
+                {isOwner ? "Owner: you can pick any state. Other people can only pick open states." : comingSoonNote(openLocations)}
+              </p>
+            )}
+          </div>
+
+          <div className="flow-field">
+            <label className="flow-label" htmlFor="f-city">Your city</label>
+            {ownerTypesCity ? (
+              <input
+                id="f-city"
+                className="flow-input"
+                value={about.city}
+                onChange={onCity}
+                autoComplete="off"
+                placeholder="Type the city"
+                aria-invalid={errors.city ? true : undefined}
+                aria-describedby={errors.city ? "f-city-e" : undefined}
+              />
+            ) : (
+              <select
+                id="f-city"
+                className="flow-input flow-select"
+                value={about.city}
+                onChange={onCity}
+                disabled={cityChoices.length === 0}
+                aria-invalid={errors.city ? true : undefined}
+                aria-describedby={errors.city ? "f-city-e" : undefined}
+              >
+                <option value="">{about.state ? "Select your city" : "Pick your state first"}</option>
+                {cityChoices.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            )}
+            {errors.city ? <p id="f-city-e" className="flow-error" role="alert">{errors.city}</p> : null}
+          </div>
+
+          {field("area", "Your area", { placeholder: "For example GRA or Trans Amadi" })}
           {field("phone", "Phone or WhatsApp number", { type: "tel", inputMode: "tel", autoComplete: "tel", placeholder: "0803 123 4567" })}
 
           <div className="flow-group">
@@ -303,7 +405,7 @@ export default function OnboardingFlow({ initial, maxNiches }: { initial: FlowIn
             </div>
           ) : (
             <>
-              <p className="app-sub">Pick one to continue. You can pay for Pro at any time later.</p>
+              <p className="app-sub">Pick one to continue. You can upgrade at any time later.</p>
               <div className="plan-list">
                 <div className="plan-card plan-card-main">
                   <span className="plan-tag">Recommended</span>
@@ -329,6 +431,21 @@ export default function OnboardingFlow({ initial, maxNiches }: { initial: FlowIn
                   <form action={startOnboardingProPayment}>
                     <PayButton />
                   </form>
+                </div>
+
+                <div className="plan-card">
+                  <h2>Business</h2>
+                  <p className="plan-price">₦{businessPrice} <small>for {BUSINESS_DAYS} days</small></p>
+                  <ul className="plan-points">
+                    {PLAN_POINTS.business.map((t) => (
+                      <li key={t}>{t}</li>
+                    ))}
+                  </ul>
+                  {BUSINESS_OPEN ? null : (
+                    <button type="button" className="btn btn-outline btn-lg" disabled>
+                      Opens soon
+                    </button>
+                  )}
                 </div>
               </div>
               {payNote ? <p className="form-error" role="alert">{payNote}</p> : null}
