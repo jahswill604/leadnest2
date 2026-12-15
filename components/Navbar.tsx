@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Show, UserButton } from "@clerk/nextjs";
+import { Show } from "@clerk/nextjs";
 import { NAV_LINKS } from "@/lib/site";
 import Logo from "./Logo";
 import NavLinks from "./NavLinks";
@@ -26,12 +26,11 @@ export default function Navbar() {
             <MobileMenu links={NAV_LINKS} />
           </Show>
 
-          {/* Signed-in people get a clean bar: Dashboard and their profile. No menu toggle. */}
+          {/* Signed-in people get a clean bar: just Dashboard. Sign out lives in Settings only. */}
           <Show when="signed-in">
             <Link href="/dashboard" className="btn">
               Dashboard
             </Link>
-            <UserButton />
           </Show>
         </div>
       </div>
