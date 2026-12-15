@@ -4,33 +4,23 @@ Follows Handoff 96. Feature 097: one-colour redesign, niche limits by plan, new 
 Repo: `jahswill604/leadnest2`. Vercel project `leadnest2`. Live site: https://leadnest2-lk9j.vercel.app (use this address, private tab; old one-off build links never update).
 Owner rules are unchanged (see `HANDOFF.md`, which now points to this file).
 
-## 1. Status (updated 15 December 2026, midday)
+## 1. Status (updated 15 December 2026, afternoon)
 LIVE on https://leadnest2-lk9j.vercel.app (merged into `main`):
 - Chunk 1: one blue brand colour, `app/tokens.css`, orange removed. Pull request #3, merge commit `f4bac5c`.
-- Chunk 2a: digest strip ("N hot leads waiting"), HOT/WARM/COLD by weight (solid blue label with flame and blue left edge, soft tint, grey), Save button in the bottom row, pages of 4 with "Show N more", loading skeleton. Pull request #4, merge commit `0968d72`. No database change. The owner saw it on a phone (screenshot IMG_4152) and said it works but the filter rows cover too much of the screen.
+- Chunk 2a: digest strip ("N hot leads waiting"), HOT/WARM/COLD by weight (solid blue label with flame and blue left edge, soft tint, grey), Save button in the bottom row, pages of 4 with "Show N more", loading skeleton. Pull request #4, merge commit `0968d72`. No database change.
 
-IN PROGRESS (branch `097-sticky-filter`, pull request #6, open, not merged): compact filters, SECOND version.
-- Owner feedback on the first version (from the phone preview): the pinned filter area (search row plus All/Hot/Warm/Cold row, about 125px) still took too much of the screen so the first lead did not show well, and the leads must scroll under the filters.
-- Second version (commit `7eeb3cd`): only ONE row stays pinned (about 56px): the All/Hot/Warm/Cold control and one Filters button. Search, Quick filters, Category and Area open in a sheet from that button. The sheet floats over the feed (position absolute) so it never pushes the leads down. The pinned bar is frosted (translucent with blur) so leads visibly scroll underneath it. The badge on the button counts active filters, including a search word. If the All/Hot/Warm/Cold control is not shown, the button becomes a wide "Search and filters" button.
-- Best practice used: keep pinned chrome to one row; put rarely used controls behind one button; overlay instead of layout shift; 44px tap targets; 16px input text so iOS does not zoom; CSS only, no script.
-- Files changed: `app/dashboard/page.tsx` (markup), `components/feed-v2.css` (block "Compact filters (second version)"), this handoff.
-- NOT verified: `tsc --noEmit` and `npm test` were NOT run for this change (no repo checkout in that session). The Vercel build succeeded. The next agent must run both before merging.
-- Known risk: the bar background uses `color-mix` and `backdrop-filter`. Older browsers fall back to a solid background (still correct, just not frosted). The sheet height uses `dvh` with a `vh` fallback.
-
-OWNER FEEDBACK on pull request #6: after seeing the second version on his phone he said "This looks good". He has NOT said "merge" yet, so pull request #6 is still open and unmerged.
-
-POLISH (branch `097-polish`, created from `097-sticky-filter`, commit `0031adb`; pull request to be submitted by the owner through the form, base branch `097-sticky-filter`): owner asked for a better filter sheet and a more professional, sleek, satisfying dashboard.
-- Filter sheet: header "Search and filters" with a "Done" button; scrollable body; sticky footer with "Clear all" and a primary button "Show N leads" that updates live as chips are tapped (the sheet now stays open while chips are tapped, the old `key` that closed it was removed; chips use `scroll={false}` so the page does not jump). A dimmed scrim behind the sheet closes it when tapped (absolute, not fixed, because the frosted bar would trap a fixed child). Selected chips show a check mark. Section labels are small caps. Soft pop-in animation.
-- Dashboard look: new file `components/polish-097.css` (imported after `feed-v2.css` in `app/dashboard/page.tsx`, scoped under `.fv` so the Saved page and others are unchanged). Cards get a larger radius, a layered soft shadow instead of the heavy one, roomier padding, pill tags, 50px buttons with a press effect. The digest strip gets a soft gradient. Cards fade and rise in (first four staggered; reduced motion is respected).
-- Files changed: `app/dashboard/page.tsx` (sheet markup), new `components/polish-097.css`, this handoff. No database change.
-- NOT verified: same as above (no tsc or tests were run; Vercel build and a phone screenshot are the checks).
+ALSO LIVE (the owner merged both on 15 December; GitHub shows pull request #6 and #7 as merged into `main`, #7 carries the commits of both):
+- Pull request #6, compact filters (commit `7eeb3cd`): only ONE row stays pinned under the app header (about 56px): the All/Hot/Warm/Cold control and one Filters button. Search, Quick filters, Category and Area open in a sheet from that button. The sheet floats over the feed (position absolute) so it never pushes leads down. The pinned bar is frosted (color-mix plus backdrop-filter; older browsers fall back to a solid background). The button badge counts active filters, including a search word. If the All/Hot/Warm/Cold control is hidden, the button becomes a wide "Search and filters" button. Owner saw this preview on a phone and said "This looks good".
+- Pull request #7, polish (commit `0031adb`): owner asked for a better filter sheet and a more professional, sleek, satisfying dashboard. Filter sheet: header "Search and filters" with a Done button, scrollable body, footer with "Clear all" and a primary "Show N leads" button that updates live (the sheet stays open while chips are tapped; chips use `scroll={false}`), dimmed scrim that closes the sheet (absolute, not fixed, because the frosted bar would trap a fixed child), check marks on selected chips, small-caps section labels, pop-in animation. Dashboard look: new `components/polish-097.css` (imported after `feed-v2.css` in `app/dashboard/page.tsx`, scoped under `.fv` so Saved and other pages are unchanged): larger card radius, layered soft shadows, roomier padding, pill tags, 50px buttons with a press effect, gradient digest strip, gentle card entrance (first four staggered; reduced motion respected). No database change.
+- Best practice used: one slim pinned row; rarely used controls behind one button; overlay instead of layout shift; 44px tap targets; 16px input text so iOS does not zoom; CSS only, no script.
+- NOT verified: `tsc --noEmit` and `npm test` were NOT run for #6 or #7 (no repo checkout in that session). The Vercel preview build of #6 was READY. I did not check the preview build of #7 or the production build after the merges. The owner has NOT yet sent a screenshot of the polish version or of the live site.
 
 DECISIONS STILL WAITING FOR THE OWNER:
 1. Logo dot (`components/Logo.tsx`, circle `fill="#f97316"`): keep orange, make it blue, or white. Not changed.
-2. Pull request #5 "097 compact feed" (branch `097-compact-feed`, opened by the owner or another session, not by me): built on the OLD code, rewrites the same files as chunk 2a, brings orange back as the Hot colour (`--hot`, amber Warm edge) and uses colour names removed in chunk 1. Recommendation: do NOT merge; close it. Two ideas in it are worth porting in blue: `areaParts()` in `lib/lead-view.ts` (splits an area like "Abuloma; Woji or Agip" into separate filters) and the Filters button (now done in pull request #6). Ask the owner before closing.
+2. Pull request #5 "097 compact feed" (still open) (branch `097-compact-feed`, opened by the owner or another session, not by me): built on the OLD code, rewrites the same files as chunk 2a, brings orange back as the Hot colour (`--hot`, amber Warm edge) and uses colour names removed in chunk 1. Recommendation: do NOT merge; close it. Two ideas in it are worth porting in blue: `areaParts()` in `lib/lead-view.ts` (splits an area like "Abuloma; Woji or Agip" into separate filters) and the Filters button (now done in pull request #6). Ask the owner before closing.
 
 NEXT, in order:
-1. Owner says "merge" for pull request #6 (not said yet). Then merge it, wait for the production build to be READY, and ask for a screenshot of the live feed. Then the owner submits the polish pull request (branch `097-polish`), checks its preview on a phone, and says "merge" again.
+1. Check that the production build of `main` is READY (Vercel `list_deployments`, target production). Run `tsc --noEmit` and `npm test` in a checkout. Ask the owner to open https://leadnest2-lk9j.vercel.app in a private tab and send screenshots of the feed and of the open Filters sheet; fix what they show.
 2. Chunk 2b (needs a database migration, ask the owner before applying it): "Contact @name" button marks the lead Contacted (reuse `saved_leads.status = 'contacted'`, the existing pattern in `app/dashboard/lead-actions.ts`), dim contacted cards, and "Not relevant, hide this lead" with a toast and Undo (new table `hidden_leads(user_id, lead_id, created_at)` with the same row level security as `saved_leads`; the feed must treat a failed read of it as "nothing hidden"). Open point: a contacted lead creates a `saved_leads` row, so its bookmark shows filled. Ask the owner if that is fine.
 3. Chunks 3 to 6 of section 9.
 
@@ -38,14 +28,14 @@ Deviation from section 3 (chunk 1): the existing token names `--brand-strong` (n
 
 Where to look at things (the owner keeps mixing these up):
 - Live site (changes only after a merge into `main`): https://leadnest2-lk9j.vercel.app
-- Preview of an unmerged branch: the address Vercel shows on the pull request. For pull request #6: https://leadnest2-git-097-sti-a6e757-jahswillomenazu-gmailcoms-projects.vercel.app (may ask for a Vercel sign-in; the signed-in feed may not load there).
+- Preview of an unmerged branch: the address Vercel shows on the pull request (may ask for a Vercel sign-in; the signed-in feed may not load there).
 - Old one-off build links never update. Always tell the owner which of these to open.
 
-Undo: chunk 2a: in Vercel Deployments promote the deployment of commit `f4bac5c`. Chunk 1: promote the deployment of commit `4112398`. Nothing in the database changed in either.
+Undo: polish and compact filters (#6, #7): in Vercel Deployments promote the deployment of commit `0968d72`. Chunk 2a: promote the deployment of commit `f4bac5c`. Chunk 1: promote the deployment of commit `4112398`. Nothing in the database changed in any of them.
 
 Working notes for the next agent:
 - The sandbox cannot run `next build` (no access to Google Fonts), so Vercel is the real build check. `tsc --noEmit` and `npm test` (250 tests) passed as of chunk 2a; run them again first.
-- Git pushes from the sandbox fail (no credentials); push with the GitHub connector (`push_files`) and then check that the branch equals the tested working tree. Pull requests are created through a form the owner must tap Submit on.
+- Git pushes from the sandbox fail (no credentials); push with the GitHub connector (`push_files`). Pull requests are created through a form the owner must tap Submit on.
 - TOKEN CREDIT: the owner wants token credit managed as much as possible. Read only the files you need, do not re-fetch files you already hold, write each file once, avoid long explanations, and keep replies short.
 - The owner reads on an iPhone only. Keep replies short, lead with the answer, and attach this handoff as a downloadable file in the chat after every feature (he cannot see GitHub files in the chat).
 
@@ -57,7 +47,7 @@ Working notes for the next agent:
 5. Settings follows common best practice (see section 6).
 6. Home page improved (see section 7).
 7. Feed filters: only a slim pinned bar; everything else behind a Filters button; leads scroll under the bar.
-8. The dashboard should look professional, sleek and satisfying (polish branch above).
+8. The dashboard should look professional, sleek and satisfying (pull request #7).
 
 ## 3. Colour tokens (three layers, so a re-brand is one line)
 Create `app/tokens.css`, loaded FIRST in `app/layout.tsx` (before `globals.css` and `public-v4.css`).
@@ -92,7 +82,7 @@ Sections in order: hero (label "Leads for Port Harcourt", headline "Find people 
 
 ## 8. Feed and card design (approved direction, still pending owner OK)
 - Top of feed: a slim "digest" strip, "N hot leads waiting, newest X min ago" with a "Review" button that filters to Hot. It replaces the big hero block.
-- Pinned bar: segmented control All / Hot / Warm / Cold with counts, plus one Filters button. Search, quick filters, category and area are in the sheet behind that button (sheet design in the polish block of section 1).
+- Pinned bar: segmented control All / Hot / Warm / Cold with counts, plus one Filters button. Search, quick filters, category and area are in the sheet behind that button (sheet design in section 1, pull request #7).
 - Card: icon tile, category, time and source, status label on the right. Body text 16px. Tags for area and poster. Action row at the bottom for thumb reach: wide primary button "Contact @name" (marks the lead as Contacted, opens the profile), square buttons for "show post", bookmark, and a menu with "Not relevant, hide this lead". Hiding shows a toast with Undo. Contacted cards dim slightly.
 - Pages of 4 with a "Show N more" button. Loading skeletons on first load. Empty states for no matches and no saved leads.
 - Bottom tabs, 4 only: Leads, Saved, Settings, Help.
@@ -113,4 +103,4 @@ After each chunk: run `npm test` and `tsc --noEmit`, confirm the Vercel preview 
 ## 11. Still open from earlier handoffs (not touched)
 Owner: phone test (Handoff 95 section 8), Clerk Production instance and live keys (needs an owned domain, not `vercel.app`), roll the Clerk secret key that is in the public repo, real contact email, decide scan timing (24 or 72 hours), lawyer review of Privacy and Terms.
 Agent: fix what the phone test finds, put the contact email in `lib/site.ts`, alerts, small items.
-Undo for the Handoff 96 change, if ever needed: promote the deployment of commit f7f823e in Vercel. See section 1 for chunks 1 and 2a.
+Undo for the Handoff 96 change, if ever needed: promote the deployment of commit f7f823e in Vercel. See section 1 for the other undo points.
