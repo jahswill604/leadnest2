@@ -1,7 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import AppHeader from "@/components/AppHeader";
 import OnboardingWizard, { type OnboardingInitial } from "@/components/OnboardingWizard";
-import OnboardingFlow, { type FlowInitial } from "@/components/OnboardingFlow";
+import OnboardingFlow, { type FlowInitial, type PayState } from "@/components/OnboardingFlow";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { isAdminId } from "@/lib/admin";
 import { NICHES, AREAS } from "@/lib/site";
@@ -15,8 +15,14 @@ export const dynamic = "force-dynamic";
 //    This includes people who finished the old onboarding before: they go through the new steps once, with their niches pre-selected.
 //  * Onboarding finished (onboarding_step = 5): the old wizard, used to edit answers from Settings (chunk 5 replaces it with a niche editor).
 // If the profile can not be read, nothing is guessed: the person is told to refresh (no one skips the steps by a failed read).
-export default async function OnboardingPage() {
+// Feature 109c: Paystack sends the person back here with ?pay=done after paying (or ?pay=unavailable / ?pay=error if the payment could not start).
+// The query only changes what the screen SAYS: the plan itself is only ever set by the Paystack webhook, which the page reads from the database.
+export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ pay?: string | string[] }> }) {
   const { userId } = await auth();
+  const query = await searchParams;
+  const rawPay = Array.isArray(query?.pay) ? query.pay[0] : query?.pay;
+  const pay: PayState = rawPay === "done" || rawPay === "unavailable" || rawPay === "error" ? rawPay : null;
+
   const supabase = await createServerSupabase();
   const { data: p, error } = await supabase
     .from("profiles")
@@ -81,6 +87,7 @@ export default async function OnboardingPage() {
     website: p?.website_url ?? "",
     niches: savedNiches,
     planChosen: !!p?.plan_chosen_at,
+    pay,
   };
 
   return (
