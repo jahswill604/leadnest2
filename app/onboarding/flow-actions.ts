@@ -9,10 +9,10 @@ import { effectivePlan, nicheLimit } from "@/lib/plans";
 import { checkAbout, checkText, type AboutInput, type AboutField } from "@/lib/onboarding-fields";
 
 // Feature 109b (Handoff 108, chunk 2): the new onboarding, saved one step at a time on the server.
-// Steps: 1 name, 2 about you, 3 choose plan (chunk 3), 4 niches. profiles.onboarding_step holds the furthest step reached,
+// Steps: 1 name, 2 about you, 3 choose plan, 4 niches. profiles.onboarding_step holds the furthest step reached,
 // so a person who leaves comes back to the same step. It only ever moves forward here (Back on the screen does not lower it).
 // Every action reads the signed-in user from the session, never from the browser. The plan, its dates and the trial are never
-// written here: the browser can not change them, and the trial starts only through start_trial() (chunk 3).
+// written by the browser: the trial starts only through the database function start_trial(), called here with the admin client (feature 109c).
 // Needs migrations 20261215050000 and 20261215060000.
 
 export type StepResult =
@@ -101,7 +101,65 @@ export async function saveAbout(input: AboutInput): Promise<StepResult> {
   }
 }
 
+// Step 3, the free trial card (feature 109c). The trial itself is started by the database function start_trial(), which uses the
+// database clock, refuses a second trial and refuses a person who is already on Pro. Only the server (admin client) may call it.
+// The person must have finished steps 1 and 2 first, so a trial is never started for an empty profile.
+// On success the saved step moves to 4, so the person lands on the niches screen even if they leave and come back.
+export async function startTrial(): Promise<StepResult> {
+  const userId = await who();
+  if (!userId) return { ok: false, error: "Your session has ended. Please sign in again." };
+
+  try {
+    const db = await createServerSupabase();
+    const row = await db
+      .from("profiles")
+      .select("onboarding_step, plan_chosen_at")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (row.error) throw row.error;
+    if (!row.data || (row.data.onboarding_step ?? 1) < 3) {
+      return { ok: false, error: "Please finish the first two steps before choosing your plan." };
+    }
+    // A plan was already chosen (trial started, or Pro paid): nothing to start, just move on.
+    if (row.data.plan_chosen_at) {
+      await save(db, userId, 4, {});
+      return { ok: true };
+    }
+  } catch (e) {
+    console.error("startTrial read failed", e);
+    return { ok: false, error: SAVE_FAILED };
+  }
+
+  try {
+    const started = await createAdminSupabase().rpc("start_trial", { p_user_id: userId });
+    if (started.error) {
+      // start_trial refuses with a check violation when the trial was used before, or the account is already on Pro.
+      if (started.error.code === "23514") {
+        if (/already on Pro/i.test(started.error.message ?? "")) {
+          return { ok: false, error: "Your account is already on Pro. Tap Continue to choose your niches." };
+        }
+        return { ok: false, error: "This account has already used its free trial. Pay for Pro to continue." };
+      }
+      throw started.error;
+    }
+  } catch (e) {
+    console.error("startTrial failed", e);
+    return { ok: false, error: "We could not start your free trial. Check your connection and try again." };
+  }
+
+  // The trial is running. If saving the step fails, the person only needs to tap Continue on the next screen load.
+  try {
+    const db = await createServerSupabase();
+    await save(db, userId, 4, {});
+  } catch (e) {
+    console.error("startTrial: trial started but the step was not saved", e);
+    return { ok: false, error: "Your free trial has started. Refresh this page and tap Continue." };
+  }
+  return { ok: true };
+}
+
 // Step 3 to step 4. Only allowed once a plan has been chosen (the free trial or Pro). plan_chosen_at is set by the server only.
+// Used when the person comes back after paying for Pro, or reloads after the trial started.
 export async function continueFromPlan(): Promise<StepResult> {
   const userId = await who();
   if (!userId) return { ok: false, error: "Your session has ended. Please sign in again." };
