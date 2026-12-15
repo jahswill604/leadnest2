@@ -39,8 +39,33 @@
 .sk-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
 @keyframes sk{to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){.sk{animation:none}}
-/* Search and All/Hot/Warm/Cold stay pinned under the app header while the leads scroll beneath them. */
-.fv-sticky{position:sticky;top:calc(var(--header-h) - 1px);z-index:20;padding:8px 0;background:var(--paper);border-bottom:1px solid var(--line);box-shadow:0 0 0 100vmax var(--paper);clip-path:inset(0 -100vmax)}
-.fv-sticky .fv-search{margin:0 0 8px}
-.fv-sticky .fv-search input[type=search],.fv-sticky .fv-search button{min-height:44px}
+/* Compact filters: search + Filters button on one row, All/Hot/Warm/Cold under it. Both stay pinned under the app header.
+   Quick filters, category and area live in a panel that opens from the Filters button (no script: a hidden checkbox). */
+.fv-sticky{position:sticky;top:calc(var(--header-h) - 1px);z-index:20;padding:8px 0;background:var(--paper);border-bottom:1px solid var(--line);box-shadow:0 0 0 100vmax var(--paper);clip-path:inset(0 -100vmax);margin-top:10px}
+.fv-bar{display:grid;grid-template-columns:minmax(0,1fr) 44px;grid-template-areas:"form btn" "panel panel";gap:8px;margin-bottom:8px}
+.fv-bar.solo{grid-template-columns:minmax(0,1fr);grid-template-areas:"form"}
+.fv-sticky .fv-search{grid-area:form;margin:0;display:flex;align-items:center;gap:0;min-height:44px;border:1px solid var(--line-strong);border-radius:999px;background:#fff;padding-left:2px}
+.fv-sticky .fv-search:focus-within{outline:2px solid var(--brand);outline-offset:1px}
+.fv-sticky .fv-search input[type=search]{flex:1;min-width:0;min-height:42px;padding:0 14px 0 0;border:0;border-radius:0;background:transparent;font:inherit;font-size:16px;color:var(--ink);outline:0}
+.fv-sticky .fv-search .fv-go{flex:none;width:42px;min-height:42px;height:42px;padding:0;display:grid;place-items:center;border:0;border-radius:999px;background:transparent;color:var(--muted);cursor:pointer}
+.fv-tg{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+.fv-fbtn{grid-area:btn;position:relative;width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--line-strong);border-radius:999px;background:#fff;color:var(--ink);cursor:pointer}
+.fv-tg:checked + .fv-fbtn{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-strong)}
+.fv-tg:focus-visible + .fv-fbtn{outline:2px solid var(--brand);outline-offset:2px}
+.fv-badge{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;display:grid;place-items:center;border-radius:10px;background:var(--brand);color:var(--on-brand);font-size:.75rem;font-weight:700}
+.fv-panel{grid-area:panel;display:none;max-height:55vh;overflow-y:auto;padding:14px;border-radius:16px;background:#fff;box-shadow:var(--shadow-sm)}
+.fv-tg:checked ~ .fv-panel{display:block}
+.fv-group + .fv-group{margin-top:14px}
+.fv-label{margin:0 0 8px;font-size:.82rem;font-weight:700;color:var(--muted)}
+.fv-wrap{display:flex;flex-wrap:wrap;gap:8px}
+.fv-wrap .fv-chip{min-height:40px;white-space:nowrap}
+.fv-clear{display:inline-block;margin-top:14px;padding:10px 0;color:var(--brand-strong);font-weight:700}
 .fv-sticky .fv-seg a{min-height:40px}
+/* Slimmer top of the feed so the first lead shows without scrolling */
+.fv-title{margin:0 0 6px;font-size:.85rem}
+.fv-digest{gap:10px;padding:8px 12px;border-radius:14px}
+.fv-digest-ico{width:34px;height:34px;border-radius:10px}
+.fv-digest-text strong{font-size:.95rem}
+.fv-digest-text span{font-size:.78rem}
+.fv-digest-btn{min-height:40px;padding:0 14px;border-radius:999px}
+.fv-count{margin-top:2px;min-height:36px}
