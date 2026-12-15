@@ -21,7 +21,7 @@ export const STEPS = [
     title: "Choose your niche and area",
     text: "Pick what you sell or offer and where you work. It takes about a minute.",
     detail:
-      "You choose one or more niches, optional neighborhoods, and how strong a lead must be before it is shown to you. You can change all of this later in settings.",
+      "You choose your niche (free accounts get 1, Pro will allow more), optional neighborhoods, and how strong a lead must be before it is shown to you. You can change all of this later in settings.",
   },
   {
     title: "We check public posts every day",
@@ -87,6 +87,10 @@ export const FAQS = [
   {
     q: "Is it free?",
     a: "Yes, while we are in beta. Paid plans will come later and we will tell you before anything changes.",
+  },
+  {
+    q: "How many niches can I follow?",
+    a: "Free accounts follow 1 niche. Pro, which is coming soon, will let you follow more than one.",
   },
   {
     q: "Do you contact people for me?",

@@ -17,7 +17,7 @@ export default async function SettingsPage() {
   const supabase = await createServerSupabase();
   const { data: p } = await supabase
     .from("profiles")
-    .select("niches,neighborhoods,temperature,window_days")
+    .select("niches,neighborhoods,temperature,window_days,plan")
     .maybeSingle();
 
   let email = "";
@@ -27,6 +27,7 @@ export default async function SettingsPage() {
 
   const rows: [string, string][] = p
     ? [
+        ["Plan", p.plan === "pro" ? "Pro" : "Free (1 niche)"],
         ["Niches", p.niches?.length ? p.niches.join(", ") : "None chosen"],
         ["City", SITE.city],
         ["Neighborhoods", p.neighborhoods?.length ? p.neighborhoods.join(", ") : `All of ${SITE.city}`],
