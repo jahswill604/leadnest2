@@ -3,7 +3,8 @@ import { SignOutButton } from "@clerk/nextjs";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { isAdminId } from "@/lib/admin";
-import { startProPayment } from "./pay-actions";
+import { startProPayment, startBusinessPayment } from "./pay-actions";
+import { feedCity } from "@/lib/feed-scope";
 import { paystackConfigured, paystackTestMode } from "@/lib/paystack";
 import {
   effectivePlan,
@@ -36,15 +37,18 @@ const STRENGTH: Record<string, string> = {
 // Feature 108b: the Plan card says when the 14-day trial ends, and what to do once it has ended.
 // A payment made during the trial adds the paid days AFTER the trial end (the webhook starts from the current end date).
 // Feature 110b: the Plan card knows Business (any number of niches).
-// Feature 110c: the Plan card also shows the Business plan to everyone who is not on it. It says "Opens soon" until feature 110d (BUSINESS_OPEN).
+// Feature 110c: the Plan card also shows the Business plan to everyone who is not on it. Feature 113 (110d) turned its payment on (BUSINESS_OPEN).
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ pay?: string }> }) {
   const { pay } = await searchParams;
   const { userId } = await auth();
   const supabase = await createServerSupabase();
   const { data: p } = await supabase
     .from("profiles")
-    .select("niches,neighborhoods,temperature,window_days,plan,plan_expires_at,trial_ends_at")
+    .select("niches,neighborhoods,temperature,window_days,plan,plan_expires_at,trial_ends_at,city,business_city")
     .maybeSingle();
+
+  const openRes = await supabase.from("open_locations").select("city");
+  const city = feedCity(p?.business_city, p?.city, ((openRes.data ?? []) as { city: string }[]).map((r) => r.city));
 
   let email = "";
   try {
@@ -90,8 +94,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const rows: [string, string][] = p
     ? [
         ["Niches", p.niches?.length ? p.niches.join(", ") : "None chosen"],
-        ["City", SITE.city],
-        ["Neighborhoods", p.neighborhoods?.length ? p.neighborhoods.join(", ") : `All of ${SITE.city}`],
+        ["City", city],
+        ["Neighborhoods", p.neighborhoods?.length ? p.neighborhoods.join(", ") : `All of ${city}`],
         ["Lead strength", STRENGTH[p.temperature] ?? "Hot and warm leads"],
         ["Freshness", `Last ${p.window_days ?? 28} days`],
       ]
@@ -144,7 +148,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <h2 style={{ fontSize: "1.2rem", marginBottom: 14 }}>Your plan</h2>
         {pay === "done" ? (
           <p className="muted" style={{ margin: "0 0 16px" }}>
-            Thank you. We are confirming your payment with Paystack. Pro switches on in a few seconds. Refresh this page if it still says Free.
+            Thank you. We are confirming your payment with Paystack. Your plan switches on in a few seconds. Refresh this page if it has not changed.
           </p>
         ) : null}
         {pay === "error" || pay === "unavailable" ? (
@@ -233,6 +237,17 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </>
         )}
 
+        {isBusiness && canPay && proUntil ? (
+          <>
+            {testMode ? <p className="muted" style={{ margin: "0 0 12px" }}>Test mode: no real money is taken.</p> : null}
+            <form action={startBusinessPayment}>
+              <button type="submit" className="btn btn-lg">
+                {`Add ${BUSINESS_DAYS} more days (₦${BUSINESS_PRICE_NAIRA.toLocaleString("en-NG")})`}
+              </button>
+            </form>
+          </>
+        ) : null}
+
         {!admin && !isBusiness ? (
           <div style={{ marginTop: 22 }}>
             <p style={{ margin: "0 0 6px" }}>
@@ -243,7 +258,18 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <li key={t}>{t}</li>
               ))}
             </ul>
-            {BUSINESS_OPEN ? null : <p className="muted" style={{ margin: 0 }}>Opens soon.</p>}
+            {!BUSINESS_OPEN ? (
+              <p className="muted" style={{ margin: 0 }}>Opens soon.</p>
+            ) : canPay && !(isPro && !proUntil) ? (
+              <>
+                {testMode ? <p className="muted" style={{ margin: "0 0 12px" }}>Test mode: no real money is taken.</p> : null}
+                <form action={startBusinessPayment}>
+                  <button type="submit" className="btn btn-lg">Pay for Business</button>
+                </form>
+              </>
+            ) : (
+              <p className="muted" style={{ margin: 0 }}>Payments are not open yet.</p>
+            )}
           </div>
         ) : null}
       </div>
