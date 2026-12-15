@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { SignOutButton } from "@clerk/nextjs";
-import { currentUser } from "@clerk/nextjs/server";
+import { auth, currentUser } from "@clerk/nextjs/server";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { isAdminId } from "@/lib/admin";
+import ProNotifyButton from "@/components/ProNotifyButton";
 import { SITE } from "@/lib/site";
 
 export const metadata = { title: "Settings" };
@@ -13,7 +15,9 @@ const STRENGTH: Record<string, string> = {
 };
 
 // Summary of the saved answers. "Edit preferences" opens the same three questions as onboarding, already filled in.
+// Feature 099: Plan card. Free shows what is included and a "Notify me" button for Pro (no payment yet). Owner account shows Pro.
 export default async function SettingsPage() {
+  const { userId } = await auth();
   const supabase = await createServerSupabase();
   const { data: p } = await supabase
     .from("profiles")
@@ -25,9 +29,20 @@ export default async function SettingsPage() {
     email = (await currentUser())?.primaryEmailAddress?.emailAddress ?? "";
   } catch {}
 
+  const admin = isAdminId(userId);
+  const isPro = admin || p?.plan === "pro";
+
+  let onList = false;
+  if (!isPro) {
+    try {
+      const { data: w } = await supabase.from("pro_waitlist").select("user_id").maybeSingle();
+      onList = !!w;
+    } catch {}
+  }
+
   const rows: [string, string][] = p
     ? [
-        ["Plan", p.plan === "pro" ? "Pro" : "Free (1 niche)"],
+        ["Plan", admin ? "Pro (owner)" : isPro ? "Pro" : "Free (1 niche)"],
         ["Niches", p.niches?.length ? p.niches.join(", ") : "None chosen"],
         ["City", SITE.city],
         ["Neighborhoods", p.neighborhoods?.length ? p.neighborhoods.join(", ") : `All of ${SITE.city}`],
@@ -58,6 +73,34 @@ export default async function SettingsPage() {
           Email, WhatsApp and Telegram alerts are coming soon. For now, new leads appear in your dashboard.
         </p>
         <Link className="btn btn-lg" href="/onboarding">Edit preferences</Link>
+      </div>
+
+      <div className="panel" id="plan" style={{ marginTop: 16 }}>
+        <h2 style={{ fontSize: "1.2rem", marginBottom: 14 }}>Your plan</h2>
+        {isPro ? (
+          <p style={{ margin: 0 }}>
+            <strong>{admin ? "Pro (owner account)" : "Pro"}</strong>
+            <br />
+            You can follow more than one niche.
+          </p>
+        ) : (
+          <>
+            <p style={{ margin: "0 0 6px" }}><strong>Free</strong></p>
+            <ul className="plain-list" style={{ margin: "0 0 16px" }}>
+              <li>1 niche of your choice, and your areas</li>
+              <li>Daily fresh leads for {SITE.city}</li>
+              <li>Save leads and track each one</li>
+            </ul>
+            <p style={{ margin: "0 0 6px" }}><strong>Pro (coming soon)</strong></p>
+            <ul className="plain-list" style={{ margin: "0 0 16px" }}>
+              <li>More than one niche</li>
+              <li>More cities and sources</li>
+              <li>Email, WhatsApp and Telegram alerts</li>
+            </ul>
+            <p className="muted" style={{ margin: "0 0 16px" }}>Pro cannot be bought yet. The price will be shown before it opens.</p>
+            <ProNotifyButton initialOn={onList} />
+          </>
+        )}
       </div>
 
       <div className="panel" style={{ marginTop: 16 }}>

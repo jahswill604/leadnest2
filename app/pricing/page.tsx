@@ -1,3 +1,4 @@
+import Link from "next/link";
 import AuthCta from "@/components/AuthCta";
 import SiteShell from "@/components/SiteShell";
 import PageHero from "@/components/PageHero";
@@ -38,9 +39,9 @@ export default function PricingPage() {
               <li>Email, WhatsApp and Telegram alerts</li>
               <li>Connect your own social pages</li>
             </ul>
-            <span className="btn btn-outline btn-lg" aria-disabled="true">
-              Coming soon
-            </span>
+            <Link className="btn btn-outline btn-lg" href="/dashboard/settings#plan">
+              Notify me
+            </Link>
           </div>
         </div>
       </section>

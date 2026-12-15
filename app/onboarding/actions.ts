@@ -2,6 +2,8 @@
 
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { createAdminSupabase } from "@/lib/supabase/admin";
+import { isAdminId } from "@/lib/admin";
 import { NICHES, AREAS, SITE } from "@/lib/site";
 import { nicheLimit, type Plan } from "@/lib/plans";
 
@@ -11,6 +13,7 @@ import { nicheLimit, type Plan } from "@/lib/plans";
 // Handoff 94: two writes now, profiles then onboarding_completed = true. The lead type and email alert answers were removed
 // (nothing used them, and no email is sent yet). The unused columns budget_min, budget_max, sells, business_name and lead_type are never written.
 // Feature 085a: free accounts can save 1 niche, pro accounts any number. The plan is read from the database, never from the browser.
+// Feature 099: the owner account (ADMIN_USER_IDS) is always Pro. The plan is set with the admin client because signed-in users can never change their own plan.
 
 type Input = {
   niches: string[];
@@ -38,6 +41,18 @@ export async function saveOnboarding(input: Input): Promise<SaveResult> {
     const user = await currentUser();
     email = user?.primaryEmailAddress?.emailAddress ?? null;
   } catch {}
+
+  // Owner account: make sure it is Pro before the limit is checked.
+  if (isAdminId(userId)) {
+    try {
+      const made = await createAdminSupabase()
+        .from("profiles")
+        .upsert({ user_id: userId, plan: "pro" }, { onConflict: "user_id" });
+      if (made.error) console.error("admin plan set failed", made.error);
+    } catch (e) {
+      console.error("admin plan set failed", e);
+    }
+  }
 
   const supabase = await createServerSupabase();
   const now = new Date().toISOString();
