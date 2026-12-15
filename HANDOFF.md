@@ -1,3 +1,9 @@
+# LeadNest HANDOFF (Handoff 109, 15 December 2026, feature 109a)
+
+CURRENT STATE: read `docs/handoffs/LeadNest_Handoff109.md` first. Handoff 108 (onboarding and trial plan) is being built in chunks; chunk 1 (database migration, NOT applied yet) is done. Feature note: `docs/features/109a-onboarding-database.md`.
+
+---
+
 # LeadNest HANDOFF (Handoff 97, 15 December 2026, features 096 and 097)
 
 CURRENT STATE: read `docs/handoffs/LeadNest_Handoff97.md` first. It holds the owner's decisions (one blue colour, Free = 1 niche, Pro = more, admin = all, new onboarding, settings and home page) and the build order. Chunk 1 (colour tokens) is built on branch `097-one-colour-tokens` (pull request #3, preview READY, NOT merged yet; the live site is still orange until it is merged). Handoff 96 (public pages redesign, merged) is `docs/handoffs/LeadNest_Handoff96.md`.
