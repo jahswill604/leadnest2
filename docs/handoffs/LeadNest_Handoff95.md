@@ -89,3 +89,18 @@ Shared code: `lib/lead-view.ts` (Lead type, statuses, age, freshness, source nam
 - Vercel production deployment of 7c22d92: READY (checked 15 December 2026). That proves the real build, with the real font, works. It does not prove the app works for a user: do the phone test in section 8.
 - This handoff and the feature notes were added to `main` afterwards (docs only).
 - To undo: in Vercel, open Deployments and promote the deployment of commit f98eb9a ("091: audit pass") to production. The new Saved and onboarding changes then go away; nothing in the database needs changing.
+
+## 10. NEXT STEPS (in this order)
+Owner, before telling anyone the app is open:
+1. Do the phone test in section 8 on the live site and send back anything that looks wrong or fails.
+2. Clerk: make the Production instance, add the live keys in Vercel, then roll the secret key and delete it from `.env.production` (section 6, items 1 and 2).
+3. Send a real contact email (section 6, item 3).
+4. Say which is true for the scan timing: every 24 hours or 72 hours (section 6, item 5).
+5. Get Privacy and Terms reviewed by a lawyer.
+AI agent, one small chunk per turn:
+1. Fix whatever the phone test finds. Nothing else starts before this.
+2. Audit the public pages on a phone (home, how it works, niches, pricing, FAQ, about, contact, sign-in, sign-up). In 094 these were checked for wrong claims only, never looked at on a screen. This is the "home page and public pages" item left from Handoff 93.
+3. Put the real contact email in `lib/site.ts` and fix the scan timing text when the owner answers.
+4. Alerts (email first). Needs an owner decision on the sender service, a table for what was already sent, and a scheduled job. Until built, keep the "coming soon" wording.
+5. Small items: a notes box on saved leads (column `note` exists), delete `components/lead-actions.css` and the unused `.lf-act` rules, move the feed filters into the database query when the leads table grows.
+6. Engine work from `HANDOFF.md` (Handoff 88 list: verify 089 live, speed, noise, X coverage, agent runner). It is separate from this app work and should get its own handoff.
