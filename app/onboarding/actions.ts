@@ -5,15 +5,16 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { isAdminId } from "@/lib/admin";
 import { NICHES, AREAS, SITE } from "@/lib/site";
-import { nicheLimit, type Plan } from "@/lib/plans";
+import { effectivePlan, nicheLimit, type Plan } from "@/lib/plans";
 
 // Fix (feature 022): saving used to run in the browser and needed Clerk's client side user to be loaded.
 // On some phones it never loaded, so Finish only said "We are still loading your account".
 // Now the save runs on the server, where the signed-in user is already known from the session.
 // Handoff 94: two writes now, profiles then onboarding_completed = true. The lead type and email alert answers were removed
 // (nothing used them, and no email is sent yet). The unused columns budget_min, budget_max, sells, business_name and lead_type are never written.
-// Feature 085a: free accounts can save 1 niche, pro accounts any number. The plan is read from the database, never from the browser.
+// Feature 085a: free accounts can save 1 niche. The plan is read from the database, never from the browser.
 // Feature 099: the owner account (ADMIN_USER_IDS) is always Pro. The plan is set with the admin client because signed-in users can never change their own plan.
+// Feature 108: a person with no profile yet starts the 14-day trial (Pro, up to 3 niches). The database trigger sets the dates.
 
 type Input = {
   niches: string[];
@@ -57,14 +58,29 @@ export async function saveOnboarding(input: Input): Promise<SaveResult> {
   const supabase = await createServerSupabase();
   const now = new Date().toISOString();
 
-  // The saved plan decides how many niches are allowed. No saved profile yet means free.
+  // The saved plan decides how many niches are allowed.
+  // No saved profile yet = the trial is about to start (Pro, 3 niches). A failed read counts as free (the database checks again anyway).
   let plan: Plan = "free";
+  let noEnd = false;
   try {
-    const { data } = await supabase.from("profiles").select("plan").maybeSingle();
-    if (data?.plan === "pro") plan = "pro";
+    const { data, error } = await supabase.from("profiles").select("plan, plan_expires_at").maybeSingle();
+    if (!error) {
+      if (!data) plan = "pro";
+      else {
+        plan = effectivePlan(data.plan, data.plan_expires_at);
+        noEnd = data.plan === "pro" && !data.plan_expires_at;
+      }
+    }
   } catch {}
-  if (niches.length > nicheLimit(plan)) {
-    return { ok: false, error: "Your free plan includes 1 niche. Pick one niche, or upgrade to Pro for more." };
+  const limit = nicheLimit(plan, noEnd);
+  if (niches.length > limit) {
+    return {
+      ok: false,
+      error:
+        plan === "pro"
+          ? `Pro includes up to ${limit} niches. Please pick ${limit} or fewer.`
+          : "Your plan includes 1 niche. Pick one niche, or pay for Pro to follow up to 3.",
+    };
   }
 
   try {
