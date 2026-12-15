@@ -3,9 +3,15 @@ import SiteShell from "@/components/SiteShell";
 import Engine from "@/components/Engine";
 import Icon, { type IconName } from "@/components/Icon";
 import AuthCta from "@/components/AuthCta";
-import LeadRules from "@/components/LeadRules";
 import CtaBand from "@/components/CtaBand";
-import { STEPS, NICHES, SCORE_PARTS, TEMPS, AREAS } from "@/lib/site";
+import { STEPS, SITE } from "@/lib/site";
+import "./home-101.css";
+
+// Feature 102: Home page in the order from Handoff 97 section 7:
+// hero, one example lead (clearly marked), how it works, plans (Free and Pro), questions, closing call to action.
+// The niche list, score card, lead rules and sources sections moved off this page (links point to /niches and /how-it-works).
+// Nothing here promises more than the product does. No price is shown: Pro says "Coming soon" until the owner decides.
+// The example lead is invented on purpose and says so. It has no name, handle or phone number.
 
 const METRICS: { icon: IconName; value: string; label: string }[] = [
   { icon: "pin", value: "Port Harcourt", label: "One city, done properly" },
@@ -16,6 +22,21 @@ const METRICS: { icon: IconName; value: string; label: string }[] = [
 
 const STEP_ICONS: IconName[] = ["user", "search", "inbox"];
 
+const QUESTIONS: { q: string; a: string }[] = [
+  {
+    q: "Where do the leads come from?",
+    a: "From public requests posted by people in Port Harcourt, scanned every 24 hours. We never log in to private groups and we never guess a contact. A lead is only shown when the contact is written in the post.",
+  },
+  {
+    q: "Can I change my niche later?",
+    a: "Yes. Open Settings and tap Edit preferences. The free plan follows 1 niche, and you can switch it any time.",
+  },
+  {
+    q: "Do I need a card to start?",
+    a: "No. LeadNest is free while in beta, and we will tell you well before any paid plan begins.",
+  },
+];
+
 export default function Home() {
   return (
     <SiteShell>
@@ -24,9 +45,9 @@ export default function Home() {
           <div>
             <span className="hero-pill">
               <span className="pulse-dot" aria-hidden="true" />
-              Port Harcourt leads, free while in beta
+              Leads for {SITE.city}
             </span>
-            <h1>Reach Port Harcourt buyers while they are still asking</h1>
+            <h1>Find people who are ready to buy, right now</h1>
             <p className="hero-text">
               People post what they need to buy, rent or hire. LeadNest finds those requests every day,
               keeps the real ones with a contact, and shows you the ones that fit your business.
@@ -58,6 +79,31 @@ export default function Home() {
 
       <section className="container section">
         <div className="section-head center">
+          <h2>What a lead looks like</h2>
+          <p>Every lead is a real request with a way to reach the person.</p>
+        </div>
+        <div className="example-wrap">
+          <article className="example-lead" aria-label="Example lead">
+            <div className="example-top">
+              <span className="example-tag">Example lead</span>
+              <span className="example-time">Posted 2 days ago</span>
+            </div>
+            <p className="example-text">
+              Looking for a 2 bedroom flat to rent in Woji. Budget is around ₦1.5m a year. I want to move this month. Call me.
+            </p>
+            <ul className="example-meta">
+              <li>Woji</li>
+              <li>Contact in the post</li>
+            </ul>
+          </article>
+          <p className="example-note">
+            This is an example. Real leads show the full post and the contact written in it.
+          </p>
+        </div>
+      </section>
+
+      <section className="container section">
+        <div className="section-head center">
           <h2>From sign-up to first lead in three steps</h2>
           <p>No searching through posts all day. Tell us what you sell and we do the watching.</p>
         </div>
@@ -73,106 +119,60 @@ export default function Home() {
             </li>
           ))}
         </ol>
-      </section>
-
-      <section className="container section">
-        <div className="section-head center">
-          <h2>Built for every kind of seller</h2>
-          <p>Pick one niche or several. You only see requests that match.</p>
-        </div>
-        <div className="niche-grid niche-grid--home">
-          {NICHES.map((n) => (
-            <div className="niche" key={n.name}>
-              <span className="niche-ico"><Icon name={n.icon} size={22} /></span>
-              <div>
-                <h3>{n.name}</h3>
-                <p>{n.text}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="center-row">
-          <Link className="text-link" href="/niches">
-            See all niches <Icon name="arrow" size={18} />
+        <div className="home-more">
+          <Link className="text-link" href="/how-it-works">
+            How leads are checked and scored <Icon name="arrow" size={18} />
           </Link>
         </div>
       </section>
 
-      <section className="container section">
-        <div className="score-grid">
-          <div className="score-copy">
-            <h2>Know which lead to call first</h2>
-            <p>
-              Every request is scored from 0 to 100, so the best ones rise to the top. No guessing,
-              and no scrolling through weak posts.
-            </p>
-            <ul className="temps">
-              {TEMPS.map((t) => (
-                <li key={t.name}>
-                  <span className={`badge badge-${t.tone}`}>{t.name} {t.range}</span>
-                  <span className="t-text">{t.text}</span>
-                </li>
-              ))}
+      <section className="container section-tight" aria-labelledby="home-plans">
+        <div className="section-head center">
+          <h2 id="home-plans">Free while we are in beta</h2>
+          <p>Start free. Paid plans come later, and we will tell you well before.</p>
+        </div>
+        <div className="plans">
+          <div className="plan plan-featured">
+            <h3>Free</h3>
+            <p className="price">Free</p>
+            <ul className="plain-list">
+              <li>Daily fresh leads for {SITE.city}</li>
+              <li>1 niche of your choice, and your areas</li>
+              <li>Save leads and track each one</li>
             </ul>
+            <AuthCta />
           </div>
-          <div className="score-card">
-            <div className="score-card-head">
-              <strong>How the score is built</strong>
-              <span>Out of 100</span>
-            </div>
-            <ul className="score-rows">
-              {SCORE_PARTS.map((p) => (
-                <li key={p.label}>
-                  <div className="score-row-top">
-                    <span>{p.label}</span>
-                    <b>+{p.pts}</b>
-                  </div>
-                  <div className="track" aria-hidden="true">
-                    <div className="fill" style={{ width: `${(p.pts / 30) * 100}%` }} />
-                  </div>
-                </li>
-              ))}
+          <div className="plan">
+            <h3>Pro</h3>
+            <p className="price">Coming soon</p>
+            <ul className="plain-list">
+              <li>More than one niche</li>
+              <li>More cities and sources</li>
+              <li>Email, WhatsApp and Telegram alerts</li>
             </ul>
-            <div className="score-total">
-              <span>Total</span>
-              <span>100</span>
-            </div>
+            <Link className="btn btn-outline btn-lg" href="/dashboard/settings#plan">
+              Notify me
+            </Link>
           </div>
         </div>
       </section>
 
-      <section className="container section">
+      <section className="container section" aria-labelledby="home-faq">
         <div className="section-head center">
-          <h2>Only leads you can act on</h2>
-          <p>A lead is only useful if you can reach the person today. So the rules are strict.</p>
+          <h2 id="home-faq">Questions</h2>
         </div>
-        <LeadRules />
-      </section>
-
-      <section className="container section">
-        <div className="section-head center">
-          <h2>Where the leads come from</h2>
-          <p>Public requests only. We never log in to private groups and we never guess a contact.</p>
+        <div className="faq home-faq">
+          {QUESTIONS.map((f) => (
+            <details key={f.q}>
+              <summary>{f.q}</summary>
+              <p>{f.a}</p>
+            </details>
+          ))}
         </div>
-        <div className="source-grid">
-          <div className="source">
-            <span className="status status--live"><span className="dot" aria-hidden="true" /> Live now</span>
-            <h3>Market Square Africa</h3>
-            <p>Public requests posted by people in Port Harcourt, scanned every 24 hours.</p>
-          </div>
-          <div className="source">
-            <span className="status status--soon"><span className="dot" aria-hidden="true" /> Coming next</span>
-            <h3>Your own social pages</h3>
-            <p>Connect your own pages in one tap so the comments, messages and mentions you receive become leads too.</p>
-          </div>
-        </div>
-        <div style={{ marginTop: 28 }}>
-          <p className="muted" style={{ marginBottom: 12, fontWeight: 600 }}>Target the neighborhoods you serve</p>
-          <div className="chips">
-            {AREAS.map((a) => (
-              <span className="chip" key={a}><Icon name="pin" size={14} /> {a}</span>
-            ))}
-          </div>
+        <div className="home-more">
+          <Link className="text-link" href="/faq">
+            More questions <Icon name="arrow" size={18} />
+          </Link>
         </div>
       </section>
 
