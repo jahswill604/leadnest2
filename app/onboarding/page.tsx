@@ -7,6 +7,7 @@ import { isAdminId } from "@/lib/admin";
 import { NICHES } from "@/lib/site";
 import { effectivePlan, nicheLimit } from "@/lib/plans";
 import { needsOnboarding } from "@/lib/onboarding-gate";
+import { DEFAULT_OPEN, groupOpen } from "@/lib/locations";
 
 export const metadata = { title: "Set up your leads" };
 export const dynamic = "force-dynamic";
@@ -21,6 +22,8 @@ export const dynamic = "force-dynamic";
 // If the profile can not be read, nothing is guessed: the person is told to refresh (no one skips the steps by a failed read).
 // Feature 109c: Paystack sends the person back here with ?pay=done after paying (or ?pay=unavailable / ?pay=error if the payment could not start).
 // The query only changes what the screen SAYS: the plan itself is only ever set by the Paystack webhook, which the page reads from the database.
+// Feature 111 (Handoff 118): step 2 has a state and city dropdown. The open places come from the table open_locations (Port Harcourt if it can not be read).
+// The saved state and city are read in their own query, so if migration 20261216000000 is not applied yet the page still opens (the two stay empty).
 export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ pay?: string | string[] }> }) {
   const { userId } = await auth();
   const query = await searchParams;
@@ -58,6 +61,20 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   const known = NICHES.map((n) => n.name);
   const savedNiches = ((p?.niches ?? []) as string[]).filter((n) => known.includes(n));
 
+  // Feature 111: the open places, and the state and city this person saved before (if any).
+  const openRes = await supabase.from("open_locations").select("state, city");
+  if (openRes.error) console.error("open_locations read failed", openRes.error);
+  const grouped = openRes.error ? [] : groupOpen(openRes.data);
+  const openLocations = grouped.length > 0 ? grouped : DEFAULT_OPEN;
+  const locRes = await supabase
+    .from("profiles")
+    .select("business_state, business_city")
+    .eq("user_id", userId ?? "")
+    .maybeSingle();
+  if (locRes.error) console.error("onboarding location read failed", locRes.error);
+  const savedState = locRes.error ? "" : locRes.data?.business_state ?? "";
+  const savedCity = locRes.error ? "" : locRes.data?.business_city ?? "";
+
   // Niche limit for step 4: owner any number; once a plan is chosen its own limit (trial or paid Pro 3); before that 3.
   const maxNiches = Math.min(
     p?.plan_chosen_at ? nicheLimit(effectivePlan(p.plan, p.plan_expires_at), noEnd) : admin ? Number.POSITIVE_INFINITY : 3,
@@ -69,6 +86,8 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
     step: savedStep >= 5 && !p?.plan_chosen_at ? 3 : savedStep,
     fullName: p?.full_name ?? "",
     businessName: p?.business_name ?? "",
+    state: savedState,
+    city: savedCity,
     area: p?.business_area ?? "",
     phone: p?.phone ?? "",
     instagram: p?.instagram_url ?? "",
@@ -85,7 +104,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
     <>
       <AppHeader />
       <main className="container app-main">
-        <OnboardingFlow initial={initial} maxNiches={maxNiches} />
+        <OnboardingFlow initial={initial} maxNiches={maxNiches} openLocations={openLocations} isOwner={admin} />
       </main>
     </>
   );
