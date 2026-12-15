@@ -27,6 +27,13 @@ export const STATUS_LABEL: Record<Status, string> = { saved: "Saved", contacted:
 // "Real estate", "real-estate" and "Real_Estate" all become "realestate".
 export const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
+// Feature 097: "Abuloma; Woji or Agip" becomes ["Abuloma", "Woji", "Agip"]. Used to show clean area names and to filter by one area.
+export const areaParts = (a: string | null | undefined): string[] =>
+  (a ?? "")
+    .split(/\s*(?:[;,/&]|\b(?:or|and)\b)\s*/i)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
 export const ageDays = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
 
 export function ago(iso: string) {
