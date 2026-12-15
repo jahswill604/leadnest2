@@ -9,6 +9,7 @@ import "@/components/lead-feed.css";
 import "@/components/feed-v2.css";
 import "@/components/polish-097.css";
 import "@/components/dash-098.css";
+import "@/components/search-098.css";
 
 export const metadata = { title: "Dashboard" };
 export const dynamic = "force-dynamic";
@@ -114,9 +115,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const noLeadsAtAll = !error && base.length === 0;
 
   // Feature 098: the leads come first. ONE pinned bar (underline tabs All/Hot/Warm/Cold with counts, plus a Filters button),
-  // then a single small result line, then the first lead. Search, quick filters, category and area stay in the sheet.
+  // then the search box, then the first lead. Quick filters, category and area stay in the sheet. The search box is NOT in the sheet.
   const showAreas = areas.length > 1;
-  const activeFilters = [q, cat, area, phone, urgent, today].filter(Boolean).length;
+  const activeFilters = [cat, area, phone, urgent, today].filter(Boolean).length;
 
   // Pages of 4. The `n` link value is how many cards to show; changing any filter starts again at 4.
   const shown = shownCount(p.n, leads.length);
@@ -144,8 +145,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             )}
             <label htmlFor="fv-filters" className={showTemps ? "fv-fbtn" : "fv-fbtn wide"}>
               <Icon name="sliders" size={22} />
-              {!showTemps && <span aria-hidden="true">Search and filters</span>}
-              <span className="lc-sr">Search and filters{activeFilters > 0 ? `, ${activeFilters} active` : ""}</span>
+              {!showTemps && <span aria-hidden="true">Filters</span>}
+              <span className="lc-sr">Filters{activeFilters > 0 ? `, ${activeFilters} active` : ""}</span>
               {activeFilters > 0 && <span className="fv-badge" aria-hidden="true">{activeFilters}</span>}
             </label>
           </div>
@@ -153,15 +154,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <label htmlFor="fv-filters" className="fv-scrim" aria-hidden="true" />
           <div className="fv-panel">
             <div className="fv-sheet-head">
-              <strong>Search and filters</strong>
+              <strong>Filters</strong>
               <label htmlFor="fv-filters" className="fv-done">Done</label>
             </div>
             <div className="fv-sheet-body">
-              <form className="fv-search" action="/dashboard" role="search">
-                {Object.entries(current).map(([k, v]) => (k !== "q" && v ? <input key={k} type="hidden" name={k} value={v} /> : null))}
-                <button type="submit" className="fv-go" aria-label="Search"><Icon name="search" size={20} /></button>
-                <input type="search" name="q" defaultValue={q} placeholder="Search words or area" aria-label="Search leads" />
-              </form>
               {stats.length > 0 && (
                 <div className="fv-group">
                   <p className="fv-label">Quick filters</p>
@@ -208,10 +204,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       )}
 
       {!error && base.length > 0 && (
-        <div className="fv-count">
-          <span>{city} · {leads.length === 1 ? "1 lead" : `Showing ${shown} of ${leads.length}`} · Newest first</span>
-          {filtered && <Link href="/dashboard">Clear</Link>}
-        </div>
+        <form className="fv-find" action="/dashboard" role="search">
+          {Object.entries(current).map(([k, v]) => (k !== "q" && v ? <input key={k} type="hidden" name={k} value={v} /> : null))}
+          <Icon name="search" size={20} />
+          <input type="search" name="q" defaultValue={q} placeholder={`Search ${city} leads`} aria-label="Search leads" enterKeyHint="search" autoComplete="off" />
+          {q && <Link className="fv-find-x" href={href({ q: "" })} aria-label="Clear search">&times;</Link>}
+        </form>
       )}
 
       {error ? (
