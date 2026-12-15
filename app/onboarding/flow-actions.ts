@@ -7,6 +7,7 @@ import { isAdminId } from "@/lib/admin";
 import { NICHES, SITE } from "@/lib/site";
 import { effectivePlan, nicheLimit } from "@/lib/plans";
 import { checkAbout, checkText, type AboutInput, type AboutField } from "@/lib/onboarding-fields";
+import { DEFAULT_OPEN, checkLocation, groupOpen, type OpenLocation } from "@/lib/locations";
 
 // Feature 109b (Handoff 108, chunk 2): the new onboarding, saved one step at a time on the server.
 // Steps: 1 name, 2 about you, 3 choose plan, 4 niches. profiles.onboarding_step holds the furthest step reached,
@@ -14,10 +15,11 @@ import { checkAbout, checkText, type AboutInput, type AboutField } from "@/lib/o
 // Every action reads the signed-in user from the session, never from the browser. The plan, its dates and the trial are never
 // written by the browser: the trial starts only through the database function start_trial(), called here with the admin client (feature 109c).
 // Needs migrations 20261215050000 and 20261215060000.
+// Feature 111 (Handoff 118): step 2 also saves the state and city (business_state, business_city). Needs migration 20261216000000.
 
 export type StepResult =
   | { ok: true }
-  | { ok: false; error: string; fields?: Partial<Record<AboutField | "fullName", string>> };
+  | { ok: false; error: string; fields?: Partial<Record<AboutField | "fullName" | "state" | "city", string>> };
 
 const WINDOW_DAYS = 28;
 const SAVE_FAILED = "We could not save that. Check your connection and try again.";
@@ -55,6 +57,17 @@ async function save(db: Db, userId: string, step: number, patch: Record<string, 
   if (done.error) throw done.error;
 }
 
+// Feature 111: the open places from the table. If it can not be read or is empty, only Port Harcourt is open.
+async function readOpen(db: Db): Promise<OpenLocation[]> {
+  const r = await db.from("open_locations").select("state, city");
+  if (r.error) {
+    console.error("open_locations read failed", r.error);
+    return DEFAULT_OPEN;
+  }
+  const grouped = groupOpen(r.data);
+  return grouped.length > 0 ? grouped : DEFAULT_OPEN;
+}
+
 export async function saveName(input: { fullName?: unknown }): Promise<StepResult> {
   const userId = await who();
   if (!userId) return { ok: false, error: "Your session has ended. Please sign in again." };
@@ -71,21 +84,32 @@ export async function saveName(input: { fullName?: unknown }): Promise<StepResul
   }
 }
 
-export async function saveAbout(input: AboutInput): Promise<StepResult> {
+// Step 2. The state and city are checked here against the open places (checkLocation). A normal user is saved with their own login.
+// The owner may pick any place, so the owner's place is saved with the admin client; the database trigger lets only the server do that.
+// profiles.city is never touched: it stays the lead filter city (Port Harcourt).
+export async function saveAbout(input: AboutInput & { state?: unknown; city?: unknown }): Promise<StepResult> {
   const userId = await who();
   if (!userId) return { ok: false, error: "Your session has ended. Please sign in again." };
-  const r = checkAbout(input ?? {});
-  if (!r.ok) {
-    return { ok: false, error: "Please fix the highlighted answers.", fields: r.errors };
-  }
-  const v = r.values;
+  const owner = isAdminId(userId);
   try {
-    const db = await createServerSupabase();
-    const row = await db.from("profiles").select("full_name").eq("user_id", userId).maybeSingle();
+    const userDb = await createServerSupabase();
+    const open = await readOpen(userDb);
+    const r = checkAbout(input ?? {});
+    const loc = checkLocation(input?.state, input?.city, open, owner);
+    if (!r.ok || !loc.ok) {
+      const fields: Partial<Record<AboutField | "state" | "city", string>> = r.ok ? {} : { ...r.errors };
+      if (!loc.ok) fields[loc.field] = loc.error;
+      return { ok: false, error: "Please fix the highlighted answers.", fields };
+    }
+    const v = r.values;
+    const row = await userDb.from("profiles").select("full_name").eq("user_id", userId).maybeSingle();
     if (row.error) throw row.error;
     if (!row.data?.full_name) return { ok: false, error: "Please add your name first." };
+    const db: Db = owner ? (createAdminSupabase() as unknown as Db) : userDb;
     await save(db, userId, 3, {
       business_name: v.businessName,
+      business_state: loc.state,
+      business_city: loc.city,
       business_area: v.area,
       phone: v.phone,
       instagram_url: v.instagram,
@@ -96,6 +120,14 @@ export async function saveAbout(input: AboutInput): Promise<StepResult> {
     });
     return { ok: true };
   } catch (e) {
+    // The database refused a place that is not open (someone skipped the screen).
+    if ((e as { code?: string } | null)?.code === "23514" && /not open yet/i.test((e as { message?: string }).message ?? "")) {
+      return {
+        ok: false,
+        error: "That place is not open yet.",
+        fields: { state: "That place is not open yet. Pick one from the list." },
+      };
+    }
     console.error("saveAbout failed", e);
     return { ok: false, error: SAVE_FAILED };
   }
