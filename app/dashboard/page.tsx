@@ -4,10 +4,11 @@ import Icon from "@/components/Icon";
 import LeadCard from "@/components/LeadCard";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { contactActions } from "@/lib/engine/contact-buttons";
-import { LEAD_COLUMNS, PAGE_SIZE, ageDays, agoShort, effective, norm, shownCount, type Lead } from "@/lib/lead-view";
+import { LEAD_COLUMNS, PAGE_SIZE, ageDays, effective, norm, shownCount, type Lead } from "@/lib/lead-view";
 import "@/components/lead-feed.css";
 import "@/components/feed-v2.css";
 import "@/components/polish-097.css";
+import "@/components/dash-098.css";
 
 export const metadata = { title: "Dashboard" };
 export const dynamic = "force-dynamic";
@@ -112,14 +113,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   const noLeadsAtAll = !error && base.length === 0;
 
-  // Only ONE row stays pinned (All/Hot/Warm/Cold plus a Filters button). Search, quick filters, category and area
-  // open in a sheet from that button, so the feed keeps most of the screen. The badge counts everything set in the sheet.
+  // Feature 098: the leads come first. ONE pinned bar (underline tabs All/Hot/Warm/Cold with counts, plus a Filters button),
+  // then a single small result line, then the first lead. Search, quick filters, category and area stay in the sheet.
   const showAreas = areas.length > 1;
   const activeFilters = [q, cat, area, phone, urgent, today].filter(Boolean).length;
-
-  // Digest strip numbers come from everything this person can see, not from the current filters.
-  const hotLeads = base.filter((l) => l.temperature === "hot");
-  const newestHot = hotLeads[0]; // base is already newest first
 
   // Pages of 4. The `n` link value is how many cards to show; changing any filter starts again at 4.
   const shown = shownCount(p.n, leads.length);
@@ -128,23 +125,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="fv">
-      <h1 className="fv-title">
-        {city} ·{" "}
-        <strong>{error ? "Your leads" : noLeadsAtAll ? "Your lead feed" : base.length === 1 ? "1 lead for you" : `${base.length} leads for you`}</strong>
-      </h1>
-
-      {!error && base.length > 0 && (
-        <section className={`fv-digest${hotLeads.length === 0 ? " quiet" : ""}`} aria-label="Hot leads summary">
-          <span className="fv-digest-ico" aria-hidden="true"><Icon name={hotLeads.length > 0 ? "flame" : "clock"} size={22} /></span>
-          <div className="fv-digest-text">
-            <strong>{hotLeads.length === 0 ? "No hot leads right now" : hotLeads.length === 1 ? "1 hot lead waiting" : `${hotLeads.length} hot leads waiting`}</strong>
-            <span>{newestHot ? `Newest ${agoShort(newestHot.posted_at)}` : "We keep scanning. New ones show up here."}</span>
-          </div>
-          {hotLeads.length > 0 && temp !== "hot" && (
-            <Link className="fv-digest-btn" href={href({ temp: "hot" })}>Review</Link>
-          )}
-        </section>
-      )}
+      <h1 className="lc-sr">{error ? "Your leads" : `Leads in ${city}`}</h1>
 
       {!error && base.length > 0 && (
         <div className="fv-sticky">
@@ -155,6 +136,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               <nav className="fv-seg" aria-label="Filter by freshness">
                 {tempOpts.map((t) => (
                   <Link key={t || "all"} href={href({ temp: t })} aria-current={temp === t ? "true" : undefined}>
+                    {t === "hot" && <Icon name="flame" size={14} />}
                     {t ? t[0].toUpperCase() + t.slice(1) : "All"} <small>{tempCount(t)}</small>
                   </Link>
                 ))}
@@ -227,8 +209,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       {!error && base.length > 0 && (
         <div className="fv-count">
-          <span>{leads.length === 1 ? "1 lead" : `Showing ${shown} of ${leads.length} leads`}, newest first</span>
-          {filtered && <Link href="/dashboard">Clear filters</Link>}
+          <span>{city} · {leads.length === 1 ? "1 lead" : `Showing ${shown} of ${leads.length}`} · Newest first</span>
+          {filtered && <Link href="/dashboard">Clear</Link>}
         </div>
       )}
 

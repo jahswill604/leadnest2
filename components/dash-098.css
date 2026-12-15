@@ -1,0 +1,56 @@
+/* Feature 098: professional lead-inbox dashboard. The first lead sits right under the header.
+   Loaded after polish-097.css, scoped under .fv so Saved and other pages keep their look. Colours come from the tokens. */
+
+/* ---- Top of the page: one tab bar, then the leads ---- */
+.app-main:has(.fv){padding-top:0}
+.fv .fv-sticky{margin:0 -20px;padding:0 20px;background:#fff;border-bottom:1px solid var(--line)}
+@supports (color:color-mix(in srgb,red,blue)){.fv .fv-sticky{background:color-mix(in srgb,#fff 90%,transparent)}}
+@media (max-width:380px){.fv .fv-sticky{margin-inline:-16px;padding-inline:16px}}
+.fv .fv-bar{gap:6px}
+
+/* Underline tabs with count badges (the pattern used by CRM and lead inboxes) */
+.fv .fv-bar .fv-seg{background:transparent;padding:0;gap:0;border-radius:0}
+.fv .fv-bar .fv-seg a{position:relative;flex:1;min-height:50px;padding:0 2px;gap:6px;border-radius:0;font-size:.9rem;font-weight:600;color:var(--muted);background:transparent;box-shadow:none}
+.fv .fv-bar .fv-seg a::after{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:transparent;transition:background-color .15s ease}
+.fv .fv-bar .fv-seg a[aria-current]{color:var(--brand-strong);font-weight:700;background:transparent;box-shadow:none}
+.fv .fv-bar .fv-seg a[aria-current]::after{background:var(--brand)}
+.fv .fv-bar .fv-seg a small{opacity:1;min-width:22px;padding:1px 7px;border-radius:999px;background:var(--cold-soft);color:var(--cold);font-size:.72rem;font-weight:700;text-align:center}
+.fv .fv-bar .fv-seg a[aria-current] small{background:var(--brand-soft);color:var(--brand-strong)}
+.fv .fv-bar .fv-seg a svg{flex:none}
+
+/* Filters: a quiet outlined icon button */
+.fv .fv-fbtn{width:44px;height:44px;border-radius:12px;border-color:var(--line-strong);box-shadow:none}
+.fv .fv-fbtn.wide{width:auto;height:44px;margin:3px 0}
+.fv .fv-badge{top:-5px;right:-5px}
+
+/* Result line: small, grey, one row */
+.fv .fv-count{min-height:34px;margin:0;padding:0;font-size:.78rem;letter-spacing:.01em}
+.fv .fv-count a{padding:6px 0;font-size:.82rem}
+
+/* ---- Lead cards: compact, scannable, two or more per screen ---- */
+.fv .lf-list{display:flex;flex-direction:column;gap:10px}
+.fv .lc{gap:10px;padding:14px;border-radius:14px;border-color:var(--line);box-shadow:0 1px 2px rgba(15,23,42,.05)}
+.fv .lc.hot{border-left-width:4px}
+.fv .lc.warm{border-left-width:4px}
+.fv .lc-head{gap:10px;align-items:center}
+.fv .lc-mark{width:40px;height:40px;border-radius:10px}
+.fv .lc-meta{gap:1px}
+.fv .lc-meta strong{font-size:.98rem}
+.fv .lc-meta > span:not(.lf-badge){font-size:.78rem}
+.fv .lc-head .lf-badge{align-self:center;font-size:.7rem;padding:4px 10px;letter-spacing:.06em;text-transform:uppercase}
+.fv .lc-text{font-size:.98rem;line-height:1.5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-clamp:4;overflow:hidden}
+.fv .lc-tags{gap:6px}
+.fv .lc-tags li{padding:3px 10px;font-size:.78rem}
+
+/* Actions: ONE row when it fits (main button, link, save), wraps to two only when a card has Call and WhatsApp */
+.fv .lc-actions{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin-top:0}
+.fv .lc-row,.fv .lc-tools{display:contents}
+.fv .lc-actions .lc-btn{flex:2 1 120px;min-height:44px;border-radius:12px;font-size:.92rem}
+.fv .lc-actions .lc-btn.ghost{flex:1 1 92px}
+.fv .lc-actions .lc-btn.main{box-shadow:none}
+.fv .lc-actions .lc-save-wrap{flex:none;margin-left:0}
+.fv .lc-actions .lc-save{width:44px;height:44px;min-height:44px;border-radius:12px}
+
+/* Show more: full width, quiet */
+.fv .fv-more a{width:100%;min-height:46px;border-radius:12px}
+.fv .lf-note{margin-top:14px}
