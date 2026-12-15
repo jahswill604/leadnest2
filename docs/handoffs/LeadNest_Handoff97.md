@@ -4,26 +4,33 @@ Follows Handoff 96. Feature 097: one-colour redesign, niche limits by plan, new 
 Repo: `jahswill604/leadnest2`. Vercel project `leadnest2`. Live site: https://leadnest2-lk9j.vercel.app (use this address, private tab; old one-off build links never update).
 Owner rules are unchanged (see `HANDOFF.md`, which now points to this file).
 
-## 1. Status (updated 15 December 2026, later the same morning)
+## 1. Status (updated 15 December 2026, midday)
 LIVE on https://leadnest2-lk9j.vercel.app (merged into `main`):
 - Chunk 1: one blue brand colour, `app/tokens.css`, orange removed. Pull request #3, merge commit `f4bac5c`.
 - Chunk 2a: digest strip ("N hot leads waiting"), HOT/WARM/COLD by weight (solid blue label with flame and blue left edge, soft tint, grey), Save button in the bottom row, pages of 4 with "Show N more", loading skeleton. Pull request #4, merge commit `0968d72`. No database change. The owner saw it on a phone (screenshot IMG_4152) and said it works but the filter rows cover too much of the screen.
 
 IN PROGRESS (branch `097-sticky-filter`, pull request #6, open, not merged): compact filters, SECOND version.
 - Owner feedback on the first version (from the phone preview): the pinned filter area (search row plus All/Hot/Warm/Cold row, about 125px) still took too much of the screen so the first lead did not show well, and the leads must scroll under the filters.
-- Second version (commit `7eeb3cd`): only ONE row stays pinned (about 56px): the All/Hot/Warm/Cold control and one Filters button. Search, Quick filters, Category and Area open in a sheet from that button. The sheet floats over the feed (position absolute) so it never pushes the leads down. The pinned bar is frosted (translucent with blur) so leads visibly scroll underneath it. The badge on the button counts active filters, including a search word. The sheet closes after any chip is tapped (the hidden checkbox has a `key` made from the current filters, so it remounts). If the All/Hot/Warm/Cold control is not shown, the button becomes a wide "Search and filters" button.
+- Second version (commit `7eeb3cd`): only ONE row stays pinned (about 56px): the All/Hot/Warm/Cold control and one Filters button. Search, Quick filters, Category and Area open in a sheet from that button. The sheet floats over the feed (position absolute) so it never pushes the leads down. The pinned bar is frosted (translucent with blur) so leads visibly scroll underneath it. The badge on the button counts active filters, including a search word. If the All/Hot/Warm/Cold control is not shown, the button becomes a wide "Search and filters" button.
 - Best practice used: keep pinned chrome to one row; put rarely used controls behind one button; overlay instead of layout shift; 44px tap targets; 16px input text so iOS does not zoom; CSS only, no script.
 - Files changed: `app/dashboard/page.tsx` (markup), `components/feed-v2.css` (block "Compact filters (second version)"), this handoff.
-- NOT verified: not seen on a phone yet, and `tsc --noEmit` and `npm test` were NOT run for this change (no repo checkout in that session). The Vercel build of the pull request is the first check. The next agent must run both before merging.
-- Owner must check on a phone: the first lead shows without scrolling, only one slim row stays pinned, leads scroll under it, the Filters sheet opens over the feed, search works inside it, each chip works and the sheet closes after a tap.
+- NOT verified: `tsc --noEmit` and `npm test` were NOT run for this change (no repo checkout in that session). The Vercel build succeeded. The next agent must run both before merging.
 - Known risk: the bar background uses `color-mix` and `backdrop-filter`. Older browsers fall back to a solid background (still correct, just not frosted). The sheet height uses `dvh` with a `vh` fallback.
+
+OWNER FEEDBACK on pull request #6: after seeing the second version on his phone he said "This looks good". He has NOT said "merge" yet, so pull request #6 is still open and unmerged.
+
+POLISH (branch `097-polish`, created from `097-sticky-filter`, commit `0031adb`; pull request to be submitted by the owner through the form, base branch `097-sticky-filter`): owner asked for a better filter sheet and a more professional, sleek, satisfying dashboard.
+- Filter sheet: header "Search and filters" with a "Done" button; scrollable body; sticky footer with "Clear all" and a primary button "Show N leads" that updates live as chips are tapped (the sheet now stays open while chips are tapped, the old `key` that closed it was removed; chips use `scroll={false}` so the page does not jump). A dimmed scrim behind the sheet closes it when tapped (absolute, not fixed, because the frosted bar would trap a fixed child). Selected chips show a check mark. Section labels are small caps. Soft pop-in animation.
+- Dashboard look: new file `components/polish-097.css` (imported after `feed-v2.css` in `app/dashboard/page.tsx`, scoped under `.fv` so the Saved page and others are unchanged). Cards get a larger radius, a layered soft shadow instead of the heavy one, roomier padding, pill tags, 50px buttons with a press effect. The digest strip gets a soft gradient. Cards fade and rise in (first four staggered; reduced motion is respected).
+- Files changed: `app/dashboard/page.tsx` (sheet markup), new `components/polish-097.css`, this handoff. No database change.
+- NOT verified: same as above (no tsc or tests were run; Vercel build and a phone screenshot are the checks).
 
 DECISIONS STILL WAITING FOR THE OWNER:
 1. Logo dot (`components/Logo.tsx`, circle `fill="#f97316"`): keep orange, make it blue, or white. Not changed.
 2. Pull request #5 "097 compact feed" (branch `097-compact-feed`, opened by the owner or another session, not by me): built on the OLD code, rewrites the same files as chunk 2a, brings orange back as the Hot colour (`--hot`, amber Warm edge) and uses colour names removed in chunk 1. Recommendation: do NOT merge; close it. Two ideas in it are worth porting in blue: `areaParts()` in `lib/lead-view.ts` (splits an area like "Abuloma; Woji or Agip" into separate filters) and the Filters button (now done in pull request #6). Ask the owner before closing.
 
 NEXT, in order:
-1. Owner opens the preview of pull request #6 on a phone and sends a screenshot. If it is good, the owner says "merge"; merge pull request #6, wait for the production build to be READY, ask for a screenshot of the live feed.
+1. Owner says "merge" for pull request #6 (not said yet). Then merge it, wait for the production build to be READY, and ask for a screenshot of the live feed. Then the owner submits the polish pull request (branch `097-polish`), checks its preview on a phone, and says "merge" again.
 2. Chunk 2b (needs a database migration, ask the owner before applying it): "Contact @name" button marks the lead Contacted (reuse `saved_leads.status = 'contacted'`, the existing pattern in `app/dashboard/lead-actions.ts`), dim contacted cards, and "Not relevant, hide this lead" with a toast and Undo (new table `hidden_leads(user_id, lead_id, created_at)` with the same row level security as `saved_leads`; the feed must treat a failed read of it as "nothing hidden"). Open point: a contacted lead creates a `saved_leads` row, so its bookmark shows filled. Ask the owner if that is fine.
 3. Chunks 3 to 6 of section 9.
 
@@ -50,6 +57,7 @@ Working notes for the next agent:
 5. Settings follows common best practice (see section 6).
 6. Home page improved (see section 7).
 7. Feed filters: only a slim pinned bar; everything else behind a Filters button; leads scroll under the bar.
+8. The dashboard should look professional, sleek and satisfying (polish branch above).
 
 ## 3. Colour tokens (three layers, so a re-brand is one line)
 Create `app/tokens.css`, loaded FIRST in `app/layout.tsx` (before `globals.css` and `public-v4.css`).
@@ -84,7 +92,7 @@ Sections in order: hero (label "Leads for Port Harcourt", headline "Find people 
 
 ## 8. Feed and card design (approved direction, still pending owner OK)
 - Top of feed: a slim "digest" strip, "N hot leads waiting, newest X min ago" with a "Review" button that filters to Hot. It replaces the big hero block.
-- Pinned bar (second compact-filters version): segmented control All / Hot / Warm / Cold with counts, plus one Filters button. Search, quick filters, category and area are in the sheet behind that button.
+- Pinned bar: segmented control All / Hot / Warm / Cold with counts, plus one Filters button. Search, quick filters, category and area are in the sheet behind that button (sheet design in the polish block of section 1).
 - Card: icon tile, category, time and source, status label on the right. Body text 16px. Tags for area and poster. Action row at the bottom for thumb reach: wide primary button "Contact @name" (marks the lead as Contacted, opens the profile), square buttons for "show post", bookmark, and a menu with "Not relevant, hide this lead". Hiding shows a toast with Undo. Contacted cards dim slightly.
 - Pages of 4 with a "Show N more" button. Loading skeletons on first load. Empty states for no matches and no saved leads.
 - Bottom tabs, 4 only: Leads, Saved, Settings, Help.
