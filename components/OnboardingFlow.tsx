@@ -1,13 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useFormStatus } from "react-dom";
 import Icon from "./Icon";
 import "./onboarding-fields.css";
 import "./onboarding-flow.css";
+import "./onboarding-plan.css";
 import { NICHES } from "@/lib/site";
+import { PRO_DAYS, PRO_NICHE_LIMIT, PRO_PRICE_NAIRA, TRIAL_DAYS } from "@/lib/plans";
 import { checkAbout, checkText, type AboutField } from "@/lib/onboarding-fields";
-import { saveName, saveAbout, continueFromPlan, saveNiches } from "@/app/onboarding/flow-actions";
+import { saveName, saveAbout, startTrial, continueFromPlan, saveNiches } from "@/app/onboarding/flow-actions";
+import { startOnboardingProPayment } from "@/app/dashboard/settings/pay-actions";
 
 // Feature 109b (Handoff 108, chunk 2): the new onboarding for people who have not finished it. FOUR steps, one thing per screen:
 // 1 name, 2 about you (every answer needed, no skip), 3 choose plan, 4 niches (up to 3). A progress bar and a Back button are always there.
@@ -15,10 +19,14 @@ import { saveName, saveAbout, continueFromPlan, saveNiches } from "@/app/onboard
 // The old three step wizard (components/OnboardingWizard.tsx) is still used to EDIT answers from Settings once onboarding is finished.
 // The screen only mirrors the rules. The server actions and the database check them again.
 //
-// Step 3 is a PLACEHOLDER in this chunk. The real plan screen (free trial card, Pro card, Paystack) is chunk 3.
-// Until then a person who has not chosen a plan can not get past it (the server refuses), which is the intended rule.
+// Feature 109c: step 3 is the real plan screen. Two cards: the free trial (the highlighted default, no card needed) and Pro (Paystack).
+// The trial starts on the server (startTrial). Pro is only ever granted by the Paystack webhook, so after paying the person comes back here
+// with ?pay=done and the screen waits, a few seconds at a time, until the database shows the plan was chosen, then moves to step 4.
 
 const TOTAL = 4;
+const MAX_WAIT_CHECKS = 12; // every 2.5 seconds, so about 30 seconds
+
+export type PayState = "done" | "unavailable" | "error" | null;
 
 export type FlowInitial = {
   step: number;
@@ -33,9 +41,26 @@ export type FlowInitial = {
   website: string;
   niches: string[];
   planChosen: boolean;
+  pay: PayState;
 };
 
 type Errors = Partial<Record<AboutField | "fullName" | "form", string>>;
+
+function payNoteFor(pay: PayState): string {
+  if (pay === "unavailable") return "Payment is not available right now. You can start the free trial instead.";
+  if (pay === "error") return "We could not start your payment. Try again, or start the free trial.";
+  return "";
+}
+
+// The submit button of the "Pay for Pro" form. It shows a short waiting text while Paystack is being opened.
+function PayButton() {
+  const { pending } = useFormStatus();
+  return (
+    <button type="submit" className="btn btn-outline btn-lg" disabled={pending}>
+      {pending ? "Opening Paystack..." : "Pay for Pro"}
+    </button>
+  );
+}
 
 export default function OnboardingFlow({ initial, maxNiches }: { initial: FlowInitial; maxNiches: number }) {
   const router = useRouter();
@@ -54,6 +79,11 @@ export default function OnboardingFlow({ initial, maxNiches }: { initial: FlowIn
   const [niches, setNiches] = useState<string[]>(initial.niches.slice(0, maxNiches));
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
+  // Whether a plan was chosen. Starts from the server and turns true when the trial starts or the payment shows up.
+  const [chosen, setChosen] = useState(initial.planChosen);
+  const [payNote, setPayNote] = useState(payNoteFor(initial.pay));
+  const [checks, setChecks] = useState(0);
+  const autoContinued = useRef(false);
 
   const limitText = maxNiches < 99 ? ` of ${maxNiches}` : "";
   const go = (n: number) => {
@@ -81,6 +111,31 @@ export default function OnboardingFlow({ initial, maxNiches }: { initial: FlowIn
     setSaving(false);
   };
 
+  // The server says a plan was chosen (for example after a page refresh): trust it.
+  useEffect(() => {
+    if (initial.planChosen) setChosen(true);
+  }, [initial.planChosen]);
+
+  // Back from Paystack but the webhook has not set Pro yet: ask the server again every 2.5 seconds, for about 30 seconds.
+  const waiting = initial.pay === "done" && !chosen && step === 3;
+  const gaveUp = checks >= MAX_WAIT_CHECKS;
+  useEffect(() => {
+    if (!waiting || gaveUp) return;
+    const t = setInterval(() => {
+      setChecks((n) => n + 1);
+      router.refresh();
+    }, 2500);
+    return () => clearInterval(t);
+  }, [waiting, gaveUp, router]);
+
+  // Back from Paystack and the plan is confirmed: go straight on to step 4 (once).
+  useEffect(() => {
+    if (initial.pay !== "done" || !chosen || step !== 3 || autoContinued.current) return;
+    autoContinued.current = true;
+    run(() => continueFromPlan(), () => go(4));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial.pay, chosen, step]);
+
   const submitName = (e: React.FormEvent) => {
     e.preventDefault();
     const c = checkText(fullName, "your name");
@@ -93,6 +148,14 @@ export default function OnboardingFlow({ initial, maxNiches }: { initial: FlowIn
     const c = checkAbout(about);
     if (!c.ok) return setErrors(c.errors);
     run(() => saveAbout(about), () => go(3));
+  };
+
+  const chooseTrial = () => {
+    setPayNote("");
+    run(() => startTrial(), () => {
+      setChosen(true);
+      go(4);
+    });
   };
 
   const submitPlan = () => run(() => continueFromPlan(), () => go(4));
@@ -147,6 +210,8 @@ export default function OnboardingFlow({ initial, maxNiches }: { initial: FlowIn
       </div>
     );
   };
+
+  const price = PRO_PRICE_NAIRA.toLocaleString("en-US");
 
   return (
     <div className="wizard">
@@ -210,24 +275,73 @@ export default function OnboardingFlow({ initial, maxNiches }: { initial: FlowIn
       ) : step === 3 ? (
         <section className="flow-form" aria-labelledby="q-plan">
           <h1 id="q-plan" className="wizard-q">Choose your plan</h1>
-          {initial.planChosen ? (
+          {chosen ? (
             <div className="flow-box" role="status">
               <strong>Your plan is set.</strong>
               Tap Continue to choose your niches.
             </div>
-          ) : (
-            // Chunk 3 replaces this box with the free trial card ("Start 14-day free trial, no card needed") and the Pro card.
-            <div className="flow-box" role="status">
-              <strong>Pick the 14-day free trial or Pro.</strong>
-              The plan cards are added in the next build. Nobody can pass this step without choosing one.
+          ) : waiting ? (
+            <div className="flow-box plan-wait" role="status" aria-live="polite">
+              <strong>{gaveUp ? "Your payment is taking longer than usual." : "Confirming your payment..."}</strong>
+              {gaveUp
+                ? "It can take a minute to show. Tap Check again. If you were charged and it still does not show, contact us and we will fix it."
+                : "This takes a few seconds. Please stay on this page."}
+              {gaveUp ? (
+                <div className="wizard-actions">
+                  <button
+                    type="button"
+                    className="btn btn-lg"
+                    onClick={() => {
+                      setChecks(0);
+                      router.refresh();
+                    }}
+                  >
+                    Check again
+                  </button>
+                </div>
+              ) : null}
             </div>
+          ) : (
+            <>
+              <p className="app-sub">Pick one to continue. You can pay for Pro at any time later.</p>
+              <div className="plan-list">
+                <div className="plan-card plan-card-main">
+                  <span className="plan-tag">Recommended</span>
+                  <h2>{TRIAL_DAYS}-day free trial</h2>
+                  <p className="plan-price">Free <small>for {TRIAL_DAYS} days</small></p>
+                  <ul className="plan-points">
+                    <li>Everything in Pro</li>
+                    <li>Follow up to {PRO_NICHE_LIMIT} niches</li>
+                    <li>No card needed</li>
+                  </ul>
+                  <button type="button" className="btn btn-lg" onClick={chooseTrial} disabled={saving}>
+                    {saving ? "Starting..." : `Start ${TRIAL_DAYS}-day free trial, no card needed`}
+                  </button>
+                </div>
+
+                <div className="plan-card">
+                  <h2>Pro</h2>
+                  <p className="plan-price">₦{price} <small>for {PRO_DAYS} days</small></p>
+                  <ul className="plan-points">
+                    <li>Follow up to {PRO_NICHE_LIMIT} niches</li>
+                    <li>Pay securely with Paystack</li>
+                  </ul>
+                  <form action={startOnboardingProPayment}>
+                    <PayButton />
+                  </form>
+                </div>
+              </div>
+              {payNote ? <p className="form-error" role="alert">{payNote}</p> : null}
+            </>
           )}
           {errors.form ? <p className="form-error" role="alert">{errors.form}</p> : null}
           <div className="wizard-actions">
             <button type="button" className="btn btn-outline btn-lg" onClick={() => go(2)} disabled={saving}>Back</button>
-            <button type="button" className="btn btn-lg" onClick={submitPlan} disabled={saving || !initial.planChosen}>
-              {saving ? "Saving..." : "Continue"}
-            </button>
+            {chosen ? (
+              <button type="button" className="btn btn-lg" onClick={submitPlan} disabled={saving}>
+                {saving ? "Saving..." : "Continue"}
+              </button>
+            ) : null}
           </div>
         </section>
       ) : (
