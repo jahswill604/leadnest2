@@ -58,3 +58,23 @@ export function sourceLabel(source: string): string {
   const host = s.replace(/^https?:\/\//, "").replace(/^www\./, "").split(/[\s/(]/)[0];
   return host || "Public post";
 }
+
+// Short age for the digest strip: "just now", "12 min ago", "3 h ago", "2 days ago".
+export function agoShort(iso: string, now: number = Date.now()) {
+  const mins = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60000));
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? "1 day ago" : `${days} days ago`;
+}
+
+// How many cards the feed shows at first, and how many more each "Show more" adds.
+export const PAGE_SIZE = 4;
+
+// Reads the `n` link value: how many cards to show. Anything odd falls back to one page.
+export function shownCount(raw: unknown, total: number): number {
+  const n = typeof raw === "string" && /^\d{1,4}$/.test(raw) ? parseInt(raw, 10) : PAGE_SIZE;
+  return Math.min(Math.max(n, PAGE_SIZE), Math.max(total, 0));
+}

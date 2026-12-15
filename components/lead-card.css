@@ -28,3 +28,14 @@
 .lc-pill[aria-pressed="true"]{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-strong)}
 .lc-pill.won[aria-pressed="true"]{background:#dcfce7;border-color:#0e7a43;color:#0e7a43}
 .lc-pill.lost[aria-pressed="true"]{background:var(--cold-soft);border-color:#94a3b8;color:var(--cold)}
+/* Feature 097, chunk 2a: urgency by weight. Hot has a solid blue edge and label, warm a soft tint, cold is grey and quieter. */
+.lc.hot{border-left:5px solid var(--brand)}
+.lc.warm{border-left:5px solid var(--brand-mid)}
+.lc.cold{background:var(--paper)}
+.lc-head .lf-badge{align-self:flex-start}
+/* Bottom row: link buttons share the width, the Save button is a fixed square at the end. */
+.lc-tools{display:flex;gap:8px;align-items:stretch}
+.lc-tools .lc-btn{flex:1;min-width:0}
+.lc-tools .lc-save-wrap{margin-left:auto}
+.lc-tools .lc-save{width:48px;height:100%;min-height:48px}
+.lc-tools .lc-save-err{right:0;bottom:52px;top:auto}
