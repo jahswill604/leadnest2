@@ -4,7 +4,7 @@ import Icon from "@/components/Icon";
 import LeadCard from "@/components/LeadCard";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { contactActions } from "@/lib/engine/contact-buttons";
-import { LEAD_COLUMNS, ageDays, effective, norm, type Lead } from "@/lib/lead-view";
+import { LEAD_COLUMNS, PAGE_SIZE, ageDays, agoShort, effective, norm, shownCount, type Lead } from "@/lib/lead-view";
 import "@/components/lead-feed.css";
 import "@/components/feed-v2.css";
 
@@ -12,6 +12,7 @@ export const metadata = { title: "Dashboard" };
 export const dynamic = "force-dynamic";
 
 type Params = { q?: string; temp?: string; cat?: string; area?: string; phone?: string; urgent?: string; today?: string };
+type Search = Params & { n?: string };
 
 // Owner rule (2026-12-11, feature 021): a cold lead is shown only if it is a quality lead (score 50 or more).
 const MIN_COLD_SCORE = 50;
@@ -19,7 +20,7 @@ const MIN_COLD_SCORE = 50;
 const isUrgent = (l: Lead) => !!l.urgency && l.urgency !== "Not found";
 const hasPhone = (l: Lead) => contactActions(l.contact, l.post_text, l.source_url).some((a) => a.kind === "call" || a.kind === "whatsapp");
 
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<Params> }) {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<Search> }) {
   const p = await searchParams;
   const { userId } = await auth();
   const supabase = await createServerSupabase();
@@ -110,24 +111,34 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   const noLeadsAtAll = !error && base.length === 0;
 
+  // Digest strip numbers come from everything this person can see, not from the current filters.
+  const hotLeads = base.filter((l) => l.temperature === "hot");
+  const newestHot = hotLeads[0]; // base is already newest first
+
+  // Pages of 4. The `n` link value is how many cards to show; changing any filter starts again at 4.
+  const shown = shownCount(p.n, leads.length);
+  const visible = leads.slice(0, shown);
+  const left = leads.length - shown;
+
   return (
     <div className="fv">
-      <header className="fv-hero">
-        <p className="fv-city">{city}</p>
-        <h1>
-          {error ? "Your leads" : noLeadsAtAll ? "Your lead feed" : base.length === 1 ? "1 lead for you" : `${base.length} leads for you`}
-        </h1>
-        {stats.length > 0 && (
-          <div className="fv-stats">
-            {stats.map((s) => (
-              <Link key={s.label} href={s.to} className="fv-stat" aria-current={s.on ? "true" : undefined}>
-                <strong>{s.n}</strong>
-                <span>{s.label}</span>
-              </Link>
-            ))}
+      <h1 className="fv-title">
+        {city} ·{" "}
+        <strong>{error ? "Your leads" : noLeadsAtAll ? "Your lead feed" : base.length === 1 ? "1 lead for you" : `${base.length} leads for you`}</strong>
+      </h1>
+
+      {!error && base.length > 0 && (
+        <section className={`fv-digest${hotLeads.length === 0 ? " quiet" : ""}`} aria-label="Hot leads summary">
+          <span className="fv-digest-ico" aria-hidden="true"><Icon name={hotLeads.length > 0 ? "flame" : "clock"} size={22} /></span>
+          <div className="fv-digest-text">
+            <strong>{hotLeads.length === 0 ? "No hot leads right now" : hotLeads.length === 1 ? "1 hot lead waiting" : `${hotLeads.length} hot leads waiting`}</strong>
+            <span>{newestHot ? `Newest ${agoShort(newestHot.posted_at)}` : "We keep scanning. New ones show up here."}</span>
           </div>
-        )}
-      </header>
+          {hotLeads.length > 0 && temp !== "hot" && (
+            <Link className="fv-digest-btn" href={href({ temp: "hot" })}>Review</Link>
+          )}
+        </section>
+      )}
 
       {!error && base.length > 0 && (
         <>
@@ -142,6 +153,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               {tempOpts.map((t) => (
                 <Link key={t || "all"} href={href({ temp: t })} aria-current={temp === t ? "true" : undefined}>
                   {t ? t[0].toUpperCase() + t.slice(1) : "All"} <small>{tempCount(t)}</small>
+                </Link>
+              ))}
+            </nav>
+          )}
+
+          {stats.length > 0 && (
+            <nav className="fv-row" aria-label="Quick filters">
+              {stats.map((s) => (
+                <Link key={s.label} className="fv-chip" href={s.to} aria-current={s.on ? "true" : undefined}>
+                  {s.label} <small>{s.n}</small>
                 </Link>
               ))}
             </nav>
@@ -171,7 +192,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       {!error && base.length > 0 && (
         <div className="fv-count">
-          <span>{leads.length === 1 ? "1 lead shown" : `${leads.length} leads shown`}, newest first</span>
+          <span>{leads.length === 1 ? "1 lead" : `Showing ${shown} of ${leads.length} leads`}, newest first</span>
           {filtered && <Link href="/dashboard">Clear filters</Link>}
         </div>
       )}
@@ -201,11 +222,20 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <Link className="btn btn-outline btn-lg" href="/dashboard">Clear filters</Link>
         </div>
       ) : (
-        <div className="lf-list">
-          {leads.map((l) => (
-            <LeadCard key={l.id} lead={l} saved={savedIds.has(l.id)} />
-          ))}
-        </div>
+        <>
+          <div className="lf-list">
+            {visible.map((l) => (
+              <LeadCard key={l.id} lead={l} saved={savedIds.has(l.id)} />
+            ))}
+          </div>
+          {left > 0 && (
+            <div className="fv-more">
+              <Link scroll={false} href={`${href({})}${href({}).includes("?") ? "&" : "?"}n=${shown + PAGE_SIZE}`}>
+                Show {Math.min(PAGE_SIZE, left)} more
+              </Link>
+            </div>
+          )}
+        </>
       )}
       {!error && base.length > 0 && <p className="lf-note">Leads are removed once they are 28 days old.</p>}
     </div>

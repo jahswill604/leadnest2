@@ -5,7 +5,7 @@
 .lf-list{display:grid;gap:14px}
 .lf-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
 .lf-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
-.lf-badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+.lf-badge{display:inline-flex;align-items:center;gap:4px;flex:none;padding:3px 10px;border-radius:999px;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
 .lf-badge.hot{background:var(--hot-bg);color:var(--hot-fg)}
 .lf-badge.warm{background:var(--warm-soft);color:var(--warm)}
 .lf-badge.cold{background:var(--cold-soft);color:var(--cold)}

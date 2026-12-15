@@ -9,8 +9,9 @@ import "./lead-card.css";
 const ICON: Record<ContactAction["kind"], IconName> = { call: "call", whatsapp: "whatsapp", post: "external", profile: "user" };
 const isUrgent = (l: Lead) => !!l.urgency && l.urgency !== "Not found";
 
-// One lead. Top: category, age, where it was found, freshness, Save. Then the post, details, and the ways to reach the person:
-// Call and WhatsApp when there is a number, then links to the post and to the poster's profile when we have them.
+// One lead. Top: category, age and source on the left, the HOT / WARM / COLD label on the right. Then the post, details, and the ways
+// to reach the person: Call and WhatsApp when there is a number, then links to the post and to the poster's profile when we have them.
+// The bottom row ends with the Save button, within thumb reach. Hot cards get a blue left edge (urgency by weight, not a second colour).
 // `children` is for extra controls under the card (the status picker on the Saved page).
 export default function LeadCard({ lead: l, saved, children }: { lead: Lead; saved: boolean; children?: ReactNode }) {
   const actions = contactActions(l.contact, l.post_text, l.source_url);
@@ -35,15 +36,17 @@ export default function LeadCard({ lead: l, saved, children }: { lead: Lead; sav
   );
 
   return (
-    <article className="lc">
+    <article className={`lc ${l.temperature}`}>
       <header className="lc-head">
         <span className="lc-mark" aria-hidden="true"><Icon name={icon} size={22} /></span>
         <div className="lc-meta">
           <strong>{l.niche ?? "Lead"}</strong>
           <span>{ago(l.posted_at)} · {sourceLabel(l.source)}</span>
-          <span className={`lf-badge ${l.temperature}`}>{l.temperature}</span>
         </div>
-        <SaveButton leadId={l.id} saved={saved} />
+        <span className={`lf-badge ${l.temperature}`}>
+          {l.temperature === "hot" ? <Icon name="flame" size={14} /> : null}
+          {l.temperature}
+        </span>
       </header>
 
       <p className="lc-text">{l.post_text}</p>
@@ -57,16 +60,13 @@ export default function LeadCard({ lead: l, saved, children }: { lead: Lead; sav
         </ul>
       )}
 
-      {actions.length > 0 && (
-        <div className="lc-actions">
-          {main.length > 0 && (
-            <div className="lc-row">
-              {main.map((a) => btn(a, a.kind === "whatsapp" ? "wa" : "main"))}
-            </div>
-          )}
-          {rest.length > 0 && <div className="lc-row">{rest.map((a) => btn(a, "ghost"))}</div>}
+      <div className="lc-actions">
+        {main.length > 0 && <div className="lc-row">{main.map((a) => btn(a, a.kind === "whatsapp" ? "wa" : "main"))}</div>}
+        <div className="lc-tools">
+          {rest.map((a) => btn(a, "ghost"))}
+          <SaveButton leadId={l.id} saved={saved} />
         </div>
-      )}
+      </div>
 
       {children}
     </article>
