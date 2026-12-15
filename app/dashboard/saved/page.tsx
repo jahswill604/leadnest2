@@ -7,6 +7,7 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { LEAD_COLUMNS, STATUSES, STATUS_LABEL, effective, type Lead, type Status } from "@/lib/lead-view";
 import "@/components/lead-feed.css";
 import "@/components/feed-v2.css";
+import "@/components/search-098.css";
 
 export const metadata = { title: "Saved leads" };
 export const dynamic = "force-dynamic";
@@ -14,7 +15,8 @@ export const dynamic = "force-dynamic";
 type Row = { status: Status; leads: Lead | Lead[] | null };
 
 // Leads the person saved, with where each one stands. A lead is removed from here when it expires (28 days) or when it is un-saved.
-export default async function SavedPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+// The search box at the top works the same as on the Leads page (post words, area, category) and combines with the status filter.
+export default async function SavedPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
   const p = await searchParams;
   const { userId } = await auth();
   const supabase = await createServerSupabase();
@@ -31,11 +33,20 @@ export default async function SavedPage({ searchParams }: { searchParams: Promis
     .filter((r): r is { status: Status; lead: Lead } => !!r.lead)
     .map((r) => ({ ...r, lead: { ...r.lead, temperature: effective(r.lead) } }));
 
-  const counts = Object.fromEntries(STATUSES.map((s) => [s, all.filter((r) => r.status === s).length])) as Record<Status, number>;
+  const q = (typeof p.q === "string" ? p.q : "").trim().slice(0, 60);
+  const found = q ? all.filter((r) => `${r.lead.post_text} ${r.lead.area ?? ""} ${r.lead.niche ?? ""}`.toLowerCase().includes(q.toLowerCase())) : all;
+
+  const counts = Object.fromEntries(STATUSES.map((s) => [s, found.filter((r) => r.status === s).length])) as Record<Status, number>;
   const wanted = STATUSES.find((s) => s === p.status) ?? "";
-  const shown = wanted ? all.filter((r) => r.status === wanted) : all;
+  const shown = wanted ? found.filter((r) => r.status === wanted) : found;
   const options = STATUSES.filter((s) => counts[s] > 0 || s === wanted);
-  const href = (s: string) => (s ? `/dashboard/saved?status=${s}` : "/dashboard/saved");
+  const href = (s: string, query = q) => {
+    const sp = new URLSearchParams();
+    if (s) sp.set("status", s);
+    if (query) sp.set("q", query);
+    const str = sp.toString();
+    return str ? `/dashboard/saved?${str}` : "/dashboard/saved";
+  };
 
   return (
     <div className="fv">
@@ -57,11 +68,17 @@ export default async function SavedPage({ searchParams }: { searchParams: Promis
         </div>
       ) : (
         <>
+          <form className="fv-find" action="/dashboard/saved" role="search">
+            {wanted && <input type="hidden" name="status" value={wanted} />}
+            <Icon name="search" size={20} />
+            <input type="search" name="q" defaultValue={q} placeholder="Search saved leads" aria-label="Search saved leads" enterKeyHint="search" autoComplete="off" />
+            {q && <Link className="fv-find-x" href={href(wanted, "")} aria-label="Clear search">&times;</Link>}
+          </form>
           {options.length > 1 || wanted ? (
-            <nav className="fv-row" aria-label="Filter by status" style={{ marginTop: 14 }}>
+            <nav className="fv-row" aria-label="Filter by status">
               {["", ...options].map((s) => (
                 <Link key={s || "all"} className="fv-chip" href={href(s)} aria-current={wanted === s ? "true" : undefined}>
-                  {s ? STATUS_LABEL[s as Status] : "All"} <small>{s ? counts[s as Status] : all.length}</small>
+                  {s ? STATUS_LABEL[s as Status] : "All"} <small>{s ? counts[s as Status] : found.length}</small>
                 </Link>
               ))}
             </nav>
@@ -71,7 +88,7 @@ export default async function SavedPage({ searchParams }: { searchParams: Promis
           </div>
           {shown.length === 0 ? (
             <div className="empty">
-              <h2 style={{ fontSize: "1.4rem" }}>No leads with this status</h2>
+              <h2 style={{ fontSize: "1.4rem" }}>{q ? "No saved leads match your search" : "No leads with this status"}</h2>
               <Link className="btn btn-outline btn-lg" href="/dashboard/saved">Show all saved leads</Link>
             </div>
           ) : (
