@@ -2,6 +2,7 @@ import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
 import Icon from "@/components/Icon";
 import LeadCard from "@/components/LeadCard";
+import LeadFeed, { type FeedItem } from "@/components/LeadFeed";
 import StatusPicker from "@/components/StatusPicker";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { LEAD_COLUMNS, STATUSES, STATUS_LABEL, effective, type Lead, type Status } from "@/lib/lead-view";
@@ -15,8 +16,8 @@ export const dynamic = "force-dynamic";
 type Row = { status: Status; leads: Lead | Lead[] | null };
 
 // Leads the person saved, with where each one stands. A lead is removed from here when it expires (28 days) or when it is un-saved.
-// The search box at the top works the same as on the Leads page (post words, area, category) and combines with the status filter.
-export default async function SavedPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
+// The search box is pinned at the top and filters while typing (post words, area, category), together with the status chips.
+export default async function SavedPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const p = await searchParams;
   const { userId } = await auth();
   const supabase = await createServerSupabase();
@@ -33,20 +34,21 @@ export default async function SavedPage({ searchParams }: { searchParams: Promis
     .filter((r): r is { status: Status; lead: Lead } => !!r.lead)
     .map((r) => ({ ...r, lead: { ...r.lead, temperature: effective(r.lead) } }));
 
-  const q = (typeof p.q === "string" ? p.q : "").trim().slice(0, 60);
-  const found = q ? all.filter((r) => `${r.lead.post_text} ${r.lead.area ?? ""} ${r.lead.niche ?? ""}`.toLowerCase().includes(q.toLowerCase())) : all;
-
-  const counts = Object.fromEntries(STATUSES.map((s) => [s, found.filter((r) => r.status === s).length])) as Record<Status, number>;
+  const counts = Object.fromEntries(STATUSES.map((s) => [s, all.filter((r) => r.status === s).length])) as Record<Status, number>;
   const wanted = STATUSES.find((s) => s === p.status) ?? "";
-  const shown = wanted ? found.filter((r) => r.status === wanted) : found;
+  const shown = wanted ? all.filter((r) => r.status === wanted) : all;
   const options = STATUSES.filter((s) => counts[s] > 0 || s === wanted);
-  const href = (s: string, query = q) => {
-    const sp = new URLSearchParams();
-    if (s) sp.set("status", s);
-    if (query) sp.set("q", query);
-    const str = sp.toString();
-    return str ? `/dashboard/saved?${str}` : "/dashboard/saved";
-  };
+  const href = (s: string) => (s ? `/dashboard/saved?status=${s}` : "/dashboard/saved");
+
+  const items: FeedItem[] = shown.map((r) => ({
+    id: r.lead.id,
+    text: `${r.lead.post_text} ${r.lead.area ?? ""} ${r.lead.niche ?? ""} ${r.lead.poster ?? ""}`.toLowerCase(),
+    node: (
+      <LeadCard lead={r.lead} saved>
+        <StatusPicker leadId={r.lead.id} status={r.status} />
+      </LeadCard>
+    ),
+  }));
 
   return (
     <div className="fv">
@@ -68,38 +70,28 @@ export default async function SavedPage({ searchParams }: { searchParams: Promis
         </div>
       ) : (
         <>
-          <form className="fv-find" action="/dashboard/saved" role="search">
-            {wanted && <input type="hidden" name="status" value={wanted} />}
-            <Icon name="search" size={20} />
-            <input type="search" name="q" defaultValue={q} placeholder="Search saved leads" aria-label="Search saved leads" enterKeyHint="search" autoComplete="off" />
-            {q && <Link className="fv-find-x" href={href(wanted, "")} aria-label="Clear search">&times;</Link>}
-          </form>
           {options.length > 1 || wanted ? (
-            <nav className="fv-row" aria-label="Filter by status">
+            <nav className="fv-row" aria-label="Filter by status" style={{ marginTop: 14 }}>
               {["", ...options].map((s) => (
                 <Link key={s || "all"} className="fv-chip" href={href(s)} aria-current={wanted === s ? "true" : undefined}>
-                  {s ? STATUS_LABEL[s as Status] : "All"} <small>{s ? counts[s as Status] : found.length}</small>
+                  {s ? STATUS_LABEL[s as Status] : "All"} <small>{s ? counts[s as Status] : all.length}</small>
                 </Link>
               ))}
             </nav>
           ) : null}
-          <div className="fv-count">
-            <span>{shown.length === 1 ? "1 saved lead" : `${shown.length} saved leads`}</span>
-          </div>
-          {shown.length === 0 ? (
-            <div className="empty">
-              <h2 style={{ fontSize: "1.4rem" }}>{q ? "No saved leads match your search" : "No leads with this status"}</h2>
-              <Link className="btn btn-outline btn-lg" href="/dashboard/saved">Show all saved leads</Link>
-            </div>
-          ) : (
-            <div className="lf-list">
-              {shown.map((r) => (
-                <LeadCard key={r.lead.id} lead={r.lead} saved>
-                  <StatusPicker leadId={r.lead.id} status={r.status} />
-                </LeadCard>
-              ))}
-            </div>
-          )}
+          <LeadFeed
+            items={items}
+            pageSize={0}
+            resetKey={wanted}
+            placeholder="Search saved leads"
+            label="Search saved leads"
+            empty={
+              <div className="empty">
+                <h2 style={{ fontSize: "1.4rem" }}>No leads with this status</h2>
+                <Link className="btn btn-outline btn-lg" href="/dashboard/saved">Show all saved leads</Link>
+              </div>
+            }
+          />
         </>
       )}
     </div>

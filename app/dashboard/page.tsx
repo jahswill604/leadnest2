@@ -2,28 +2,29 @@ import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
 import Icon from "@/components/Icon";
 import LeadCard from "@/components/LeadCard";
+import LeadFeed, { type FeedItem } from "@/components/LeadFeed";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { contactActions } from "@/lib/engine/contact-buttons";
-import { LEAD_COLUMNS, PAGE_SIZE, ageDays, effective, norm, shownCount, type Lead } from "@/lib/lead-view";
+import { LEAD_COLUMNS, PAGE_SIZE, ageDays, effective, norm, type Lead } from "@/lib/lead-view";
 import "@/components/lead-feed.css";
 import "@/components/feed-v2.css";
 import "@/components/polish-097.css";
 import "@/components/dash-098.css";
-import "@/components/search-098.css";
 
 export const metadata = { title: "Dashboard" };
 export const dynamic = "force-dynamic";
 
-type Params = { q?: string; temp?: string; cat?: string; area?: string; phone?: string; urgent?: string; today?: string };
-type Search = Params & { n?: string };
+type Params = { temp?: string; cat?: string; area?: string; phone?: string; urgent?: string; today?: string };
 
 // Owner rule (2026-12-11, feature 021): a cold lead is shown only if it is a quality lead (score 50 or more).
 const MIN_COLD_SCORE = 50;
+// The browser filters while typing, so the page sends the newest leads that match the tab and filters (not thousands).
+const MAX_SENT = 200;
 
 const isUrgent = (l: Lead) => !!l.urgency && l.urgency !== "Not found";
 const hasPhone = (l: Lead) => contactActions(l.contact, l.post_text, l.source_url).some((a) => a.kind === "call" || a.kind === "whatsapp");
 
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<Search> }) {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<Params> }) {
   const p = await searchParams;
   const { userId } = await auth();
   const supabase = await createServerSupabase();
@@ -66,7 +67,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       return wantedHoods.some((h) => a.includes(h));
     });
 
-  const q = (typeof p.q === "string" ? p.q : "").trim().slice(0, 60);
   const temp = p.temp === "hot" || p.temp === "warm" || p.temp === "cold" ? p.temp : "";
   const cat = niches.find((n) => norm(n) === norm(p.cat ?? "")) ?? "";
   const areas = [...new Set(base.map((l) => l.area).filter((a): a is string => !!a))].sort();
@@ -74,7 +74,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const phone = p.phone === "1" ? "1" : "";
   const urgent = p.urgent === "1" ? "1" : "";
   const today = p.today === "1" ? "1" : "";
-  const current: Params = { q, temp, cat, area, phone, urgent, today };
+  const current: Params = { temp, cat, area, phone, urgent, today };
 
   const href = (change: Params) => {
     const s = new URLSearchParams();
@@ -85,7 +85,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   // `skip` leaves one filter out, so each button can show how many leads it would give.
   const match = (l: Lead, skip?: keyof Params) =>
-    (!q || `${l.post_text} ${l.area ?? ""} ${l.niche ?? ""}`.toLowerCase().includes(q.toLowerCase())) &&
     (skip === "temp" || !temp || l.temperature === temp) &&
     (skip === "cat" || !cat || norm(l.niche ?? "") === norm(cat)) &&
     (!area || l.area === area) &&
@@ -114,103 +113,95 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   const noLeadsAtAll = !error && base.length === 0;
 
-  // Feature 098: the leads come first. ONE pinned bar (underline tabs All/Hot/Warm/Cold with counts, plus a Filters button),
-  // then the search box, then the first lead. Quick filters, category and area stay in the sheet. The search box is NOT in the sheet.
   const showAreas = areas.length > 1;
   const activeFilters = [cat, area, phone, urgent, today].filter(Boolean).length;
 
-  // Pages of 4. The `n` link value is how many cards to show; changing any filter starts again at 4.
-  const shown = shownCount(p.n, leads.length);
-  const visible = leads.slice(0, shown);
-  const left = leads.length - shown;
+  // Feature 098: ONE pinned block = tabs + Filters button + search box. The search box and the cards are in <LeadFeed> (client),
+  // which filters while typing and adds cards in place on "Show more". This `bar` is the server-rendered part inside the pinned block.
+  const bar = (
+    <>
+      {/* No key here on purpose: the sheet stays open while chips are tapped, and "Show N leads" updates live. */}
+      <input id="fv-filters" type="checkbox" className="fv-tg" />
+      <div className="fv-bar">
+        {showTemps && (
+          <nav className="fv-seg" aria-label="Filter by freshness">
+            {tempOpts.map((t) => (
+              <Link key={t || "all"} href={href({ temp: t })} scroll={false} aria-current={temp === t ? "true" : undefined}>
+                {t === "hot" && <Icon name="flame" size={14} />}
+                {t ? t[0].toUpperCase() + t.slice(1) : "All"} <small>{tempCount(t)}</small>
+              </Link>
+            ))}
+          </nav>
+        )}
+        <label htmlFor="fv-filters" className={showTemps ? "fv-fbtn" : "fv-fbtn wide"}>
+          <Icon name="sliders" size={22} />
+          {!showTemps && <span aria-hidden="true">Filters</span>}
+          <span className="lc-sr">Filters{activeFilters > 0 ? `, ${activeFilters} active` : ""}</span>
+          {activeFilters > 0 && <span className="fv-badge" aria-hidden="true">{activeFilters}</span>}
+        </label>
+      </div>
+
+      <label htmlFor="fv-filters" className="fv-scrim" aria-hidden="true" />
+      <div className="fv-panel">
+        <div className="fv-sheet-head">
+          <strong>Filters</strong>
+          <label htmlFor="fv-filters" className="fv-done">Done</label>
+        </div>
+        <div className="fv-sheet-body">
+          {stats.length > 0 && (
+            <div className="fv-group">
+              <p className="fv-label">Quick filters</p>
+              <div className="fv-wrap">
+                {stats.map((s) => (
+                  <Link key={s.label} scroll={false} className="fv-chip" href={s.to} aria-current={s.on ? "true" : undefined}>
+                    {s.label} <small>{s.n}</small>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+          {showCats && (
+            <div className="fv-group">
+              <p className="fv-label">Category</p>
+              <div className="fv-wrap">
+                {["", ...catOpts].map((n) => (
+                  <Link key={n || "all"} scroll={false} className="fv-chip" href={href({ cat: n })} aria-current={cat === n ? "true" : undefined}>
+                    {n || "All categories"} <small>{n ? catCount(n) : base.filter((l) => match(l, "cat")).length}</small>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+          {showAreas && (
+            <div className="fv-group">
+              <p className="fv-label">Area</p>
+              <div className="fv-wrap">
+                {["", ...areas].map((a) => (
+                  <Link key={a || "all"} scroll={false} className="fv-chip" href={href({ area: a })} aria-current={area === a ? "true" : undefined}>
+                    {a || "All areas"}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="fv-foot">
+          {filtered && <Link scroll={false} className="fv-clear" href="/dashboard">Clear all</Link>}
+          <label htmlFor="fv-filters" className="fv-show">{leads.length === 1 ? "Show 1 lead" : `Show ${leads.length} leads`}</label>
+        </div>
+      </div>
+    </>
+  );
+
+  const items: FeedItem[] = leads.slice(0, MAX_SENT).map((l) => ({
+    id: l.id,
+    text: `${l.post_text} ${l.area ?? ""} ${l.niche ?? ""} ${l.poster ?? ""}`.toLowerCase(),
+    node: <LeadCard lead={l} saved={savedIds.has(l.id)} />,
+  }));
 
   return (
     <div className="fv">
       <h1 className="lc-sr">{error ? "Your leads" : `Leads in ${city}`}</h1>
-
-      {!error && base.length > 0 && (
-        <div className="fv-sticky">
-          {/* No key here on purpose: the sheet stays open while chips are tapped, and "Show N leads" updates live. */}
-          <input id="fv-filters" type="checkbox" className="fv-tg" />
-          <div className="fv-bar">
-            {showTemps && (
-              <nav className="fv-seg" aria-label="Filter by freshness">
-                {tempOpts.map((t) => (
-                  <Link key={t || "all"} href={href({ temp: t })} aria-current={temp === t ? "true" : undefined}>
-                    {t === "hot" && <Icon name="flame" size={14} />}
-                    {t ? t[0].toUpperCase() + t.slice(1) : "All"} <small>{tempCount(t)}</small>
-                  </Link>
-                ))}
-              </nav>
-            )}
-            <label htmlFor="fv-filters" className={showTemps ? "fv-fbtn" : "fv-fbtn wide"}>
-              <Icon name="sliders" size={22} />
-              {!showTemps && <span aria-hidden="true">Filters</span>}
-              <span className="lc-sr">Filters{activeFilters > 0 ? `, ${activeFilters} active` : ""}</span>
-              {activeFilters > 0 && <span className="fv-badge" aria-hidden="true">{activeFilters}</span>}
-            </label>
-          </div>
-
-          <label htmlFor="fv-filters" className="fv-scrim" aria-hidden="true" />
-          <div className="fv-panel">
-            <div className="fv-sheet-head">
-              <strong>Filters</strong>
-              <label htmlFor="fv-filters" className="fv-done">Done</label>
-            </div>
-            <div className="fv-sheet-body">
-              {stats.length > 0 && (
-                <div className="fv-group">
-                  <p className="fv-label">Quick filters</p>
-                  <div className="fv-wrap">
-                    {stats.map((s) => (
-                      <Link key={s.label} scroll={false} className="fv-chip" href={s.to} aria-current={s.on ? "true" : undefined}>
-                        {s.label} <small>{s.n}</small>
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {showCats && (
-                <div className="fv-group">
-                  <p className="fv-label">Category</p>
-                  <div className="fv-wrap">
-                    {["", ...catOpts].map((n) => (
-                      <Link key={n || "all"} scroll={false} className="fv-chip" href={href({ cat: n })} aria-current={cat === n ? "true" : undefined}>
-                        {n || "All categories"} <small>{n ? catCount(n) : base.filter((l) => match(l, "cat")).length}</small>
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {showAreas && (
-                <div className="fv-group">
-                  <p className="fv-label">Area</p>
-                  <div className="fv-wrap">
-                    {["", ...areas].map((a) => (
-                      <Link key={a || "all"} scroll={false} className="fv-chip" href={href({ area: a })} aria-current={area === a ? "true" : undefined}>
-                        {a || "All areas"}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-            <div className="fv-foot">
-              {filtered && <Link scroll={false} className="fv-clear" href="/dashboard">Clear all</Link>}
-              <label htmlFor="fv-filters" className="fv-show">{leads.length === 1 ? "Show 1 lead" : `Show ${leads.length} leads`}</label>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {!error && base.length > 0 && (
-        <form className="fv-find" action="/dashboard" role="search">
-          {Object.entries(current).map(([k, v]) => (k !== "q" && v ? <input key={k} type="hidden" name={k} value={v} /> : null))}
-          <Icon name="search" size={20} />
-          <input type="search" name="q" defaultValue={q} placeholder={`Search ${city} leads`} aria-label="Search leads" enterKeyHint="search" autoComplete="off" />
-          {q && <Link className="fv-find-x" href={href({ q: "" })} aria-label="Clear search">&times;</Link>}
-        </form>
-      )}
 
       {error ? (
         <div className="empty">
@@ -229,28 +220,23 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </p>
           <Link className="btn btn-outline btn-lg" href="/dashboard/settings">Review your preferences</Link>
         </div>
-      ) : leads.length === 0 ? (
-        <div className="empty">
-          <span className="how-ico"><Icon name="inbox" size={26} /></span>
-          <h2 style={{ fontSize: "1.4rem" }}>No leads match these filters</h2>
-          <p>Try removing a filter to see more.</p>
-          <Link className="btn btn-outline btn-lg" href="/dashboard">Clear filters</Link>
-        </div>
       ) : (
-        <>
-          <div className="lf-list">
-            {visible.map((l) => (
-              <LeadCard key={l.id} lead={l} saved={savedIds.has(l.id)} />
-            ))}
-          </div>
-          {left > 0 && (
-            <div className="fv-more">
-              <Link scroll={false} href={`${href({})}${href({}).includes("?") ? "&" : "?"}n=${shown + PAGE_SIZE}`}>
-                Show {Math.min(PAGE_SIZE, left)} more
-              </Link>
+        <LeadFeed
+          bar={bar}
+          items={items}
+          pageSize={PAGE_SIZE}
+          resetKey={`${temp}|${cat}|${area}|${phone}|${urgent}|${today}`}
+          placeholder={`Search ${city} leads`}
+          label="Search leads"
+          empty={
+            <div className="empty">
+              <span className="how-ico"><Icon name="inbox" size={26} /></span>
+              <h2 style={{ fontSize: "1.4rem" }}>No leads match these filters</h2>
+              <p>Try removing a filter to see more.</p>
+              <Link className="btn btn-outline btn-lg" href="/dashboard">Clear filters</Link>
             </div>
-          )}
-        </>
+          }
+        />
       )}
       {!error && base.length > 0 && <p className="lf-note">Leads are removed once they are 28 days old.</p>}
     </div>
