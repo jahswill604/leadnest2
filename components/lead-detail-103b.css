@@ -1,0 +1,6 @@
+/* Feature 103b: small additions to lead-detail-103.css. Tokens only (app/tokens.css). */
+.ld-optional { border-top: 1px solid var(--line); padding-top: 4px; }
+.ld-optional summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; color: var(--brand-strong); }
+.ld-contacted { margin-top: 10px; }
+.ld-contacted .lc-btn { width: 100%; }
+.ld-contacted .lc-btn:disabled { opacity: 0.7; cursor: default; }

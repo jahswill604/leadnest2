@@ -4,18 +4,22 @@ import Icon from "@/components/Icon";
 import SaveButton from "@/components/SaveButton";
 import HideButton from "@/components/HideButton";
 import MessageDrafts from "@/components/MessageDrafts";
+import MarkContacted from "@/components/MarkContacted";
 import BackLink from "@/components/BackLink";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { contactActions } from "@/lib/engine/contact-buttons";
 import { leadIntent } from "@/lib/engine/lead-intent";
+import { practice } from "@/lib/engine/lead-replies";
 import { LEAD_COLUMNS, ago, ageDays, effective, norm, sourceLabel, type Lead } from "@/lib/lead-view";
 import { NICHES, SITE } from "@/lib/site";
 import "@/components/lead-card.css";
 import "@/components/contacted-099.css";
 import "@/components/lead-detail-103.css";
+import "@/components/lead-detail-103b.css";
 
-// Feature 103: lead detail page. Order: what they want (read from the words of the post), their exact post, the messages to send
-// (public comment and DM or WhatsApp), best practice, Save. "Not relevant" is in the three-dot menu in the header.
+// Feature 103 / 103b: lead detail page. Order: what they want (read from the words of the post), their exact post, the messages to
+// send (comment, comment if their messages are closed, private message; ready to copy), tips for THIS lead, Save and "I contacted them".
+// "Not relevant" is in the three-dot menu in the header (card and this page), with Undo.
 // Row level security decides what can be read: a lead older than 28 days, or one that was removed, shows "no longer available".
 export const metadata = { title: "Lead" };
 export const dynamic = "force-dynamic";
@@ -62,28 +66,21 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
     .maybeSingle();
 
   const saved = !!savedRow;
+  const contacted = savedRow?.status === "contacted";
   const hidden = !!hiddenRow;
   const actions = contactActions(l.contact, l.post_text, l.source_url);
   const intent = leadIntent(l.post_text);
   const icon = NICHES.find((n) => norm(n.name) === norm(l.niche ?? ""))?.icon ?? "inbox";
   const source = sourceLabel(l.source);
+  const listing = source === "Market Square Africa";
   const budget = l.budget && l.budget !== "Not found" ? l.budget : null;
   const urgent = !!l.urgency && l.urgency !== "Not found";
   const place = l.area && norm(l.area) !== norm(SITE.city) ? l.area : null;
   const old = ageDays(l.posted_at) >= 8;
   const when = new Date(l.posted_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   const webPost = /^https?:\/\//i.test(l.source_url);
-
-  const tips = [
-    old
-      ? `This post is ${ago(l.posted_at)}. They may already have found help, so open by asking if they still need it.`
-      : `Reply while the post is fresh (${ago(l.posted_at)}). People often choose from the first few replies.`,
-    "Read the whole post first and answer what they asked. One clear question works better than a long pitch.",
-    "A public comment is fine, but never put a phone number or a price in it. Move to a private message or WhatsApp.",
-    "Only promise what you can deliver. Say what you do in one sentence and offer one next step.",
-    "No answer after one or two days? Send one polite follow-up, then stop.",
-    "Not a fit for your business? Use the three dots at the top to hide it so your feed stays clean.",
-  ];
+  const hasPhone = actions.some((a) => a.kind === "call" || a.kind === "whatsapp");
+  const tips = practice({ listing, urgent, old, hasPhone });
 
   return (
     <div className="ld">
@@ -135,6 +132,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
       <MessageDrafts
         leadId={l.id}
         kind={intent.kind}
+        listing={listing}
         place={place}
         budget={budget}
         postUrl={l.source_url}
@@ -143,7 +141,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
       />
 
       <section className="ld-card" aria-labelledby="ld-tips">
-        <h2 id="ld-tips" className="ld-h">Before you send</h2>
+        <h2 id="ld-tips" className="ld-h">Best practice for this lead</h2>
         <ul className="ld-tips">
           {tips.map((t) => (
             <li key={t}>{t}</li>
@@ -155,6 +153,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
         <SaveButton leadId={l.id} saved={saved} />
         <p>{saved ? "Saved. Find it in Saved, where you can track it." : "Save this lead to track it in Saved."}</p>
       </div>
+      <MarkContacted leadId={l.id} done={contacted} />
     </div>
   );
 }
