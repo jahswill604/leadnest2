@@ -2,30 +2,36 @@
 
 Follows Handoff 96. Feature 097: one-colour redesign, niche limits by plan, new onboarding, new settings, new home page.
 Repo: `jahswill604/leadnest2`. Vercel project `leadnest2`. Live site: https://leadnest2-lk9j.vercel.app (use this address, private tab; old one-off build links never update).
-Owner rules are unchanged (see `HANDOFF.md`, which still points to Handoff 95 and must be pointed to this file).
+Owner rules are unchanged (see `HANDOFF.md`, which now points to this file).
 
-## 1. Status (end of this session, 15 December 2026, about 01:25 New York time)
-The owner saw an interactive prototype in chat (not saved as a file; section 8 describes it so it can be recreated), asked for the build and said "Proceed".
+## 1. Status (updated 15 December 2026, about 02:00 New York time)
+LIVE on https://leadnest2-lk9j.vercel.app (merged into `main`):
+- Chunk 1: one blue brand colour, `app/tokens.css`, orange removed. Pull request #3, merge commit `f4bac5c`.
+- Chunk 2a: digest strip ("N hot leads waiting"), HOT/WARM/COLD by weight (solid blue label with flame and blue left edge, soft tint, grey), Save button in the bottom row, pages of 4 with "Show N more", loading skeleton. Pull request #4, merge commit `0968d72`. No database change. The owner saw it on a phone (screenshot IMG_4152) and said it works but the filter rows cover too much of the screen.
 
-DONE: chunk 1 of section 9 (colour tokens, orange removed).
-- Branch `097-one-colour-tokens`, commit `5f17180`, pull request #3 (https://github.com/jahswill604/leadnest2/pull/3). Feature note: `docs/features/097-one-colour-tokens.md`.
-- Checked: `tsc --noEmit` clean, `npm test` 248 of 248, every CSS variable resolves, Vercel preview READY (deployment `dpl_4ARai84kMffwJqmxrjDyeLFEQwGg`). Fetched the preview's stylesheet: it contains the new tokens and blue buttons.
-- NOT merged. The live site https://leadnest2-lk9j.vercel.app is still the OLD orange look until pull request #3 is merged into `main`. The owner opened the live address, saw orange and thought the work was missing. It is not missing, it is just unmerged. I asked twice whether to merge and had no yes yet.
-- NOT verified: how it looks on a phone (no screenshot of the blue version yet).
+IN PROGRESS (branch `097-sticky-filter`, pull request not yet submitted by the owner when this was written): compact filters.
+- Search box with a magnifier and a Filters button on one row; All / Hot / Warm / Cold under it. Both rows are pinned under the app header (owner asked: filters must stay visible while scrolling). Quick filters, Category and Area moved into a panel that opens from the Filters button (CSS only, hidden checkbox). The button shows a count of active filters. Digest strip and title made slimmer so the first lead shows without scrolling.
+- Owner must check on a phone: the first lead is visible at first glance, the pinned bar does not cover too much, the Filters panel opens and each chip works.
+
+DECISIONS STILL WAITING FOR THE OWNER:
+1. Logo dot (`components/Logo.tsx`, circle `fill="#f97316"`): keep orange, make it blue, or white. Not changed.
+2. Pull request #5 "097 compact feed" (branch `097-compact-feed`, opened by the owner or another session, not by me): built on the OLD code, rewrites the same files as chunk 2a, brings orange back as the Hot colour (`--hot`, amber Warm edge) and uses colour names removed in chunk 1. Recommendation: do NOT merge; close it. Two ideas in it are worth porting in blue: `areaParts()` in `lib/lead-view.ts` (splits an area like "Abuloma; Woji or Agip" into separate filters) and the Filters button (now done in this branch). Ask the owner before closing.
 
 NEXT, in order:
-1. Ask the owner for a clear "merge" (or "yes"). Do NOT merge without it. Then merge pull request #3, wait for the production build to be READY (Vercel `list_deployments`, target production), and ask the owner to open https://leadnest2-lk9j.vercel.app in a private tab and send screenshots of the home page, the feed and sign-up.
-2. Owner decision pending: the logo still has an orange dot (`components/Logo.tsx`, circle `fill="#f97316"`). Keep it, make it blue, or make it white? Do not change it without an answer.
-3. Then chunk 2 (lead card and feed). Each chunk: one branch, one pull request, tell the owner which address shows it.
+1. Merge the compact-filter pull request after the owner says "merge", then ask for a phone screenshot of the feed.
+2. Chunk 2b (needs a database migration, ask the owner before applying it): "Contact @name" button marks the lead Contacted (reuse `saved_leads.status = 'contacted'`, the existing pattern in `app/dashboard/lead-actions.ts`), dim contacted cards, and "Not relevant, hide this lead" with a toast and Undo (new table `hidden_leads(user_id, lead_id, created_at)` with the same row level security as `saved_leads`; the feed must treat a failed read of it as "nothing hidden"). Open point: a contacted lead creates a `saved_leads` row, so its bookmark shows filled. Ask the owner if that is fine.
+3. Chunks 3 to 6 of section 9.
 
-Deviation from section 3: the existing token names `--brand-strong` (not `--brand-ink`) and `--hot-bg/--hot-fg` were used, and there is no dark-mode block because the site is light only on purpose. The old names `--cta`, `--cta-strong`, `--on-cta`, `--hot`, `--hot-soft` were removed.
+Deviation from section 3 (chunk 1): the existing token names `--brand-strong` (not `--brand-ink`) and `--hot-bg/--hot-fg` were used, and there is no dark-mode block because the site is light only on purpose. The old names `--cta`, `--cta-strong`, `--on-cta`, `--hot`, `--hot-soft` were removed.
 
 Where to look at things (the owner keeps mixing these up):
 - Live site (changes only after a merge into `main`): https://leadnest2-lk9j.vercel.app
-- Preview of an unmerged branch: its own address, for chunk 1 https://leadnest2-git-097-one-e1c70f-jahswillomenazu-gmailcoms-projects.vercel.app (may ask for a Vercel sign-in; the signed-in feed may not load there, so check the home and sign-up pages).
+- Preview of an unmerged branch: the address Vercel shows on the pull request.
 - Old one-off build links never update. Always tell the owner which of these to open.
 
-Undo for chunk 1 after a merge: in Vercel Deployments promote the deployment of commit 4112398 (the merge of pull request #2). Nothing in the database changes.
+Undo: chunk 2a: in Vercel Deployments promote the deployment of commit `f4bac5c`. Chunk 1: promote the deployment of commit `4112398`. Nothing in the database changed in either.
+
+Working notes for the next agent: the sandbox cannot run `next build` (no access to Google Fonts), so Vercel is the real build check. `tsc --noEmit` and `npm test` (250 tests) pass. Git pushes from the sandbox fail (no credentials); push with the GitHub connector (`push_files`) and then check that the branch equals the tested working tree. Pull requests are created through a form the owner must tap Submit on.
 
 ## 2. Owner decisions made this session
 1. One brand colour only: BLUE. Orange is dropped everywhere (homepage orange buttons become blue). Reason: blue is already in the logo and dashboard, reads as trust, and two accent colours split the brand.
@@ -88,5 +94,5 @@ After each chunk: run `npm test` and `tsc --noEmit`, confirm the Vercel preview 
 
 ## 11. Still open from earlier handoffs (not touched)
 Owner: phone test (Handoff 95 section 8), Clerk Production instance and live keys (needs an owned domain, not `vercel.app`), roll the Clerk secret key that is in the public repo, real contact email, decide scan timing (24 or 72 hours), lawyer review of Privacy and Terms.
-Agent: fix what the phone test finds, put the contact email in `lib/site.ts`, alerts, small items, point `HANDOFF.md` to this file.
-Undo for the Handoff 96 change, if ever needed: promote the deployment of commit f7f823e in Vercel. See section 1 for chunk 1.
+Agent: fix what the phone test finds, put the contact email in `lib/site.ts`, alerts, small items.
+Undo for the Handoff 96 change, if ever needed: promote the deployment of commit f7f823e in Vercel. See section 1 for chunks 1 and 2a.
