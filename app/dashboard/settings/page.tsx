@@ -3,7 +3,9 @@ import { SignOutButton } from "@clerk/nextjs";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { isAdminId } from "@/lib/admin";
-import ProNotifyButton from "@/components/ProNotifyButton";
+import { startProPayment } from "./pay-actions";
+import { paystackConfigured, paystackTestMode } from "@/lib/paystack";
+import { effectivePlan, PRO_DAYS, PRO_PRICE_NAIRA } from "@/lib/plans";
 import DeleteAccount from "@/components/DeleteAccount";
 import "@/components/settings-101.css";
 import { SITE } from "@/lib/site";
@@ -20,12 +22,14 @@ const STRENGTH: Record<string, string> = {
 // Feature 099: Plan card. Free shows what is included and a "Notify me" button for Pro (no payment yet). Owner account shows Pro.
 // Feature 101: new order (Handoff 97 section 6): Account, Lead preferences, Plan, Support and legal, Sign out, Delete account last.
 // Delete account is hidden for the owner account (the server also refuses it).
-export default async function SettingsPage() {
+// Feature 105: Pro can be paid for with Paystack (30 days). Only the webhook switches the plan, never this page.
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ pay?: string }> }) {
+  const { pay } = await searchParams;
   const { userId } = await auth();
   const supabase = await createServerSupabase();
   const { data: p } = await supabase
     .from("profiles")
-    .select("niches,neighborhoods,temperature,window_days,plan")
+    .select("niches,neighborhoods,temperature,window_days,plan,plan_expires_at")
     .maybeSingle();
 
   let email = "";
@@ -34,17 +38,15 @@ export default async function SettingsPage() {
   } catch {}
 
   const admin = isAdminId(userId);
-  const isPro = admin || p?.plan === "pro";
+  const isPro = admin || effectivePlan(p?.plan, p?.plan_expires_at) === "pro";
+  const proUntil = !admin && isPro && p?.plan_expires_at ? new Date(p.plan_expires_at) : null;
+  const proUntilText = proUntil
+    ? proUntil.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" })
+    : null;
+  const canPay = !admin && !!p && paystackConfigured();
+  const testMode = paystackTestMode();
 
-  let onList = false;
-  if (!isPro) {
-    try {
-      const { data: w } = await supabase.from("pro_waitlist").select("user_id").maybeSingle();
-      onList = !!w;
-    } catch {}
-  }
-
-  const planLabel = admin ? "Pro (owner)" : isPro ? "Pro" : "Free (1 niche)";
+  const planLabel = admin ? "Pro (owner)" : isPro ? (proUntilText ? `Pro until ${proUntilText}` : "Pro") : "Free (1 niche)";
 
   const rows: [string, string][] = p
     ? [
@@ -101,12 +103,29 @@ export default async function SettingsPage() {
 
       <div className="panel" id="plan" style={{ marginTop: 16 }}>
         <h2 style={{ fontSize: "1.2rem", marginBottom: 14 }}>Your plan</h2>
-        {isPro ? (
-          <p style={{ margin: 0 }}>
-            <strong>{admin ? "Pro (owner account)" : "Pro"}</strong>
-            <br />
-            You can follow more than one niche.
+        {pay === "done" ? (
+          <p className="muted" style={{ margin: "0 0 16px" }}>
+            Thank you. We are confirming your payment with Paystack. Pro switches on in a few seconds. Refresh this page if it still says Free.
           </p>
+        ) : null}
+        {pay === "error" || pay === "unavailable" ? (
+          <p style={{ margin: "0 0 16px" }}>
+            {pay === "unavailable" ? "Payments are not open yet." : "We could not start the payment. Please try again."}
+          </p>
+        ) : null}
+        {isPro ? (
+          <>
+            <p style={{ margin: "0 0 16px" }}>
+              <strong>{admin ? "Pro (owner account)" : proUntilText ? `Pro until ${proUntilText}` : "Pro"}</strong>
+              <br />
+              You can follow more than one niche.
+            </p>
+            {canPay && proUntil ? (
+              <form action={startProPayment}>
+                <button type="submit" className="btn btn-lg">Add {PRO_DAYS} more days (₦{PRO_PRICE_NAIRA.toLocaleString("en-NG")})</button>
+              </form>
+            ) : null}
+          </>
         ) : (
           <>
             <p style={{ margin: "0 0 6px" }}><strong>Free</strong></p>
@@ -115,14 +134,22 @@ export default async function SettingsPage() {
               <li>Daily fresh leads for {SITE.city}</li>
               <li>Save leads and track each one</li>
             </ul>
-            <p style={{ margin: "0 0 6px" }}><strong>Pro (coming soon)</strong></p>
+            <p style={{ margin: "0 0 6px" }}><strong>Pro: ₦{PRO_PRICE_NAIRA.toLocaleString("en-NG")} for {PRO_DAYS} days</strong></p>
             <ul className="plain-list" style={{ margin: "0 0 16px" }}>
               <li>More than one niche</li>
-              <li>More cities and sources</li>
-              <li>Email, WhatsApp and Telegram alerts</li>
             </ul>
-            <p className="muted" style={{ margin: "0 0 16px" }}>Pro cannot be bought yet. The price will be shown before it opens.</p>
-            <ProNotifyButton initialOn={onList} />
+            {canPay ? (
+              <>
+                {testMode ? (
+                  <p className="muted" style={{ margin: "0 0 12px" }}>Test mode: no real money is taken.</p>
+                ) : null}
+                <form action={startProPayment}>
+                  <button type="submit" className="btn btn-lg">Pay for Pro</button>
+                </form>
+              </>
+            ) : (
+              <p className="muted" style={{ margin: 0 }}>Payments are not open yet.</p>
+            )}
           </>
         )}
       </div>
