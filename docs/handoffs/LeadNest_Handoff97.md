@@ -2,30 +2,52 @@
 
 Follows Handoff 96. Feature 097: one-colour redesign, niche limits by plan, new onboarding, new settings, new home page.
 Repo: `jahswill604/leadnest2`. Vercel project `leadnest2`. Live site: https://leadnest2-lk9j.vercel.app (use this address, private tab; old one-off build links never update).
-Owner rules are unchanged (see `HANDOFF.md`, which still points to Handoff 95 and must be pointed to this file).
+Owner rules are unchanged (see `HANDOFF.md`, which now points to this file).
 
-## 1. Status (end of this session, 15 December 2026, about 01:25 New York time)
-The owner saw an interactive prototype in chat (not saved as a file; section 8 describes it so it can be recreated), asked for the build and said "Proceed".
+## 1. Status (updated 15 December 2026, midday)
+LIVE on https://leadnest2-lk9j.vercel.app (merged into `main`):
+- Chunk 1: one blue brand colour, `app/tokens.css`, orange removed. Pull request #3, merge commit `f4bac5c`.
+- Chunk 2a: digest strip ("N hot leads waiting"), HOT/WARM/COLD by weight (solid blue label with flame and blue left edge, soft tint, grey), Save button in the bottom row, pages of 4 with "Show N more", loading skeleton. Pull request #4, merge commit `0968d72`. No database change. The owner saw it on a phone (screenshot IMG_4152) and said it works but the filter rows cover too much of the screen.
 
-DONE: chunk 1 of section 9 (colour tokens, orange removed).
-- Branch `097-one-colour-tokens`, commit `5f17180`, pull request #3 (https://github.com/jahswill604/leadnest2/pull/3). Feature note: `docs/features/097-one-colour-tokens.md`.
-- Checked: `tsc --noEmit` clean, `npm test` 248 of 248, every CSS variable resolves, Vercel preview READY (deployment `dpl_4ARai84kMffwJqmxrjDyeLFEQwGg`). Fetched the preview's stylesheet: it contains the new tokens and blue buttons.
-- NOT merged. The live site https://leadnest2-lk9j.vercel.app is still the OLD orange look until pull request #3 is merged into `main`. The owner opened the live address, saw orange and thought the work was missing. It is not missing, it is just unmerged. I asked twice whether to merge and had no yes yet.
-- NOT verified: how it looks on a phone (no screenshot of the blue version yet).
+IN PROGRESS (branch `097-sticky-filter`, pull request #6, open, not merged): compact filters, SECOND version.
+- Owner feedback on the first version (from the phone preview): the pinned filter area (search row plus All/Hot/Warm/Cold row, about 125px) still took too much of the screen so the first lead did not show well, and the leads must scroll under the filters.
+- Second version (commit `7eeb3cd`): only ONE row stays pinned (about 56px): the All/Hot/Warm/Cold control and one Filters button. Search, Quick filters, Category and Area open in a sheet from that button. The sheet floats over the feed (position absolute) so it never pushes the leads down. The pinned bar is frosted (translucent with blur) so leads visibly scroll underneath it. The badge on the button counts active filters, including a search word. If the All/Hot/Warm/Cold control is not shown, the button becomes a wide "Search and filters" button.
+- Best practice used: keep pinned chrome to one row; put rarely used controls behind one button; overlay instead of layout shift; 44px tap targets; 16px input text so iOS does not zoom; CSS only, no script.
+- Files changed: `app/dashboard/page.tsx` (markup), `components/feed-v2.css` (block "Compact filters (second version)"), this handoff.
+- NOT verified: `tsc --noEmit` and `npm test` were NOT run for this change (no repo checkout in that session). The Vercel build succeeded. The next agent must run both before merging.
+- Known risk: the bar background uses `color-mix` and `backdrop-filter`. Older browsers fall back to a solid background (still correct, just not frosted). The sheet height uses `dvh` with a `vh` fallback.
+
+OWNER FEEDBACK on pull request #6: after seeing the second version on his phone he said "This looks good". He has NOT said "merge" yet, so pull request #6 is still open and unmerged.
+
+POLISH (branch `097-polish`, created from `097-sticky-filter`, commit `0031adb`; pull request to be submitted by the owner through the form, base branch `097-sticky-filter`): owner asked for a better filter sheet and a more professional, sleek, satisfying dashboard.
+- Filter sheet: header "Search and filters" with a "Done" button; scrollable body; sticky footer with "Clear all" and a primary button "Show N leads" that updates live as chips are tapped (the sheet now stays open while chips are tapped, the old `key` that closed it was removed; chips use `scroll={false}` so the page does not jump). A dimmed scrim behind the sheet closes it when tapped (absolute, not fixed, because the frosted bar would trap a fixed child). Selected chips show a check mark. Section labels are small caps. Soft pop-in animation.
+- Dashboard look: new file `components/polish-097.css` (imported after `feed-v2.css` in `app/dashboard/page.tsx`, scoped under `.fv` so the Saved page and others are unchanged). Cards get a larger radius, a layered soft shadow instead of the heavy one, roomier padding, pill tags, 50px buttons with a press effect. The digest strip gets a soft gradient. Cards fade and rise in (first four staggered; reduced motion is respected).
+- Files changed: `app/dashboard/page.tsx` (sheet markup), new `components/polish-097.css`, this handoff. No database change.
+- NOT verified: same as above (no tsc or tests were run; Vercel build and a phone screenshot are the checks).
+
+DECISIONS STILL WAITING FOR THE OWNER:
+1. Logo dot (`components/Logo.tsx`, circle `fill="#f97316"`): keep orange, make it blue, or white. Not changed.
+2. Pull request #5 "097 compact feed" (branch `097-compact-feed`, opened by the owner or another session, not by me): built on the OLD code, rewrites the same files as chunk 2a, brings orange back as the Hot colour (`--hot`, amber Warm edge) and uses colour names removed in chunk 1. Recommendation: do NOT merge; close it. Two ideas in it are worth porting in blue: `areaParts()` in `lib/lead-view.ts` (splits an area like "Abuloma; Woji or Agip" into separate filters) and the Filters button (now done in pull request #6). Ask the owner before closing.
 
 NEXT, in order:
-1. Ask the owner for a clear "merge" (or "yes"). Do NOT merge without it. Then merge pull request #3, wait for the production build to be READY (Vercel `list_deployments`, target production), and ask the owner to open https://leadnest2-lk9j.vercel.app in a private tab and send screenshots of the home page, the feed and sign-up.
-2. Owner decision pending: the logo still has an orange dot (`components/Logo.tsx`, circle `fill="#f97316"`). Keep it, make it blue, or make it white? Do not change it without an answer.
-3. Then chunk 2 (lead card and feed). Each chunk: one branch, one pull request, tell the owner which address shows it.
+1. Owner says "merge" for pull request #6 (not said yet). Then merge it, wait for the production build to be READY, and ask for a screenshot of the live feed. Then the owner submits the polish pull request (branch `097-polish`), checks its preview on a phone, and says "merge" again.
+2. Chunk 2b (needs a database migration, ask the owner before applying it): "Contact @name" button marks the lead Contacted (reuse `saved_leads.status = 'contacted'`, the existing pattern in `app/dashboard/lead-actions.ts`), dim contacted cards, and "Not relevant, hide this lead" with a toast and Undo (new table `hidden_leads(user_id, lead_id, created_at)` with the same row level security as `saved_leads`; the feed must treat a failed read of it as "nothing hidden"). Open point: a contacted lead creates a `saved_leads` row, so its bookmark shows filled. Ask the owner if that is fine.
+3. Chunks 3 to 6 of section 9.
 
-Deviation from section 3: the existing token names `--brand-strong` (not `--brand-ink`) and `--hot-bg/--hot-fg` were used, and there is no dark-mode block because the site is light only on purpose. The old names `--cta`, `--cta-strong`, `--on-cta`, `--hot`, `--hot-soft` were removed.
+Deviation from section 3 (chunk 1): the existing token names `--brand-strong` (not `--brand-ink`) and `--hot-bg/--hot-fg` were used, and there is no dark-mode block because the site is light only on purpose. The old names `--cta`, `--cta-strong`, `--on-cta`, `--hot`, `--hot-soft` were removed.
 
 Where to look at things (the owner keeps mixing these up):
 - Live site (changes only after a merge into `main`): https://leadnest2-lk9j.vercel.app
-- Preview of an unmerged branch: its own address, for chunk 1 https://leadnest2-git-097-one-e1c70f-jahswillomenazu-gmailcoms-projects.vercel.app (may ask for a Vercel sign-in; the signed-in feed may not load there, so check the home and sign-up pages).
+- Preview of an unmerged branch: the address Vercel shows on the pull request. For pull request #6: https://leadnest2-git-097-sti-a6e757-jahswillomenazu-gmailcoms-projects.vercel.app (may ask for a Vercel sign-in; the signed-in feed may not load there).
 - Old one-off build links never update. Always tell the owner which of these to open.
 
-Undo for chunk 1 after a merge: in Vercel Deployments promote the deployment of commit 4112398 (the merge of pull request #2). Nothing in the database changes.
+Undo: chunk 2a: in Vercel Deployments promote the deployment of commit `f4bac5c`. Chunk 1: promote the deployment of commit `4112398`. Nothing in the database changed in either.
+
+Working notes for the next agent:
+- The sandbox cannot run `next build` (no access to Google Fonts), so Vercel is the real build check. `tsc --noEmit` and `npm test` (250 tests) passed as of chunk 2a; run them again first.
+- Git pushes from the sandbox fail (no credentials); push with the GitHub connector (`push_files`) and then check that the branch equals the tested working tree. Pull requests are created through a form the owner must tap Submit on.
+- TOKEN CREDIT: the owner wants token credit managed as much as possible. Read only the files you need, do not re-fetch files you already hold, write each file once, avoid long explanations, and keep replies short.
+- The owner reads on an iPhone only. Keep replies short, lead with the answer, and attach this handoff as a downloadable file in the chat after every feature (he cannot see GitHub files in the chat).
 
 ## 2. Owner decisions made this session
 1. One brand colour only: BLUE. Orange is dropped everywhere (homepage orange buttons become blue). Reason: blue is already in the logo and dashboard, reads as trust, and two accent colours split the brand.
@@ -34,6 +56,8 @@ Undo for chunk 1 after a merge: in Vercel Deployments promote the deployment of 
 4. Onboarding must be one-way. After finishing, the user never returns to an "onboarding" screen. Everything onboarding asked is editable later in Settings.
 5. Settings follows common best practice (see section 6).
 6. Home page improved (see section 7).
+7. Feed filters: only a slim pinned bar; everything else behind a Filters button; leads scroll under the bar.
+8. The dashboard should look professional, sleek and satisfying (polish branch above).
 
 ## 3. Colour tokens (three layers, so a re-brand is one line)
 Create `app/tokens.css`, loaded FIRST in `app/layout.tsx` (before `globals.css` and `public-v4.css`).
@@ -68,7 +92,7 @@ Sections in order: hero (label "Leads for Port Harcourt", headline "Find people 
 
 ## 8. Feed and card design (approved direction, still pending owner OK)
 - Top of feed: a slim "digest" strip, "N hot leads waiting, newest X min ago" with a "Review" button that filters to Hot. It replaces the big hero block.
-- Search box, then segmented control All / Hot / Warm / Cold with counts. Category and area filtering lives in Settings for single-niche users; if a user has more than one niche, add a filter button for niche.
+- Pinned bar: segmented control All / Hot / Warm / Cold with counts, plus one Filters button. Search, quick filters, category and area are in the sheet behind that button (sheet design in the polish block of section 1).
 - Card: icon tile, category, time and source, status label on the right. Body text 16px. Tags for area and poster. Action row at the bottom for thumb reach: wide primary button "Contact @name" (marks the lead as Contacted, opens the profile), square buttons for "show post", bookmark, and a menu with "Not relevant, hide this lead". Hiding shows a toast with Undo. Contacted cards dim slightly.
 - Pages of 4 with a "Show N more" button. Loading skeletons on first load. Empty states for no matches and no saved leads.
 - Bottom tabs, 4 only: Leads, Saved, Settings, Help.
@@ -88,5 +112,5 @@ After each chunk: run `npm test` and `tsc --noEmit`, confirm the Vercel preview 
 
 ## 11. Still open from earlier handoffs (not touched)
 Owner: phone test (Handoff 95 section 8), Clerk Production instance and live keys (needs an owned domain, not `vercel.app`), roll the Clerk secret key that is in the public repo, real contact email, decide scan timing (24 or 72 hours), lawyer review of Privacy and Terms.
-Agent: fix what the phone test finds, put the contact email in `lib/site.ts`, alerts, small items, point `HANDOFF.md` to this file.
-Undo for the Handoff 96 change, if ever needed: promote the deployment of commit f7f823e in Vercel. See section 1 for chunk 1.
+Agent: fix what the phone test finds, put the contact email in `lib/site.ts`, alerts, small items.
+Undo for the Handoff 96 change, if ever needed: promote the deployment of commit f7f823e in Vercel. See section 1 for chunks 1 and 2a.

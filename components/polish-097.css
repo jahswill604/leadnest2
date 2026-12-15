@@ -1,0 +1,48 @@
+/* Feature 097 polish: a proper filter sheet, calmer cards, small motion.
+   Loaded after feed-v2.css and scoped under .fv so the other pages keep their look. Colours come from the tokens. */
+
+/* ---- Filter sheet ---- */
+@keyframes fv-fade{from{opacity:0}to{opacity:1}}
+@keyframes fv-pop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@keyframes fv-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* Dims the feed behind the sheet; tapping it closes the sheet. It is absolute (not fixed) because the frosted bar would trap a fixed child. */
+.fv-scrim{display:none;position:absolute;left:0;right:0;top:100%;height:100vh;background:rgba(15,42,107,.32);-webkit-tap-highlight-color:transparent}
+.fv-tg:checked ~ .fv-scrim{display:block;animation:fv-fade .18s ease both}
+
+.fv-panel{z-index:1;padding:0;overflow:hidden;border-radius:20px;border-color:var(--line);box-shadow:0 24px 48px -16px rgba(15,23,42,.35),0 2px 6px rgba(15,23,42,.08)}
+.fv-tg:checked ~ .fv-panel{display:flex;flex-direction:column;animation:fv-pop .2s ease both}
+.fv-sheet-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px 8px}
+.fv-sheet-head strong{font-size:1.05rem;letter-spacing:-.01em}
+.fv-done{display:inline-flex;align-items:center;min-height:38px;padding:0 16px;border-radius:999px;background:var(--brand-soft);color:var(--brand-strong);font-weight:700;font-size:.9rem;cursor:pointer}
+.fv-sheet-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:6px 16px 14px}
+.fv-foot{flex:none;display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line);background:#fff}
+.fv-foot .fv-clear{flex:none;margin:0;padding:0 4px;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}
+.fv-show{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:50px;border-radius:14px;background:var(--btn-bg);color:var(--btn-fg);font-weight:700;cursor:pointer;box-shadow:0 8px 16px -8px rgba(15,23,42,.45);transition:transform .12s ease,background-color .15s ease}
+.fv-show:active,.fv-done:active{transform:scale(.97)}
+.fv-label{font-size:.72rem;letter-spacing:.07em;text-transform:uppercase}
+.fv-wrap .fv-chip{min-height:42px;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
+.fv-wrap .fv-chip[aria-current]::before{content:"\2713";font-weight:800;font-size:.85em}
+.fv-wrap .fv-chip:active{transform:scale(.97)}
+
+/* ---- Top of the feed ---- */
+.fv .fv-digest{background:linear-gradient(135deg,var(--brand-soft),#fff);border-color:var(--brand-mid);box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.fv .fv-digest.quiet{background:var(--cold-soft);border-color:var(--line)}
+.fv .fv-seg a{transition:background-color .15s ease,color .15s ease,box-shadow .15s ease}
+
+/* ---- Lead cards ---- */
+.fv .lc{gap:14px;padding:18px;border-radius:20px;border-color:rgba(15,23,42,.07);box-shadow:0 1px 2px rgba(15,23,42,.04),0 10px 28px -14px rgba(15,23,42,.18)}
+.fv .lc-mark{width:46px;height:46px;border-radius:14px}
+.fv .lc-text{font-size:1.02rem;line-height:1.6}
+.fv .lc-tags li{padding:5px 12px;border-radius:999px}
+.fv .lc-btn{min-height:50px;border-radius:14px;transition:transform .12s ease,background-color .15s ease,box-shadow .15s ease}
+.fv .lc-btn.main{box-shadow:0 8px 16px -8px rgba(15,23,42,.45)}
+.fv .lc-btn:active,.fv .lc-save:active{transform:scale(.97)}
+.fv .lc-save{border-radius:14px}
+
+/* Cards rise in one after another, only the first few so a long feed does not feel slow. Reduced motion is switched off in globals.css. */
+.fv .lf-list > *{animation:fv-rise .35s ease both}
+.fv .lf-list > *:nth-child(2){animation-delay:.05s}
+.fv .lf-list > *:nth-child(3){animation-delay:.1s}
+.fv .lf-list > *:nth-child(n+4){animation-delay:.15s}
+@media (prefers-reduced-motion:reduce){.fv .lf-list > *,.fv-tg:checked ~ .fv-panel,.fv-tg:checked ~ .fv-scrim{animation:none}}

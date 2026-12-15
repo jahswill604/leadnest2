@@ -7,6 +7,7 @@ import { contactActions } from "@/lib/engine/contact-buttons";
 import { LEAD_COLUMNS, PAGE_SIZE, ageDays, agoShort, effective, norm, shownCount, type Lead } from "@/lib/lead-view";
 import "@/components/lead-feed.css";
 import "@/components/feed-v2.css";
+import "@/components/polish-097.css";
 
 export const metadata = { title: "Dashboard" };
 export const dynamic = "force-dynamic";
@@ -111,6 +112,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   const noLeadsAtAll = !error && base.length === 0;
 
+  // Only ONE row stays pinned (All/Hot/Warm/Cold plus a Filters button). Search, quick filters, category and area
+  // open in a sheet from that button, so the feed keeps most of the screen. The badge counts everything set in the sheet.
+  const showAreas = areas.length > 1;
+  const activeFilters = [q, cat, area, phone, urgent, today].filter(Boolean).length;
+
   // Digest strip numbers come from everything this person can see, not from the current filters.
   const hotLeads = base.filter((l) => l.temperature === "hot");
   const newestHot = hotLeads[0]; // base is already newest first
@@ -141,53 +147,82 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       )}
 
       {!error && base.length > 0 && (
-        <>
-          <form className="fv-search" action="/dashboard" role="search">
-            {Object.entries(current).map(([k, v]) => (k !== "q" && v ? <input key={k} type="hidden" name={k} value={v} /> : null))}
-            <input type="search" name="q" defaultValue={q} placeholder="Search words or area" aria-label="Search leads" />
-            <button type="submit">Search</button>
-          </form>
+        <div className="fv-sticky">
+          {/* No key here on purpose: the sheet stays open while chips are tapped, and "Show N leads" updates live. */}
+          <input id="fv-filters" type="checkbox" className="fv-tg" />
+          <div className="fv-bar">
+            {showTemps && (
+              <nav className="fv-seg" aria-label="Filter by freshness">
+                {tempOpts.map((t) => (
+                  <Link key={t || "all"} href={href({ temp: t })} aria-current={temp === t ? "true" : undefined}>
+                    {t ? t[0].toUpperCase() + t.slice(1) : "All"} <small>{tempCount(t)}</small>
+                  </Link>
+                ))}
+              </nav>
+            )}
+            <label htmlFor="fv-filters" className={showTemps ? "fv-fbtn" : "fv-fbtn wide"}>
+              <Icon name="sliders" size={22} />
+              {!showTemps && <span aria-hidden="true">Search and filters</span>}
+              <span className="lc-sr">Search and filters{activeFilters > 0 ? `, ${activeFilters} active` : ""}</span>
+              {activeFilters > 0 && <span className="fv-badge" aria-hidden="true">{activeFilters}</span>}
+            </label>
+          </div>
 
-          {showTemps && (
-            <nav className="fv-seg" aria-label="Filter by freshness">
-              {tempOpts.map((t) => (
-                <Link key={t || "all"} href={href({ temp: t })} aria-current={temp === t ? "true" : undefined}>
-                  {t ? t[0].toUpperCase() + t.slice(1) : "All"} <small>{tempCount(t)}</small>
-                </Link>
-              ))}
-            </nav>
-          )}
-
-          {stats.length > 0 && (
-            <nav className="fv-row" aria-label="Quick filters">
-              {stats.map((s) => (
-                <Link key={s.label} className="fv-chip" href={s.to} aria-current={s.on ? "true" : undefined}>
-                  {s.label} <small>{s.n}</small>
-                </Link>
-              ))}
-            </nav>
-          )}
-
-          {showCats && (
-            <nav className="fv-row" aria-label="Filter by category">
-              {["", ...catOpts].map((n) => (
-                <Link key={n || "all"} className="fv-chip" href={href({ cat: n })} aria-current={cat === n ? "true" : undefined}>
-                  {n || "All categories"} <small>{n ? catCount(n) : base.filter((l) => match(l, "cat")).length}</small>
-                </Link>
-              ))}
-            </nav>
-          )}
-
-          {areas.length > 1 && (
-            <nav className="fv-row" aria-label="Filter by area">
-              {["", ...areas].map((a) => (
-                <Link key={a || "all"} className="fv-chip" href={href({ area: a })} aria-current={area === a ? "true" : undefined}>
-                  {a || "All areas"}
-                </Link>
-              ))}
-            </nav>
-          )}
-        </>
+          <label htmlFor="fv-filters" className="fv-scrim" aria-hidden="true" />
+          <div className="fv-panel">
+            <div className="fv-sheet-head">
+              <strong>Search and filters</strong>
+              <label htmlFor="fv-filters" className="fv-done">Done</label>
+            </div>
+            <div className="fv-sheet-body">
+              <form className="fv-search" action="/dashboard" role="search">
+                {Object.entries(current).map(([k, v]) => (k !== "q" && v ? <input key={k} type="hidden" name={k} value={v} /> : null))}
+                <button type="submit" className="fv-go" aria-label="Search"><Icon name="search" size={20} /></button>
+                <input type="search" name="q" defaultValue={q} placeholder="Search words or area" aria-label="Search leads" />
+              </form>
+              {stats.length > 0 && (
+                <div className="fv-group">
+                  <p className="fv-label">Quick filters</p>
+                  <div className="fv-wrap">
+                    {stats.map((s) => (
+                      <Link key={s.label} scroll={false} className="fv-chip" href={s.to} aria-current={s.on ? "true" : undefined}>
+                        {s.label} <small>{s.n}</small>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {showCats && (
+                <div className="fv-group">
+                  <p className="fv-label">Category</p>
+                  <div className="fv-wrap">
+                    {["", ...catOpts].map((n) => (
+                      <Link key={n || "all"} scroll={false} className="fv-chip" href={href({ cat: n })} aria-current={cat === n ? "true" : undefined}>
+                        {n || "All categories"} <small>{n ? catCount(n) : base.filter((l) => match(l, "cat")).length}</small>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {showAreas && (
+                <div className="fv-group">
+                  <p className="fv-label">Area</p>
+                  <div className="fv-wrap">
+                    {["", ...areas].map((a) => (
+                      <Link key={a || "all"} scroll={false} className="fv-chip" href={href({ area: a })} aria-current={area === a ? "true" : undefined}>
+                        {a || "All areas"}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="fv-foot">
+              {filtered && <Link scroll={false} className="fv-clear" href="/dashboard">Clear all</Link>}
+              <label htmlFor="fv-filters" className="fv-show">{leads.length === 1 ? "Show 1 lead" : `Show ${leads.length} leads`}</label>
+            </div>
+          </div>
+        </div>
       )}
 
       {!error && base.length > 0 && (
