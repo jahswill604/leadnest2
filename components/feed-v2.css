@@ -39,3 +39,8 @@
 .sk-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
 @keyframes sk{to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){.sk{animation:none}}
+/* Search and All/Hot/Warm/Cold stay pinned under the app header while the leads scroll beneath them. */
+.fv-sticky{position:sticky;top:calc(var(--header-h) - 1px);z-index:20;padding:8px 0;background:var(--paper);border-bottom:1px solid var(--line);box-shadow:0 0 0 100vmax var(--paper);clip-path:inset(0 -100vmax)}
+.fv-sticky .fv-search{margin:0 0 8px}
+.fv-sticky .fv-search input[type=search],.fv-sticky .fv-search button{min-height:44px}
+.fv-sticky .fv-seg a{min-height:40px}

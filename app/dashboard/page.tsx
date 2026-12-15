@@ -142,6 +142,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       {!error && base.length > 0 && (
         <>
+          <div className="fv-sticky">
           <form className="fv-search" action="/dashboard" role="search">
             {Object.entries(current).map(([k, v]) => (k !== "q" && v ? <input key={k} type="hidden" name={k} value={v} /> : null))}
             <input type="search" name="q" defaultValue={q} placeholder="Search words or area" aria-label="Search leads" />
@@ -157,6 +158,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               ))}
             </nav>
           )}
+          </div>
 
           {stats.length > 0 && (
             <nav className="fv-row" aria-label="Quick filters">
