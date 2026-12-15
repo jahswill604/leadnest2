@@ -1,0 +1,6 @@
+/* Sign out in the admin shell (feature 104). */
+.adm-side-foot { display: flex; flex-direction: column; gap: 10px; }
+.adm-side-signout { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--navy-line); border-radius: 10px; background: transparent; color: #ffffff; font: inherit; font-weight: 650; text-align: left; cursor: pointer; transition: background-color 0.18s ease; }
+.adm-side-signout:hover { background: rgba(255, 255, 255, 0.1); }
+.adm-sheet-signout { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 0 4px; border: 0; background: none; color: var(--danger); font: inherit; font-weight: 650; text-align: left; cursor: pointer; }
+.adm-sheet-signout .adm-sheet-ico { background: var(--danger-soft); color: var(--danger); }

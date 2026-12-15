@@ -3,11 +3,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import SignOut from '@/components/SignOut';
 import Icon, { type IconName } from '@/components/Icon';
+import './admin-account.css';
 
 // Feature 104. One list of sections, three ways to reach them:
 // desktop = navy sidebar with groups, phone = bottom tab bar (4 main sections) plus a "More" sheet for the rest.
 // Same pattern as the user app (components/BottomNav.tsx), so the two sides feel like one product.
+// Sign out: one button in the sidebar and one row in the phone More sheet (same Clerk sign out as Settings).
 type Item = { href: string; label: string; icon: IconName };
 
 const GROUPS: { title: string; items: Item[] }[] = [
@@ -70,10 +73,13 @@ export function AdminNav({ unclear = 0, sideBrand, topBrand }: { unclear?: numbe
             </div>
           ))}
         </nav>
-        <Link href="/dashboard" className="adm-side-back">
-          <span className="adm-flip"><Icon name="arrow" size={18} /></span>
-          <span>Back to app</span>
-        </Link>
+        <div className="adm-side-foot">
+          <SignOut className="adm-side-signout"><Icon name="lock" size={18} /><span>Sign out</span></SignOut>
+          <Link href="/dashboard" className="adm-side-back">
+            <span className="adm-flip"><Icon name="arrow" size={18} /></span>
+            <span>Back to app</span>
+          </Link>
+        </div>
       </aside>
 
       <header className="adm-top">
@@ -121,6 +127,12 @@ export function AdminNav({ unclear = 0, sideBrand, topBrand }: { unclear?: numbe
                   <span>Back to app</span>
                   <span className="adm-chev"><Icon name="arrow" size={18} /></span>
                 </Link>
+              </li>
+              <li>
+                <SignOut className="adm-sheet-signout">
+                  <span className="adm-sheet-ico"><Icon name="lock" size={20} /></span>
+                  <span>Sign out</span>
+                </SignOut>
               </li>
             </ul>
           </div>
