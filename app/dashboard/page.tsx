@@ -7,6 +7,7 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { contactActions } from "@/lib/engine/contact-buttons";
 import { LEAD_COLUMNS, PAGE_SIZE, ageDays, effective, norm, type Lead } from "@/lib/lead-view";
 import { PRO_DAYS, PRO_PRICE_NAIRA, TRIAL_DAYS, isTrialPlan, proEnded } from "@/lib/plans";
+import { trialDaysLeft } from "@/lib/onboarding-gate";
 import "@/components/lead-feed.css";
 import "@/components/feed-v2.css";
 import "@/components/polish-097.css";
@@ -63,6 +64,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const hoods: string[] = profile?.neighborhoods ?? [];
   const hotOnly = profile?.temperature === "hot";
   const city: string = profile?.city || "Port Harcourt";
+  // Feature 109d: days left on a running free trial (null for paid Pro, the owner and everyone else), for the "no leads yet" screen.
+  const daysLeft = trialDaysLeft(profile?.plan, profile?.trial_ends_at, profile?.plan_expires_at);
 
   // Row level security already hides anything 28 days old or older, and stored cold leads that score below 50.
   const { data, error } = await supabase
@@ -241,15 +244,24 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <Link className="btn btn-outline btn-lg" href="/dashboard">Try again</Link>
         </div>
       ) : noLeadsAtAll ? (
+        // Feature 109d: the screen a person sees right after onboarding, before the first lead matches. It says they are set up,
+        // what we are looking for, and (on a free trial) how many days are left.
         <div className="empty">
           <span className="how-ico"><Icon name="inbox" size={26} /></span>
-          <h2 style={{ fontSize: "1.4rem" }}>No leads yet</h2>
+          <h2 style={{ fontSize: "1.4rem" }}>{niches.length > 0 ? "You are all set" : "Choose your niches"}</h2>
           <p>
             {niches.length > 0
-              ? `Requests that match ${niches.length === 1 ? "your niche" : "your niches"} in ${city} will appear here as soon as we find them. Check back soon.`
+              ? `We are looking for requests that match ${niches.length <= 3 ? niches.join(", ") : "your niches"} in ${city}. They will appear here as soon as we find them. Check back soon.`
               : "Choose your niches and we will show matching requests here."}
           </p>
-          <Link className="btn btn-outline btn-lg" href="/dashboard/settings">Review your preferences</Link>
+          {daysLeft !== null && (
+            <p>
+              Your free trial is running: {daysLeft} {daysLeft === 1 ? "day" : "days"} left.
+            </p>
+          )}
+          <Link className="btn btn-outline btn-lg" href={niches.length > 0 ? "/dashboard/settings" : "/onboarding"}>
+            {niches.length > 0 ? "Review your preferences" : "Choose your niches"}
+          </Link>
         </div>
       ) : (
         <LeadFeed
