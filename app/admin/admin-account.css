@@ -1,0 +1,5 @@
+/* Account button (sign out) in the admin shell. */
+.adm-top-actions { display: flex; align-items: center; gap: 16px; }
+.adm-side-user { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; border: 1px solid var(--navy-line); border-radius: 10px; color: #ffffff; font-weight: 650; }
+.adm-side-user span { color: var(--on-navy-muted); font-size: 0.92rem; }
+.adm-side-foot { display: flex; flex-direction: column; gap: 10px; }
