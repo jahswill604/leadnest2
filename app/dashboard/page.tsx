@@ -1,58 +1,20 @@
 import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
 import Icon from "@/components/Icon";
+import LeadCard from "@/components/LeadCard";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { contactActions } from "@/lib/engine/contact-buttons";
+import { LEAD_COLUMNS, ageDays, effective, norm, type Lead } from "@/lib/lead-view";
 import "@/components/lead-feed.css";
-import "@/components/lead-actions.css";
 import "@/components/feed-v2.css";
 
 export const metadata = { title: "Dashboard" };
 export const dynamic = "force-dynamic";
 
-type Temp = "hot" | "warm" | "cold";
-
-type Lead = {
-  id: string;
-  source: string;
-  source_url: string;
-  post_text: string;
-  poster: string | null;
-  contact: string;
-  niche: string | null;
-  area: string | null;
-  budget: string | null;
-  urgency: string | null;
-  posted_at: string;
-  score: number;
-  temperature: Temp;
-};
-
 type Params = { q?: string; temp?: string; cat?: string; area?: string; phone?: string; urgent?: string; today?: string };
-
-// "Real estate", "real-estate" and "Real_Estate" all become "realestate".
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-
-const ageDays = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
 
 // Owner rule (2026-12-11, feature 021): a cold lead is shown only if it is a quality lead (score 50 or more).
 const MIN_COLD_SCORE = 50;
-
-function ago(iso: string) {
-  const hours = Math.floor((Date.now() - new Date(iso).getTime()) / 3600000);
-  if (hours < 1) return "Just now";
-  if (hours < 24) return hours === 1 ? "1 hour ago" : `${hours} hours ago`;
-  const days = ageDays(iso);
-  return days === 1 ? "1 day ago" : `${days} days ago`;
-}
-
-// Owner rule (2026-12-11): up to 7 days hot, 8 to 14 days warm, 15 to 28 days cold (still shown if quality).
-function effective(l: Lead): Temp {
-  const d = ageDays(l.posted_at);
-  if (d > 14) return "cold";
-  if (d > 7) return "warm";
-  return l.temperature === "hot" ? "hot" : "warm";
-}
 
 const isUrgent = (l: Lead) => !!l.urgency && l.urgency !== "Not found";
 const hasPhone = (l: Lead) => contactActions(l.contact, l.post_text, l.source_url).some((a) => a.kind === "call" || a.kind === "whatsapp");
@@ -76,10 +38,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   // Row level security already hides anything 28 days old or older, and stored cold leads that score below 50.
   const { data, error } = await supabase
     .from("leads")
-    .select("id, source, source_url, post_text, poster, contact, niche, area, budget, urgency, posted_at, score, temperature")
+    .select(LEAD_COLUMNS)
     .eq("city", city)
     .order("posted_at", { ascending: false })
     .limit(1000);
+
+  // Which of these leads this person has already saved (so the bookmark shows filled).
+  const { data: savedRows } = await supabase.from("saved_leads").select("lead_id").eq("user_id", userId ?? "");
+  const savedIds = new Set((savedRows ?? []).map((r: { lead_id: string }) => r.lead_id));
 
   const wanted = new Set(niches.map(norm));
   const wantedHoods = hoods.map(norm);
@@ -126,117 +92,122 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const leads = base.filter((l) => match(l));
   const filtered = Object.values(current).some(Boolean);
 
+  // Only show a filter when it can change what the person sees: an option with no leads is hidden,
+  // unless it is the one already selected (so it can always be cleared).
   const stats = [
     { label: "Last 24 hours", n: base.filter((l) => ageDays(l.posted_at) <= 0).length, on: today, to: href({ today: today ? "" : "1" }) },
     { label: "Urgent", n: base.filter(isUrgent).length, on: urgent, to: href({ urgent: urgent ? "" : "1" }) },
     { label: "With phone", n: base.filter(hasPhone).length, on: phone, to: href({ phone: phone ? "" : "1" }) },
-  ];
-  const temps = ["", "hot", ...(hotOnly ? [] : ["warm", "cold"])];
+  ].filter((s) => s.n > 0 || s.on);
+
+  const tempCount = (t: string) => base.filter((l) => match(l, "temp") && (!t || l.temperature === t)).length;
+  const tempOpts = ["", "hot", ...(hotOnly ? [] : ["warm", "cold"])].filter((t) => t === "" || tempCount(t) > 0 || temp === t);
+  const showTemps = tempOpts.length > 2 || temp !== "";
+
+  const catCount = (n: string) => base.filter((l) => match(l, "cat") && norm(l.niche ?? "") === norm(n)).length;
+  const catOpts = niches.filter((n) => catCount(n) > 0 || cat === n);
+  const showCats = catOpts.length > 1 || cat !== "";
+
+  const noLeadsAtAll = !error && base.length === 0;
 
   return (
     <div className="fv">
       <header className="fv-hero">
         <p className="fv-city">{city}</p>
-        <h1>{base.length === 1 ? "1 lead for you" : `${base.length} leads for you`}</h1>
-        <div className="fv-stats">
-          {stats.map((s) => (
-            <Link key={s.label} href={s.to} className="fv-stat" aria-current={s.on ? "true" : undefined}>
-              <strong>{s.n}</strong>
-              <span>{s.label}</span>
-            </Link>
-          ))}
-        </div>
+        <h1>
+          {error ? "Your leads" : noLeadsAtAll ? "Your lead feed" : base.length === 1 ? "1 lead for you" : `${base.length} leads for you`}
+        </h1>
+        {stats.length > 0 && (
+          <div className="fv-stats">
+            {stats.map((s) => (
+              <Link key={s.label} href={s.to} className="fv-stat" aria-current={s.on ? "true" : undefined}>
+                <strong>{s.n}</strong>
+                <span>{s.label}</span>
+              </Link>
+            ))}
+          </div>
+        )}
       </header>
 
-      <form className="fv-search" action="/dashboard" role="search">
-        {Object.entries(current).map(([k, v]) => (k !== "q" && v ? <input key={k} type="hidden" name={k} value={v} /> : null))}
-        <input type="search" name="q" defaultValue={q} placeholder="Search words or area" aria-label="Search leads" />
-        <button type="submit">Search</button>
-      </form>
+      {!error && base.length > 0 && (
+        <>
+          <form className="fv-search" action="/dashboard" role="search">
+            {Object.entries(current).map(([k, v]) => (k !== "q" && v ? <input key={k} type="hidden" name={k} value={v} /> : null))}
+            <input type="search" name="q" defaultValue={q} placeholder="Search words or area" aria-label="Search leads" />
+            <button type="submit">Search</button>
+          </form>
 
-      <nav className="fv-seg" aria-label="Filter by freshness">
-        {temps.map((t) => (
-          <Link key={t || "all"} href={href({ temp: t })} aria-current={temp === t ? "true" : undefined}>
-            {t ? t[0].toUpperCase() + t.slice(1) : "All"} <small>{base.filter((l) => match(l, "temp") && (!t || l.temperature === t)).length}</small>
-          </Link>
-        ))}
-      </nav>
+          {showTemps && (
+            <nav className="fv-seg" aria-label="Filter by freshness">
+              {tempOpts.map((t) => (
+                <Link key={t || "all"} href={href({ temp: t })} aria-current={temp === t ? "true" : undefined}>
+                  {t ? t[0].toUpperCase() + t.slice(1) : "All"} <small>{tempCount(t)}</small>
+                </Link>
+              ))}
+            </nav>
+          )}
 
-      {niches.length > 0 && (
-        <nav className="fv-row" aria-label="Filter by category">
-          {["", ...niches].map((n) => (
-            <Link key={n || "all"} className="fv-chip" href={href({ cat: n })} aria-current={cat === n ? "true" : undefined}>
-              {n || "All categories"} <small>{base.filter((l) => match(l, "cat") && (!n || norm(l.niche ?? "") === norm(n))).length}</small>
-            </Link>
-          ))}
-        </nav>
+          {showCats && (
+            <nav className="fv-row" aria-label="Filter by category">
+              {["", ...catOpts].map((n) => (
+                <Link key={n || "all"} className="fv-chip" href={href({ cat: n })} aria-current={cat === n ? "true" : undefined}>
+                  {n || "All categories"} <small>{n ? catCount(n) : base.filter((l) => match(l, "cat")).length}</small>
+                </Link>
+              ))}
+            </nav>
+          )}
+
+          {areas.length > 1 && (
+            <nav className="fv-row" aria-label="Filter by area">
+              {["", ...areas].map((a) => (
+                <Link key={a || "all"} className="fv-chip" href={href({ area: a })} aria-current={area === a ? "true" : undefined}>
+                  {a || "All areas"}
+                </Link>
+              ))}
+            </nav>
+          )}
+        </>
       )}
 
-      {areas.length > 1 && (
-        <nav className="fv-row" aria-label="Filter by area">
-          {["", ...areas].map((a) => (
-            <Link key={a || "all"} className="fv-chip" href={href({ area: a })} aria-current={area === a ? "true" : undefined}>
-              {a || "All areas"}
-            </Link>
-          ))}
-        </nav>
+      {!error && base.length > 0 && (
+        <div className="fv-count">
+          <span>{leads.length === 1 ? "1 lead shown" : `${leads.length} leads shown`}, newest first</span>
+          {filtered && <Link href="/dashboard">Clear filters</Link>}
+        </div>
       )}
-
-      <div className="fv-count">
-        <span>{leads.length} shown, newest first</span>
-        {filtered && <Link href="/dashboard">Clear filters</Link>}
-      </div>
 
       {error ? (
         <div className="empty">
-          <h2 style={{ fontSize: "1.4rem" }}>We could not load leads</h2>
-          <p>Refresh in a moment. If it keeps happening, contact support.</p>
+          <h2 style={{ fontSize: "1.4rem" }}>We could not load your leads</h2>
+          <p>Please refresh in a moment. If it keeps happening, contact us from the Help page.</p>
+          <Link className="btn btn-outline btn-lg" href="/dashboard">Try again</Link>
+        </div>
+      ) : noLeadsAtAll ? (
+        <div className="empty">
+          <span className="how-ico"><Icon name="inbox" size={26} /></span>
+          <h2 style={{ fontSize: "1.4rem" }}>No leads yet</h2>
+          <p>
+            {niches.length > 0
+              ? `Requests that match ${niches.length === 1 ? "your niche" : "your niches"} in ${city} will appear here as soon as we find them. Check back soon.`
+              : "Choose your niches and we will show matching requests here."}
+          </p>
+          <Link className="btn btn-outline btn-lg" href="/dashboard/settings">Review your preferences</Link>
         </div>
       ) : leads.length === 0 ? (
         <div className="empty">
           <span className="how-ico"><Icon name="inbox" size={26} /></span>
-          <h2 style={{ fontSize: "1.4rem" }}>No matching leads</h2>
-          <p>{filtered ? "Try removing a filter." : "New matches for your niche appear here after each scan."}</p>
-          <Link className="btn btn-outline btn-lg" href={filtered ? "/dashboard" : "/dashboard/settings"}>
-            {filtered ? "Clear filters" : "See your settings"}
-          </Link>
+          <h2 style={{ fontSize: "1.4rem" }}>No leads match these filters</h2>
+          <p>Try removing a filter to see more.</p>
+          <Link className="btn btn-outline btn-lg" href="/dashboard">Clear filters</Link>
         </div>
       ) : (
         <div className="lf-list">
           {leads.map((l) => (
-            <article key={l.id} className="fv-card">
-              <div className="fv-top">
-                <span className="fv-mark" aria-hidden="true">{(l.niche ?? "L")[0].toUpperCase()}</span>
-                <div>
-                  <strong>{l.niche}</strong>
-                  <span>{ago(l.posted_at)}</span>
-                </div>
-                <span className={`lf-badge ${l.temperature}`}>{l.temperature}</span>
-              </div>
-              <p className="fv-text">{l.post_text}</p>
-              <div className="fv-tags">
-                {l.area && <span>{l.area}</span>}
-                {l.budget && l.budget !== "Not found" && <span>Budget: {l.budget}</span>}
-                {isUrgent(l) && <span className="fv-urgent">Urgent</span>}
-                {l.poster && <span>{l.poster}</span>}
-              </div>
-              <div className="lf-actions">
-                {contactActions(l.contact, l.post_text, l.source_url).map((a, i) => (
-                  <a
-                    key={a.kind}
-                    className={`lf-act${i === 0 ? " primary" : ""}${a.kind === "whatsapp" ? " wa" : ""}`}
-                    href={a.href}
-                    {...(a.kind === "call" ? {} : { target: "_blank", rel: "noopener noreferrer nofollow" })}
-                  >
-                    {a.label}
-                  </a>
-                ))}
-              </div>
-            </article>
+            <LeadCard key={l.id} lead={l} saved={savedIds.has(l.id)} />
           ))}
         </div>
       )}
-      <p className="lf-note">Leads are removed once they are 28 days old.</p>
+      {!error && base.length > 0 && <p className="lf-note">Leads are removed once they are 28 days old.</p>}
     </div>
   );
 }

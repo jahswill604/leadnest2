@@ -1,51 +1,49 @@
 import Link from "next/link";
+import { SignOutButton } from "@clerk/nextjs";
+import { currentUser } from "@clerk/nextjs/server";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { SITE } from "@/lib/site";
 
 export const metadata = { title: "Settings" };
+export const dynamic = "force-dynamic";
 
-const LEAD_TYPE: Record<string, string> = {
-  looking: "People looking for something",
-  agent: "Agents and sellers",
-  both: "Both",
-};
 const STRENGTH: Record<string, string> = {
-  hot_warm: "Hot and warm (score 50 to 100)",
-  hot: "Hot only (score 80 to 100)",
+  hot_warm: "Hot and warm leads",
+  hot: "Hot leads only",
 };
 
-// Read-only summary of the saved onboarding answers, with a button to change them.
-// Editing in place (without repeating onboarding) is chunk 22.
+// Summary of the saved answers. "Edit preferences" opens the same three questions as onboarding, already filled in.
 export default async function SettingsPage() {
   const supabase = await createServerSupabase();
   const { data: p } = await supabase
     .from("profiles")
-    .select("niches,neighborhoods,lead_type,temperature,window_days")
+    .select("niches,neighborhoods,temperature,window_days")
     .maybeSingle();
-  const { data: email } = await supabase
-    .from("alert_preferences")
-    .select("enabled")
-    .eq("channel", "email")
-    .maybeSingle();
+
+  let email = "";
+  try {
+    email = (await currentUser())?.primaryEmailAddress?.emailAddress ?? "";
+  } catch {}
 
   const rows: [string, string][] = p
     ? [
         ["Niches", p.niches?.length ? p.niches.join(", ") : "None chosen"],
-        ["Leads you want", LEAD_TYPE[p.lead_type] ?? p.lead_type],
-        ["City", "Port Harcourt"],
-        ["Neighborhoods", p.neighborhoods?.length ? p.neighborhoods.join(", ") : "All of Port Harcourt"],
-        ["Lead strength", STRENGTH[p.temperature] ?? p.temperature],
-        ["Freshness", `Last ${p.window_days} days`],
-        ["Alerts", email?.enabled ? "In the app and by email" : "In the app only"],
+        ["City", SITE.city],
+        ["Neighborhoods", p.neighborhoods?.length ? p.neighborhoods.join(", ") : `All of ${SITE.city}`],
+        ["Lead strength", STRENGTH[p.temperature] ?? "Hot and warm leads"],
+        ["Freshness", `Last ${p.window_days ?? 28} days`],
       ]
     : [];
 
   return (
     <>
       <h1 className="app-title">Settings</h1>
-      <p className="app-sub">The answers you gave when you set up LeadNest.</p>
-      <div className="panel">
+      <p className="app-sub">Your preferences decide which leads you see.</p>
+
+      <div className="panel" style={{ marginTop: 20 }}>
+        <h2 style={{ fontSize: "1.2rem", marginBottom: 14 }}>Lead preferences</h2>
         {rows.length === 0 ? (
-          <p>We could not load your answers. Try again in a moment.</p>
+          <p>We could not load your preferences. Please refresh in a moment.</p>
         ) : (
           rows.map(([label, value]) => (
             <p key={label} style={{ margin: "0 0 14px" }}>
@@ -55,7 +53,30 @@ export default async function SettingsPage() {
             </p>
           ))
         )}
-        <Link className="btn btn-lg" href="/onboarding">Change your answers</Link>
+        <p className="muted" style={{ margin: "0 0 18px" }}>
+          Email, WhatsApp and Telegram alerts are coming soon. For now, new leads appear in your dashboard.
+        </p>
+        <Link className="btn btn-lg" href="/onboarding">Edit preferences</Link>
+      </div>
+
+      <div className="panel" style={{ marginTop: 16 }}>
+        <h2 style={{ fontSize: "1.2rem", marginBottom: 14 }}>Account</h2>
+        {email ? (
+          <p style={{ margin: "0 0 14px" }}>
+            <strong>Signed in as</strong>
+            <br />
+            <span style={{ overflowWrap: "anywhere" }}>{email}</span>
+          </p>
+        ) : null}
+        <p className="muted" style={{ margin: "0 0 18px" }}>
+          Use the profile button at the top of the page to change your name, email or password.
+        </p>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+          <SignOutButton redirectUrl="/">
+            <button type="button" className="btn btn-outline btn-lg">Sign out</button>
+          </SignOutButton>
+          <Link className="btn btn-outline btn-lg" href="/contact">Contact us</Link>
+        </div>
       </div>
     </>
   );
