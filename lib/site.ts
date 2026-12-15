@@ -3,8 +3,8 @@ import type { IconName } from "@/components/Icon";
 export const SITE = {
   name: "LeadNest",
   city: "Port Harcourt",
-  // Add your real support email here. The Contact page shows it when it is set.
-  contactEmail: "",
+  // Support email shown on the Contact and Privacy pages (owner gave it on 15 December 2026).
+  contactEmail: "certifiedcryptotrader@gmail.com",
 };
 
 export const NAV_LINKS = [
