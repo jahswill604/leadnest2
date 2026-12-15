@@ -3,12 +3,14 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { NICHES, AREAS, SITE } from "@/lib/site";
+import { nicheLimitFor } from "@/lib/plan";
 
 // Fix (feature 022): saving used to run in the browser and needed Clerk's client side user to be loaded.
 // On some phones it never loaded, so Finish only said "We are still loading your account".
 // Now the save runs on the server, where the signed-in user is already known from the session.
 // Handoff 94: two writes now, profiles then onboarding_completed = true. The lead type and email alert answers were removed
 // (nothing used them, and no email is sent yet). The unused columns budget_min, budget_max, sells, business_name and lead_type are never written.
+// Feature 099: the niche limit (Free = 1, admin = any) is enforced HERE, on the server, so calling this action directly cannot add more.
 
 type Input = {
   niches: string[];
@@ -24,10 +26,14 @@ export async function saveOnboarding(input: Input): Promise<SaveResult> {
   const { userId } = await auth();
   if (!userId) return { ok: false, error: "Your session has ended. Please sign in again." };
 
-  // Never trust the browser: keep only known values.
+  // Never trust the browser: keep only known values, once each.
   const nicheNames = NICHES.map((n) => n.name);
-  const niches = (Array.isArray(input?.niches) ? input.niches : []).filter((n) => nicheNames.includes(n));
+  const niches = [...new Set((Array.isArray(input?.niches) ? input.niches : []).filter((n) => nicheNames.includes(n)))];
   if (niches.length === 0) return { ok: false, error: "Pick at least one niche to continue." };
+  const limit = nicheLimitFor(userId);
+  if (niches.length > limit) {
+    return { ok: false, error: `Free accounts follow ${limit} niche${limit === 1 ? "" : "s"}. Pick one to continue.` };
+  }
   const areas = (Array.isArray(input?.areas) ? input.areas : []).filter((a) => AREAS.includes(a));
   const temperature = input?.temperature === "hot" ? "hot" : "hot_warm";
 

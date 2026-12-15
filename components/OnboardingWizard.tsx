@@ -16,6 +16,8 @@ import { saveOnboarding } from "@/app/onboarding/actions";
 // Owner rules: users choose only hot, or hot and warm; the freshness window is fixed at 28 days (do not add the 14 and 7 day options back).
 // The city is fixed to Port Harcourt; neighborhoods sit in a collapsible dropdown (closed by default).
 // Finish saves through the server action in app/onboarding/actions.ts and opens the dashboard.
+// Feature 099: `maxNiches` is 1 for Free accounts (tapping another niche replaces the first) and null for admin (no limit).
+// This only guides the screen; the server action checks the limit again.
 type Temperature = "hot" | "hot_warm";
 
 // Fixed freshness window. Saved as profiles.window_days = 28 (by the server action).
@@ -31,11 +33,20 @@ const KEY = "leadnest-onboarding-draft";
 
 export type OnboardingInitial = { niches: string[]; areas: string[]; temperature: Temperature };
 
-export default function OnboardingWizard({ initial, editing = false }: { initial?: OnboardingInitial | null; editing?: boolean }) {
+export default function OnboardingWizard({
+  initial,
+  editing = false,
+  maxNiches = null,
+}: {
+  initial?: OnboardingInitial | null;
+  editing?: boolean;
+  maxNiches?: number | null;
+}) {
   const router = useRouter();
+  const cap = (list: string[]) => (maxNiches ? list.slice(0, maxNiches) : list);
 
   const [step, setStep] = useState(1);
-  const [niches, setNiches] = useState<string[]>(initial?.niches ?? []);
+  const [niches, setNiches] = useState<string[]>(cap(initial?.niches ?? []));
   const [areas, setAreas] = useState<string[]>(initial?.areas ?? []);
   const [areasOpen, setAreasOpen] = useState((initial?.areas ?? []).length > 0);
   const [temperature, setTemperature] = useState<Temperature>(initial?.temperature ?? "hot_warm");
@@ -52,7 +63,7 @@ export default function OnboardingWizard({ initial, editing = false }: { initial
       if (raw) {
         const d = JSON.parse(raw);
         const known = NICHES.map((n) => n.name);
-        if (Array.isArray(d.niches)) setNiches(d.niches.filter((n: string) => known.includes(n)));
+        if (Array.isArray(d.niches)) setNiches(cap(d.niches.filter((n: string) => known.includes(n))));
         if (Array.isArray(d.areas)) {
           const kept = d.areas.filter((a: string) => AREAS.includes(a));
           setAreas(kept);
@@ -62,6 +73,7 @@ export default function OnboardingWizard({ initial, editing = false }: { initial
       }
     } catch {}
     setRestored(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing]);
 
   useEffect(() => {
@@ -73,7 +85,12 @@ export default function OnboardingWizard({ initial, editing = false }: { initial
 
   const toggle = (name: string) => {
     setError("");
-    setNiches((cur) => (cur.includes(name) ? cur.filter((n) => n !== name) : [...cur, name]));
+    setNiches((cur) => {
+      if (cur.includes(name)) return cur.filter((n) => n !== name);
+      if (maxNiches === 1) return [name]; // Free: choosing another niche replaces the first
+      if (maxNiches && cur.length >= maxNiches) return cur;
+      return [...cur, name];
+    });
   };
 
   const toggleArea = (name: string) => {
@@ -82,7 +99,7 @@ export default function OnboardingWizard({ initial, editing = false }: { initial
 
   const next = () => {
     if (step === 1 && niches.length === 0) {
-      setError("Pick at least one niche to continue.");
+      setError("Pick a niche to continue.");
       return;
     }
     setError("");
@@ -99,7 +116,7 @@ export default function OnboardingWizard({ initial, editing = false }: { initial
     if (saving) return;
     if (niches.length === 0) {
       setStep(1);
-      setError("Pick at least one niche to continue.");
+      setError("Pick a niche to continue.");
       window.scrollTo({ top: 0 });
       return;
     }
@@ -145,7 +162,11 @@ export default function OnboardingWizard({ initial, editing = false }: { initial
         <>
           <section aria-labelledby="q-niche">
             <h1 id="q-niche" className="wizard-q">What do you sell or offer?</h1>
-            <p className="app-sub">Pick one or more. You will only see leads that match.</p>
+            <p className="app-sub">
+              {maxNiches === 1
+                ? "Pick one. Free accounts follow 1 niche, and you can change it any time in Settings."
+                : "Pick one or more. You will only see leads that match."}
+            </p>
             <div className="pick-grid" role="group" aria-labelledby="q-niche">
               {NICHES.map((n) => {
                 const on = niches.includes(n.name);
