@@ -1,6 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import AppHeader from "@/components/AppHeader";
 import OnboardingWizard, { type OnboardingInitial } from "@/components/OnboardingWizard";
+import OnboardingFlow, { type FlowInitial } from "@/components/OnboardingFlow";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { isAdminId } from "@/lib/admin";
 import { NICHES, AREAS } from "@/lib/site";
@@ -9,38 +10,84 @@ import { effectivePlan, nicheLimit, type Plan } from "@/lib/plans";
 export const metadata = { title: "Set up your leads" };
 export const dynamic = "force-dynamic";
 
-// New people start with an empty form. People who finished before arrive here from Settings, so their saved answers fill the form.
-// Feature 108: a person with no profile yet is about to start the 14-day trial (Pro), so they can pick up to 3 niches.
+// Feature 109b (Handoff 108, chunk 2): two screens live here.
+//  * Onboarding NOT finished (profiles.onboarding_step below 5, or no profile): the new 4 step flow (components/OnboardingFlow.tsx).
+//    This includes people who finished the old onboarding before: they go through the new steps once, with their niches pre-selected.
+//  * Onboarding finished (onboarding_step = 5): the old wizard, used to edit answers from Settings (chunk 5 replaces it with a niche editor).
+// If the profile can not be read, nothing is guessed: the person is told to refresh (no one skips the steps by a failed read).
 export default async function OnboardingPage() {
   const { userId } = await auth();
   const supabase = await createServerSupabase();
   const { data: p, error } = await supabase
     .from("profiles")
-    .select("niches, neighborhoods, temperature, onboarding_completed, plan, plan_expires_at")
+    .select(
+      "niches, neighborhoods, temperature, onboarding_step, plan, plan_expires_at, plan_chosen_at, full_name, business_name, business_area, phone, instagram_url, x_url, facebook_url, tiktok_url, website_url"
+    )
+    .eq("user_id", userId ?? "")
     .maybeSingle();
-  if (error) console.error("onboarding profile read failed", error);
+
+  if (error) {
+    console.error("onboarding profile read failed", error);
+    return (
+      <>
+        <AppHeader />
+        <main className="container app-main">
+          <h1 className="wizard-q">We could not load your setup</h1>
+          <p className="app-sub">Check your connection and refresh this page.</p>
+        </main>
+      </>
+    );
+  }
 
   // Feature 099: the owner account is always Pro, with no limit.
   const admin = isAdminId(userId);
-  const fresh = !p && !error;
-  const plan: Plan = admin || fresh || effectivePlan(p?.plan, p?.plan_expires_at) === "pro" ? "pro" : "free";
   const noEnd = admin || (p?.plan === "pro" && !p?.plan_expires_at);
-  const maxNiches = Math.min(nicheLimit(plan, noEnd), 99);
-  const editing = !!p?.onboarding_completed;
   const known = NICHES.map((n) => n.name);
-  const initial: OnboardingInitial | null = editing
-    ? {
-        niches: ((p?.niches ?? []) as string[]).filter((n) => known.includes(n)),
-        areas: ((p?.neighborhoods ?? []) as string[]).filter((a) => AREAS.includes(a)),
-        temperature: p?.temperature === "hot" ? "hot" : "hot_warm",
-      }
-    : null;
+  const savedNiches = ((p?.niches ?? []) as string[]).filter((n) => known.includes(n));
+
+  if (p?.onboarding_step === 5) {
+    const plan: Plan = admin || effectivePlan(p.plan, p.plan_expires_at) === "pro" ? "pro" : "free";
+    const maxNiches = Math.min(nicheLimit(plan, noEnd), 99);
+    const initial: OnboardingInitial = {
+      niches: savedNiches,
+      areas: ((p.neighborhoods ?? []) as string[]).filter((a) => AREAS.includes(a)),
+      temperature: p.temperature === "hot" ? "hot" : "hot_warm",
+    };
+    return (
+      <>
+        <AppHeader />
+        <main className="container app-main">
+          <OnboardingWizard initial={initial} editing plan={plan} maxNiches={maxNiches} />
+        </main>
+      </>
+    );
+  }
+
+  // Niche limit for step 4: owner any number; once a plan is chosen its own limit (trial or paid Pro 3); before that 3.
+  const maxNiches = Math.min(
+    p?.plan_chosen_at ? nicheLimit(effectivePlan(p.plan, p.plan_expires_at), noEnd) : admin ? Number.POSITIVE_INFINITY : 3,
+    99
+  );
+  const initial: FlowInitial = {
+    step: p?.onboarding_step ?? 1,
+    fullName: p?.full_name ?? "",
+    businessName: p?.business_name ?? "",
+    area: p?.business_area ?? "",
+    phone: p?.phone ?? "",
+    instagram: p?.instagram_url ?? "",
+    x: p?.x_url ?? "",
+    facebook: p?.facebook_url ?? "",
+    tiktok: p?.tiktok_url ?? "",
+    website: p?.website_url ?? "",
+    niches: savedNiches,
+    planChosen: !!p?.plan_chosen_at,
+  };
 
   return (
     <>
       <AppHeader />
       <main className="container app-main">
-        <OnboardingWizard initial={initial} editing={editing} plan={plan} maxNiches={maxNiches} />
+        <OnboardingFlow initial={initial} maxNiches={maxNiches} />
       </main>
     </>
   );

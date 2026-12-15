@@ -1,0 +1,23 @@
+/* Feature 109b: text fields and small blocks for the new 4 step onboarding (components/OnboardingFlow.tsx).
+   The wizard, progress bar, pick grid and button styles come from app/globals.css and onboarding-fields.css. */
+.flow-form { margin-top: 20px; }
+.flow-group { margin-top: 28px; }
+.flow-group h2 { font-size: clamp(1.15rem, 3.8vw, 1.35rem); }
+.flow-field { margin-top: 18px; }
+.flow-label { display: block; font-weight: 700; margin-bottom: 6px; }
+.flow-opt { font-weight: 500; color: var(--muted); }
+.flow-input {
+  display: block; width: 100%; min-height: 52px; padding: 0 14px;
+  font: inherit; font-size: 16px; /* 16px stops iPhone from zooming in on focus */
+  color: var(--ink); background: var(--surface);
+  border: 2px solid var(--line-strong); border-radius: var(--radius);
+  -webkit-appearance: none; appearance: none;
+}
+.flow-input:focus { outline: 0; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+.flow-input[aria-invalid="true"] { border-color: var(--danger); }
+.flow-hint { margin-top: 6px; color: var(--muted); font-size: 0.92rem; line-height: 1.4; }
+.flow-error { margin-top: 6px; color: var(--danger); font-weight: 650; font-size: 0.95rem; }
+.flow-count { margin-top: 14px; font-weight: 700; }
+.flow-count-full { color: var(--brand-strong); }
+.flow-box { margin-top: 20px; padding: 16px; border: 2px solid var(--line); border-radius: var(--radius); background: var(--surface); line-height: 1.5; }
+.flow-box strong { display: block; margin-bottom: 4px; }

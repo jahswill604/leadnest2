@@ -1,6 +1,9 @@
-# LeadNest HANDOFF (Handoff 109, 15 December 2026, feature 109a)
+# LeadNest HANDOFF (Handoff 110, 15 December 2026, feature 109b)
 
-CURRENT STATE: read `docs/handoffs/LeadNest_Handoff109.md` first. Handoff 108 (onboarding and trial plan) is being built in chunks; chunk 1 (database migration, NOT applied yet) is done. Feature note: `docs/features/109a-onboarding-database.md`.
+CURRENT STATE: read `docs/handoffs/LeadNest_Handoff110.md` first (then 109). Handoff 108 (onboarding and trial plan) is being built in chunks; chunks 1 (database) and 2 (onboarding screens) are done on branches 109a and 109b, NOT merged, migrations NOT applied. Feature notes: `docs/features/109a-onboarding-database.md`, `docs/features/109b-onboarding-screens.md`.
+
+---
+
 
 ---
 
