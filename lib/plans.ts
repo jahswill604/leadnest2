@@ -35,3 +35,10 @@ export function proEnded(plan: string | null | undefined, expiresAt: string | nu
   if (plan !== "pro" || !expiresAt) return false;
   return new Date(expiresAt).getTime() <= Date.now();
 }
+
+// Feature 108b: true while the plan end date is still the trial end date, which means the person has not paid yet.
+// The trigger sets plan_expires_at and trial_ends_at to the same moment. A payment moves plan_expires_at later.
+export function isTrialPlan(trialEndsAt: string | null | undefined, expiresAt: string | null | undefined): boolean {
+  if (!trialEndsAt || !expiresAt) return false;
+  return new Date(expiresAt).getTime() <= new Date(trialEndsAt).getTime();
+}
