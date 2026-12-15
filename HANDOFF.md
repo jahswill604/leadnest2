@@ -1,4 +1,14 @@
-# LeadNest HANDOFF (Handoff 88, 14 December 2026, feature 089)
+# LeadNest HANDOFF (Handoff 95, 15 December 2026, features 094 and 095)
+
+CURRENT STATE: read `docs/handoffs/LeadNest_Handoff95.md` first. It covers the launch polish (feed filters, onboarding, Settings, honest copy), the new lead card, Save and the Saved page, the launch blockers (Clerk test keys, secret key in the repo, empty contact email, legal review) and a phone test list. All of it is merged into `main` (pull request #1).
+Feature notes: `docs/features/094-launch-polish.md`, `docs/features/095-lead-cards-and-saved.md`.
+Not built: email, WhatsApp and Telegram alerts. The Saved tab, Save button and status picker ARE built (table `saved_leads`, no migration).
+
+The rest of this file is the ENGINE state from Handoff 88 (feature 089). It was not changed by 094 or 095.
+
+---
+
+# Engine notes (Handoff 88, 14 December 2026, feature 089)
 
 Older handoffs (81 and before) are downloaded by the owner from the chat; feature notes are in `docs/features/`. All pushes go to `jahswill604/leadnest2`, branch `main`.
 
