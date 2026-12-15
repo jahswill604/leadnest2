@@ -1,24 +1,27 @@
-# Feature 103: lead detail page, three-dot menu, message drafts
+# Feature 103: lead detail page
 
-Branch `103-lead-detail-page`. No database change (uses `leads`, `saved_leads`, `hidden_leads`).
+The dashboard cards are short. A lead opens on its own page, `/dashboard/lead/<id>` (`app/dashboard/lead/[id]/page.tsx`).
 
-What the owner asked (dictated, 15 December 2026): a page you open by tapping a lead; on it the lead intent, the exact post, the message to copy (a comment reply and a DM if DMs are open), best practice, and the way to hide irrelevant leads. On the card, hiding goes behind a three-dot menu.
+## The page, top to bottom
+1. Header: category, age, source, HOT/WARM/COLD label, three-dot menu (Not relevant, with Undo; Show again if already hidden).
+2. What they want: one line read from the words of the post (`lib/engine/lead-intent.ts`, keyword rules, no AI), plus area, budget, urgency, poster, score.
+3. Their post: the exact text, the date, a link to the original.
+4. Message to send (`components/MessageDrafts.tsx`, text from `lib/engine/lead-replies.ts`): ready to copy, no [brackets].
+   - Public post (X, Facebook and others): a comment, a comment for when their messages are closed, and a private message (DM or WhatsApp).
+   - Market Square request: one message.
+   - Reply on X opens X with the comment typed. WhatsApp opens with the message typed (only when a number is in the post). Call and Show profile when we have them. These also mark the lead Contacted.
+   - Optional: the person adds their name and one line about what they do (kept on the phone, localStorage). They are added to every message.
+5. Best practice for this lead (`practice()`): changes with urgent, old or fresh, public post or listing, number or no number.
+6. Save and "I contacted them" (`components/MarkContacted.tsx`).
 
-Best practice used: the card keeps only the quick actions (Call or WhatsApp, links, Save) and a tap target to open the lead; a rare action that removes something (Not relevant) goes in an overflow menu, with Undo, on the card and on the detail page. Writing replies is slower work, so it lives on the detail page.
+## The cards
+Category line and post text open the page. "Not relevant" is no longer a button: it is in the three-dot menu on the card header (`components/HideButton.tsx`). Reply on X and the extra links moved off the card.
 
-## Files
-- `app/dashboard/lead/[id]/page.tsx`: the page. Order: back, header (niche, age, source, HOT/WARM/COLD, three dots), What they want, Their post, Message to send, Before you send, Save. A lead that RLS hides (older than 28 days, taken down) or a bad id shows "This lead is no longer available". A lead the person already hid shows a note and the menu says "Show this lead again".
-- `lib/engine/lead-intent.ts`: `leadIntent()` reads the intent from the words of the post (rent, buy, repair, hire, recommend, general; first rule wins; no AI call). `drafts()` writes the comment and the DM. `hasHoles()`.
-- `lib/engine/lead-intent.test.ts`: tests for the above.
-- `components/MessageDrafts.tsx`: two fields (name or business, one sentence about what you do) saved in the phone's localStorage, two drafts with Copy, Send on WhatsApp (number in the post only, message pre-filled), Call, Show profile (all mark the lead Contacted), Reply on X (message pre-filled), or Open the post to comment. Brackets stay visible until the two fields are filled, with a warning.
-- `components/HideButton.tsx`: now the three-dot menu (was a "Not relevant" button). Props `detail`, `initiallyHidden`.
-- `components/LeadCard.tsx`: the category line and the post text link to the detail page ("Open lead"); the menu sits in the header; Reply on X and Copy message left the card.
-- `components/BackLink.tsx`, `components/lead-detail-103.css`.
+## Rules kept
+No contact is looked up or guessed. The budget is never in a public comment. No price or promise of results in any message. No database change (`hidden_leads` and `saved_leads` already exist).
 
-## Notes
-- The comment draft never includes the budget or a phone number. The DM mentions the budget only when the post gave one.
-- `components/ReplyOnX.tsx` is no longer used. I did not delete it (nothing was compiled, so I could not check that nothing else imports it). `.lc-hide` in `contacted-099.css` is also unused.
-- The status picker (Saved page) is not on the detail page.
+## Tests
+`lib/engine/lead-intent.test.ts` (intent rules), `lib/engine/lead-replies.test.ts` (messages and tips, 7 tests, run with Node and pass). The page and components were never compiled by the author of 103b; the Vercel build of the first commit was READY.
 
-NOT run: `tsc --noEmit`, `npm test` (including the new tests), the Vercel build, any phone test.
-Undo: do not merge the pull request, or promote the deployment of the commit before it. No database change.
+## Not used any more
+`drafts()` and `hasHoles()` in `lead-intent.ts` (bracket version, replaced by `lead-replies.ts`), `components/ReplyOnX.tsx`, `.lc-hide` in `contacted-099.css`.
