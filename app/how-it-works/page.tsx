@@ -14,7 +14,7 @@ export default function HowItWorksPage() {
     <SiteShell>
       <PageHero
         title="How LeadNest works"
-        text="From your first sign-up to your first alert, in three steps."
+        text="From sign-up to your first lead, in three steps."
       />
       <section className="container section-tight">
         <ol className="steps">

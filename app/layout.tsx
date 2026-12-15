@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     template: "%s | LeadNest",
   },
   description:
-    "LeadNest finds fresh requests from real people in Port Harcourt and alerts you when one matches your niche.",
+    "LeadNest finds fresh requests from real people in Port Harcourt and shows you the ones that match your niche.",
 };
 
 export const viewport: Viewport = {

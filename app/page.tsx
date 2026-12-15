@@ -14,7 +14,7 @@ const METRICS: { icon: IconName; value: string; label: string }[] = [
   { icon: "phone", value: "Contact in the post", label: "No contact, no lead" },
 ];
 
-const STEP_ICONS: IconName[] = ["user", "search", "bell"];
+const STEP_ICONS: IconName[] = ["user", "search", "inbox"];
 
 export default function Home() {
   return (
@@ -29,7 +29,7 @@ export default function Home() {
             <h1>Reach Port Harcourt buyers while they are still asking</h1>
             <p className="hero-text">
               People post what they need to buy, rent or hire. LeadNest finds those requests every day,
-              keeps the real ones with a contact, and alerts you when one fits your business.
+              keeps the real ones with a contact, and shows you the ones that fit your business.
             </p>
             <AuthCta onNavy secondary={{ href: "/how-it-works", label: "See how it works" }} />
             <ul className="hero-checks">

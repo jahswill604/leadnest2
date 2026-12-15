@@ -2,9 +2,9 @@ import Logo from "./Logo";
 import Icon from "./Icon";
 
 const POINTS = [
-  "Fresh requests from the last 14 days, checked every day",
+  "Fresh requests from the last 28 days",
   "Every lead shows the contact written in the post",
-  "Alerts only for the niche and area you choose",
+  "Only the niches and areas you choose",
 ];
 
 export default function AuthShell({ heading, children }: { heading: string; children: React.ReactNode }) {

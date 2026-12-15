@@ -1,20 +1,90 @@
 import Link from "next/link";
+import { auth } from "@clerk/nextjs/server";
 import Icon from "@/components/Icon";
+import LeadCard from "@/components/LeadCard";
+import StatusPicker from "@/components/StatusPicker";
+import { createServerSupabase } from "@/lib/supabase/server";
+import { LEAD_COLUMNS, STATUSES, STATUS_LABEL, effective, type Lead, type Status } from "@/lib/lead-view";
+import "@/components/lead-feed.css";
+import "@/components/feed-v2.css";
 
 export const metadata = { title: "Saved leads" };
+export const dynamic = "force-dynamic";
 
-// Placeholder. The real saved list (saved, contacted, won, lost) is chunk 21.
-export default function SavedPage() {
+type Row = { status: Status; leads: Lead | Lead[] | null };
+
+// Leads the person saved, with where each one stands. A lead is removed from here when it expires (28 days) or when it is un-saved.
+export default async function SavedPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+  const p = await searchParams;
+  const { userId } = await auth();
+  const supabase = await createServerSupabase();
+
+  const { data, error } = await supabase
+    .from("saved_leads")
+    .select(`status, created_at, leads(${LEAD_COLUMNS})`)
+    .eq("user_id", userId ?? "")
+    .order("created_at", { ascending: false })
+    .limit(500);
+
+  const all = ((data ?? []) as unknown as Row[])
+    .map((r) => ({ status: (STATUSES as readonly string[]).includes(r.status) ? r.status : ("saved" as Status), lead: Array.isArray(r.leads) ? r.leads[0] : r.leads }))
+    .filter((r): r is { status: Status; lead: Lead } => !!r.lead)
+    .map((r) => ({ ...r, lead: { ...r.lead, temperature: effective(r.lead) } }));
+
+  const counts = Object.fromEntries(STATUSES.map((s) => [s, all.filter((r) => r.status === s).length])) as Record<Status, number>;
+  const wanted = STATUSES.find((s) => s === p.status) ?? "";
+  const shown = wanted ? all.filter((r) => r.status === wanted) : all;
+  const options = STATUSES.filter((s) => counts[s] > 0 || s === wanted);
+  const href = (s: string) => (s ? `/dashboard/saved?status=${s}` : "/dashboard/saved");
+
   return (
-    <>
+    <div className="fv">
       <h1 className="app-title">Saved leads</h1>
-      <p className="app-sub">Leads you save, and where each one stands.</p>
-      <div className="empty">
-        <span className="how-ico"><Icon name="check" size={26} /></span>
-        <h2 style={{ fontSize: "1.4rem" }}>Nothing saved yet</h2>
-        <p>When leads arrive, tap Save on the ones you want to follow up. They will be listed here.</p>
-        <Link className="btn btn-outline btn-lg" href="/dashboard">Back to your leads</Link>
-      </div>
-    </>
+      <p className="app-sub">Leads you saved, and where each one stands.</p>
+
+      {error ? (
+        <div className="empty" style={{ marginTop: 20 }}>
+          <h2 style={{ fontSize: "1.4rem" }}>We could not load your saved leads</h2>
+          <p>Please refresh in a moment. If it keeps happening, contact us from the Help page.</p>
+          <Link className="btn btn-outline btn-lg" href="/dashboard/saved">Try again</Link>
+        </div>
+      ) : all.length === 0 ? (
+        <div className="empty" style={{ marginTop: 20 }}>
+          <span className="how-ico"><Icon name="bookmark" size={26} /></span>
+          <h2 style={{ fontSize: "1.4rem" }}>Nothing saved yet</h2>
+          <p>Tap the bookmark on a lead to keep it here, then mark it contacted, won or lost as you follow up.</p>
+          <Link className="btn btn-outline btn-lg" href="/dashboard">Back to your leads</Link>
+        </div>
+      ) : (
+        <>
+          {options.length > 1 || wanted ? (
+            <nav className="fv-row" aria-label="Filter by status" style={{ marginTop: 14 }}>
+              {["", ...options].map((s) => (
+                <Link key={s || "all"} className="fv-chip" href={href(s)} aria-current={wanted === s ? "true" : undefined}>
+                  {s ? STATUS_LABEL[s as Status] : "All"} <small>{s ? counts[s as Status] : all.length}</small>
+                </Link>
+              ))}
+            </nav>
+          ) : null}
+          <div className="fv-count">
+            <span>{shown.length === 1 ? "1 saved lead" : `${shown.length} saved leads`}</span>
+          </div>
+          {shown.length === 0 ? (
+            <div className="empty">
+              <h2 style={{ fontSize: "1.4rem" }}>No leads with this status</h2>
+              <Link className="btn btn-outline btn-lg" href="/dashboard/saved">Show all saved leads</Link>
+            </div>
+          ) : (
+            <div className="lf-list">
+              {shown.map((r) => (
+                <LeadCard key={r.lead.id} lead={r.lead} saved>
+                  <StatusPicker leadId={r.lead.id} status={r.status} />
+                </LeadCard>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
   );
 }

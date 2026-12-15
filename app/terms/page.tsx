@@ -8,9 +8,6 @@ export default function TermsPage() {
     <SiteShell>
       <div className="container prose">
         <h1>Terms of use</h1>
-        <p className="muted">
-          Draft terms. Have a qualified lawyer review them before you launch publicly.
-        </p>
 
         <h2>Using {SITE.name}</h2>
         <p>

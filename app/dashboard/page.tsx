@@ -1,79 +1,26 @@
 import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
 import Icon from "@/components/Icon";
+import LeadCard from "@/components/LeadCard";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { contactActions } from "@/lib/engine/contact-buttons";
+import { LEAD_COLUMNS, ageDays, effective, norm, type Lead } from "@/lib/lead-view";
 import "@/components/lead-feed.css";
+import "@/components/feed-v2.css";
 
 export const metadata = { title: "Dashboard" };
 export const dynamic = "force-dynamic";
 
-type Temp = "hot" | "warm" | "cold";
-
-type Lead = {
-  id: string;
-  source: string;
-  source_url: string;
-  post_text: string;
-  poster: string | null;
-  contact: string;
-  niche: string | null;
-  area: string | null;
-  budget: string | null;
-  urgency: string | null;
-  posted_at: string;
-  score: number;
-  temperature: Temp;
-};
-
-// "Real estate", "real-estate" and "Real_Estate" all become "realestate".
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-
-const ageDays = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+type Params = { q?: string; temp?: string; cat?: string; area?: string; phone?: string; urgent?: string; today?: string };
 
 // Owner rule (2026-12-11, feature 021): a cold lead is shown only if it is a quality lead (score 50 or more).
 const MIN_COLD_SCORE = 50;
 
-function ago(iso: string) {
-  const days = ageDays(iso);
-  if (days <= 0) return "Today";
-  if (days === 1) return "1 day ago";
-  return `${days} days ago`;
-}
+const isUrgent = (l: Lead) => !!l.urgency && l.urgency !== "Not found";
+const hasPhone = (l: Lead) => contactActions(l.contact, l.post_text, l.source_url).some((a) => a.kind === "call" || a.kind === "whatsapp");
 
-// Owner rule (2026-12-11): up to 7 days hot, 8 to 14 days warm, 15 to 28 days cold (still shown if quality).
-// The stored label is only a snapshot, so the label shown always follows the age.
-function effective(l: Lead): Temp {
-  const d = ageDays(l.posted_at);
-  if (d > 14) return "cold";
-  if (d > 7) return "warm";
-  return l.temperature === "hot" ? "hot" : "warm";
-}
-
-// The contact field can hold a phone number and a profile link, joined by " | ".
-function contactParts(contact: string) {
-  return contact
-    .split("|")
-    .map((p) => p.trim())
-    .filter((p) => p && p.toLowerCase() !== "not found");
-}
-
-function ContactButton({ part, first }: { part: string; first: boolean }) {
-  const cls = first ? "lf-act primary" : "lf-act";
-  if (/^https?:\/\//i.test(part)) {
-    const label = part.includes("x.com/") ? "Open profile on X" : "Open profile";
-    return <a className={cls} href={part} target="_blank" rel="noopener noreferrer nofollow">{label}</a>;
-  }
-  const digits = part.replace(/[^\d+]/g, "");
-  return <a className={cls} href={`tel:${digits}`}>Call {part}</a>;
-}
-
-export default async function DashboardPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ temp?: string; cat?: string }>;
-}) {
-  const { temp, cat } = await searchParams;
-  const filter = temp === "hot" || temp === "warm" || temp === "cold" ? temp : "all";
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<Params> }) {
+  const p = await searchParams;
   const { userId } = await auth();
   const supabase = await createServerSupabase();
 
@@ -86,29 +33,28 @@ export default async function DashboardPage({
   const niches: string[] = profile?.niches ?? [];
   const hoods: string[] = profile?.neighborhoods ?? [];
   const hotOnly = profile?.temperature === "hot";
-  // Feature 038: the database holds leads from every city. A user only sees their own city (Port Harcourt for now).
   const city: string = profile?.city || "Port Harcourt";
 
   // Row level security already hides anything 28 days old or older, and stored cold leads that score below 50.
   const { data, error } = await supabase
     .from("leads")
-    .select("id, source, source_url, post_text, poster, contact, niche, area, budget, urgency, posted_at, score, temperature")
+    .select(LEAD_COLUMNS)
     .eq("city", city)
     .order("posted_at", { ascending: false })
     .limit(1000);
+
+  // Which of these leads this person has already saved (so the bookmark shows filled).
+  const { data: savedRows } = await supabase.from("saved_leads").select("lead_id").eq("user_id", userId ?? "");
+  const savedIds = new Set((savedRows ?? []).map((r: { lead_id: string }) => r.lead_id));
 
   const wanted = new Set(niches.map(norm));
   const wantedHoods = hoods.map(norm);
 
   const base = ((data ?? []) as Lead[])
     .map((l) => ({ ...l, temperature: effective(l) }))
-    // Cold leads (15 to 28 days old) are shown only when they are quality leads.
     .filter((l) => l.temperature !== "cold" || l.score >= MIN_COLD_SCORE)
-    // Only the user's own niches. A real estate user never sees other niches.
     .filter((l) => l.niche && wanted.has(norm(l.niche)))
-    // Hot only users see hot leads only (no warm, no cold).
     .filter((l) => (hotOnly ? l.temperature === "hot" : true))
-    // Chosen neighborhoods: keep leads in those areas, or leads for the whole city.
     .filter((l) => {
       if (wantedHoods.length === 0) return true;
       const a = norm(l.area ?? "");
@@ -116,105 +62,152 @@ export default async function DashboardPage({
       return wantedHoods.some((h) => a.includes(h));
     });
 
-  // Feature 045: counts per category. The chosen category must be one of the user's own niches.
-  const chosen = niches.find((n) => norm(n) === norm(cat ?? "")) ?? null;
-  const inCat = (l: Lead) => !chosen || norm(l.niche ?? "") === norm(chosen);
-  const inTemp = (l: Lead) => filter === "all" || l.temperature === filter;
+  const q = (typeof p.q === "string" ? p.q : "").trim().slice(0, 60);
+  const temp = p.temp === "hot" || p.temp === "warm" || p.temp === "cold" ? p.temp : "";
+  const cat = niches.find((n) => norm(n) === norm(p.cat ?? "")) ?? "";
+  const areas = [...new Set(base.map((l) => l.area).filter((a): a is string => !!a))].sort();
+  const area = areas.find((a) => a === p.area) ?? "";
+  const phone = p.phone === "1" ? "1" : "";
+  const urgent = p.urgent === "1" ? "1" : "";
+  const today = p.today === "1" ? "1" : "";
+  const current: Params = { q, temp, cat, area, phone, urgent, today };
 
-  const leads = base.filter(inCat).filter(inTemp);
-
-  const tempCount = (t: Temp | "all") => base.filter(inCat).filter((l) => t === "all" || l.temperature === t).length;
-  const href = (t: string, c: string | null) => {
-    const q = new URLSearchParams();
-    if (t !== "all") q.set("temp", t);
-    if (c) q.set("cat", c);
-    const s = q.toString();
-    return s ? `/dashboard?${s}` : "/dashboard";
+  const href = (change: Params) => {
+    const s = new URLSearchParams();
+    Object.entries({ ...current, ...change }).forEach(([k, v]) => v && s.set(k, v));
+    const str = s.toString();
+    return str ? `/dashboard?${str}` : "/dashboard";
   };
 
-  const chips: { key: string; label: string }[] = [
-    { key: "all", label: "All" },
-    { key: "hot", label: "Hot" },
-    ...(hotOnly ? [] : [{ key: "warm", label: "Warm" }, { key: "cold", label: "Cold" }]),
-  ];
+  // `skip` leaves one filter out, so each button can show how many leads it would give.
+  const match = (l: Lead, skip?: keyof Params) =>
+    (!q || `${l.post_text} ${l.area ?? ""} ${l.niche ?? ""}`.toLowerCase().includes(q.toLowerCase())) &&
+    (skip === "temp" || !temp || l.temperature === temp) &&
+    (skip === "cat" || !cat || norm(l.niche ?? "") === norm(cat)) &&
+    (!area || l.area === area) &&
+    (!phone || hasPhone(l)) &&
+    (!urgent || isUrgent(l)) &&
+    (!today || ageDays(l.posted_at) <= 0);
 
-  const tiles = [
-    { key: "", label: "All categories", count: base.filter(inTemp).length },
-    ...niches.map((n) => ({ key: n, label: n, count: base.filter(inTemp).filter((l) => norm(l.niche ?? "") === norm(n)).length })),
-  ];
+  const leads = base.filter((l) => match(l));
+  const filtered = Object.values(current).some(Boolean);
+
+  // Only show a filter when it can change what the person sees: an option with no leads is hidden,
+  // unless it is the one already selected (so it can always be cleared).
+  const stats = [
+    { label: "Last 24 hours", n: base.filter((l) => ageDays(l.posted_at) <= 0).length, on: today, to: href({ today: today ? "" : "1" }) },
+    { label: "Urgent", n: base.filter(isUrgent).length, on: urgent, to: href({ urgent: urgent ? "" : "1" }) },
+    { label: "With phone", n: base.filter(hasPhone).length, on: phone, to: href({ phone: phone ? "" : "1" }) },
+  ].filter((s) => s.n > 0 || s.on);
+
+  const tempCount = (t: string) => base.filter((l) => match(l, "temp") && (!t || l.temperature === t)).length;
+  const tempOpts = ["", "hot", ...(hotOnly ? [] : ["warm", "cold"])].filter((t) => t === "" || tempCount(t) > 0 || temp === t);
+  const showTemps = tempOpts.length > 2 || temp !== "";
+
+  const catCount = (n: string) => base.filter((l) => match(l, "cat") && norm(l.niche ?? "") === norm(n)).length;
+  const catOpts = niches.filter((n) => catCount(n) > 0 || cat === n);
+  const showCats = catOpts.length > 1 || cat !== "";
+
+  const noLeadsAtAll = !error && base.length === 0;
 
   return (
-    <>
-      <h1 className="app-title">Your lead feed</h1>
-      <p className="app-sub">
-        {city} requests that match your niche{niches.length ? `: ${niches.join(", ")}` : ""}.
-      </p>
+    <div className="fv">
+      <header className="fv-hero">
+        <p className="fv-city">{city}</p>
+        <h1>
+          {error ? "Your leads" : noLeadsAtAll ? "Your lead feed" : base.length === 1 ? "1 lead for you" : `${base.length} leads for you`}
+        </h1>
+        {stats.length > 0 && (
+          <div className="fv-stats">
+            {stats.map((s) => (
+              <Link key={s.label} href={s.to} className="fv-stat" aria-current={s.on ? "true" : undefined}>
+                <strong>{s.n}</strong>
+                <span>{s.label}</span>
+              </Link>
+            ))}
+          </div>
+        )}
+      </header>
 
-      {niches.length > 0 && (
-        <nav className="lf-cats" aria-label="Leads by category">
-          {tiles.map((t) => (
-            <Link
-              key={t.key || "all"}
-              className={`lf-cat${t.count === 0 ? " is-zero" : ""}`}
-              href={href(filter, t.key || null)}
-              aria-current={(chosen ?? "") === t.key ? "true" : undefined}
-            >
-              <span className="lf-cat-n">{t.count}</span>
-              <span className="lf-cat-l">{t.label}</span>
-            </Link>
-          ))}
-        </nav>
+      {!error && base.length > 0 && (
+        <>
+          <form className="fv-search" action="/dashboard" role="search">
+            {Object.entries(current).map(([k, v]) => (k !== "q" && v ? <input key={k} type="hidden" name={k} value={v} /> : null))}
+            <input type="search" name="q" defaultValue={q} placeholder="Search words or area" aria-label="Search leads" />
+            <button type="submit">Search</button>
+          </form>
+
+          {showTemps && (
+            <nav className="fv-seg" aria-label="Filter by freshness">
+              {tempOpts.map((t) => (
+                <Link key={t || "all"} href={href({ temp: t })} aria-current={temp === t ? "true" : undefined}>
+                  {t ? t[0].toUpperCase() + t.slice(1) : "All"} <small>{tempCount(t)}</small>
+                </Link>
+              ))}
+            </nav>
+          )}
+
+          {showCats && (
+            <nav className="fv-row" aria-label="Filter by category">
+              {["", ...catOpts].map((n) => (
+                <Link key={n || "all"} className="fv-chip" href={href({ cat: n })} aria-current={cat === n ? "true" : undefined}>
+                  {n || "All categories"} <small>{n ? catCount(n) : base.filter((l) => match(l, "cat")).length}</small>
+                </Link>
+              ))}
+            </nav>
+          )}
+
+          {areas.length > 1 && (
+            <nav className="fv-row" aria-label="Filter by area">
+              {["", ...areas].map((a) => (
+                <Link key={a || "all"} className="fv-chip" href={href({ area: a })} aria-current={area === a ? "true" : undefined}>
+                  {a || "All areas"}
+                </Link>
+              ))}
+            </nav>
+          )}
+        </>
       )}
 
-      <div className="lf-bar" role="navigation" aria-label="Filter leads by freshness">
-        {chips.map((c) => (
-          <Link key={c.key} className="lf-chip" href={href(c.key, chosen)} aria-current={filter === c.key ? "true" : undefined}>
-            {c.label}
-            <span className="lf-count">{tempCount(c.key as Temp | "all")}</span>
-          </Link>
-        ))}
-      </div>
+      {!error && base.length > 0 && (
+        <div className="fv-count">
+          <span>{leads.length === 1 ? "1 lead shown" : `${leads.length} leads shown`}, newest first</span>
+          {filtered && <Link href="/dashboard">Clear filters</Link>}
+        </div>
+      )}
 
       {error ? (
         <div className="empty">
-          <h2 style={{ fontSize: "1.4rem" }}>We could not load leads</h2>
-          <p>Please refresh in a moment. If it keeps happening, contact support.</p>
+          <h2 style={{ fontSize: "1.4rem" }}>We could not load your leads</h2>
+          <p>Please refresh in a moment. If it keeps happening, contact us from the Help page.</p>
+          <Link className="btn btn-outline btn-lg" href="/dashboard">Try again</Link>
+        </div>
+      ) : noLeadsAtAll ? (
+        <div className="empty">
+          <span className="how-ico"><Icon name="inbox" size={26} /></span>
+          <h2 style={{ fontSize: "1.4rem" }}>No leads yet</h2>
+          <p>
+            {niches.length > 0
+              ? `Requests that match ${niches.length === 1 ? "your niche" : "your niches"} in ${city} will appear here as soon as we find them. Check back soon.`
+              : "Choose your niches and we will show matching requests here."}
+          </p>
+          <Link className="btn btn-outline btn-lg" href="/dashboard/settings">Review your preferences</Link>
         </div>
       ) : leads.length === 0 ? (
         <div className="empty">
           <span className="how-ico"><Icon name="inbox" size={26} /></span>
-          <h2 style={{ fontSize: "1.4rem" }}>No matching leads right now</h2>
-          <p>New matches for your niche appear here after each daily scan.</p>
-          <Link className="btn btn-outline btn-lg" href="/dashboard/settings">See your settings</Link>
+          <h2 style={{ fontSize: "1.4rem" }}>No leads match these filters</h2>
+          <p>Try removing a filter to see more.</p>
+          <Link className="btn btn-outline btn-lg" href="/dashboard">Clear filters</Link>
         </div>
       ) : (
         <div className="lf-list">
-          {leads.map((l) => {
-            const parts = contactParts(l.contact);
-            return (
-              <article key={l.id} className="lf-card">
-                <div className="lf-top">
-                  <span className={`lf-badge ${l.temperature}`}>{l.temperature}</span>
-                  {l.niche ? <span className="lf-tag">{l.niche}</span> : null}
-                  <span className="lf-age">{ago(l.posted_at)}</span>
-                </div>
-                <p className="lf-text">{l.post_text}</p>
-                <div className="lf-meta">
-                  {l.area ? <span>Area: {l.area}</span> : null}
-                  {l.budget && l.budget !== "Not found" ? <span>Budget: {l.budget}</span> : null}
-                  {l.urgency && l.urgency !== "Not found" ? <span>Urgent</span> : null}
-                  {l.poster ? <span>Posted by {l.poster}</span> : null}
-                </div>
-                <div className="lf-actions">
-                  {parts.map((p, i) => <ContactButton key={p} part={p} first={i === 0} />)}
-                  <a className="lf-act" href={l.source_url} target="_blank" rel="noopener noreferrer nofollow">View original post</a>
-                </div>
-              </article>
-            );
-          })}
+          {leads.map((l) => (
+            <LeadCard key={l.id} lead={l} saved={savedIds.has(l.id)} />
+          ))}
         </div>
       )}
-      <p className="lf-note">Leads 15 to 28 days old are marked cold. Good ones stay visible, and every lead is deleted once it is 28 days old.</p>
-    </>
+      {!error && base.length > 0 && <p className="lf-note">Leads are removed once they are 28 days old.</p>}
+    </div>
   );
 }

@@ -17,7 +17,7 @@ export default function AboutPage() {
             Someone posts that they need a flat, a car or a service. By the time you see it, three other sellers have already called.
           </p>
           <p style={{ marginTop: 14 }}>
-            {SITE.name} watches public requests in {SITE.city} every day, keeps only fresh ones that show a real contact, and tells you when one matches your niche.
+            {SITE.name} watches public requests in {SITE.city} every day, keeps only fresh ones that show a real contact, and shows you the ones that match your niche.
           </p>
           <h2 style={{ fontSize: "1.5rem", margin: "32px 0 8px" }}>What we do not do</h2>
           <p>
