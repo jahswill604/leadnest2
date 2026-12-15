@@ -22,6 +22,7 @@ export const metadata = { title: 'Engine', robots: { index: false, follow: false
 
 // Feature 085 (owner: clean up the admin page). One button, the live activity and the leads. Credits and reset are in Settings.
 // Feature 084d2: the Firecrawl agent card (status, cap 100/200/300, Run agent) sits under the main button.
+// Feature 104: page heading and four summary tiles (leads stored, waiting for you, web search today, Market Square and X today).
 export default async function AdminPage() {
   await requireAdmin();
   const db = createAdminSupabase();
@@ -43,20 +44,41 @@ export default async function AdminPage() {
 
   return (
     <main className="container adm">
-      <h1>Engine</h1>
+      <div className="adm-pagehead">
+        <h1>Engine</h1>
+        <p className="adm-sub">Find leads, watch the search, and see what is stored.</p>
+      </div>
+
+      <section className="adm-tiles" aria-label="Summary">
+        <div className="adm-tile">
+          <span>Leads stored</span>
+          <b>{leads.count ?? 0}</b>
+        </div>
+        <Link className="adm-tile adm-tile-link" href="/admin/unclear">
+          <span>Waiting for you</span>
+          <b>{unclear.count ?? 0}</b>
+          <small>Review unclear leads</small>
+        </Link>
+        <div className="adm-tile">
+          <span>Web search today</span>
+          <b>{search.spentToday}</b>
+          <small>of {cap}</small>
+        </div>
+        {budget ? (
+          <div className="adm-tile">
+            <span>Market Square and X today</span>
+            <b>{budget.spent.websites + budget.spent.social}</b>
+            <small>of {budget.allowance}</small>
+          </div>
+        ) : null}
+      </section>
+
       <ControlPanel paused={state.paused} active={research.research_active} stalled={stalled} auto={research.auto_mode} />
 
       <AgentPanel
         working={agent.phase === 'working'} round={agent.round} cap={agent.cap} startedAt={agent.startedAt} finishedAt={agent.finishedAt}
         saved={agent.saved} unclear={agent.unclear} credits={agent.credits} note={agent.note}
       />
-
-      <div className="adm-card">
-        <p><strong>{leads.count ?? 0}</strong> leads stored. <Link href="/admin/unclear"><strong>{unclear.count ?? 0}</strong> waiting for you</Link>.</p>
-        <p className="adm-muted">
-          Credits today: {budget ? `Market Square and X ${budget.spent.websites + budget.spent.social} of ${budget.allowance}. ` : ''}Web search {search.spentToday} of {cap}.
-        </p>
-      </div>
 
       <LiveLog active={research.research_active} paused={state.paused} />
 
