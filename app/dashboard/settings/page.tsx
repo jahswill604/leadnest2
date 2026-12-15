@@ -5,7 +5,7 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { isAdminId } from "@/lib/admin";
 import { startProPayment } from "./pay-actions";
 import { paystackConfigured, paystackTestMode } from "@/lib/paystack";
-import { effectivePlan, PRO_DAYS, PRO_PRICE_NAIRA } from "@/lib/plans";
+import { effectivePlan, isTrialPlan, proEnded, PRO_DAYS, PRO_PRICE_NAIRA, TRIAL_DAYS } from "@/lib/plans";
 import DeleteAccount from "@/components/DeleteAccount";
 import "@/components/settings-101.css";
 import { SITE } from "@/lib/site";
@@ -23,13 +23,15 @@ const STRENGTH: Record<string, string> = {
 // Feature 101: new order (Handoff 97 section 6): Account, Lead preferences, Plan, Support and legal, Sign out, Delete account last.
 // Delete account is hidden for the owner account (the server also refuses it).
 // Feature 105: Pro can be paid for with Paystack (30 days). Only the webhook switches the plan, never this page.
+// Feature 108b: the Plan card says when the 14-day trial ends, and what to do once it has ended.
+// A payment made during the trial adds the paid days AFTER the trial end (the webhook starts from the current end date).
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ pay?: string }> }) {
   const { pay } = await searchParams;
   const { userId } = await auth();
   const supabase = await createServerSupabase();
   const { data: p } = await supabase
     .from("profiles")
-    .select("niches,neighborhoods,temperature,window_days,plan,plan_expires_at")
+    .select("niches,neighborhoods,temperature,window_days,plan,plan_expires_at,trial_ends_at")
     .maybeSingle();
 
   let email = "";
@@ -46,7 +48,25 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const canPay = !admin && !!p && paystackConfigured();
   const testMode = paystackTestMode();
 
-  const planLabel = admin ? "Pro (owner)" : isPro ? (proUntilText ? `Pro until ${proUntilText}` : "Pro") : "Free (1 niche)";
+  // Trial: the plan end date is still the trial end date (nothing paid yet). Ended: Pro ran out (trial or paid).
+  const trialFlag = isTrialPlan(p?.trial_ends_at, p?.plan_expires_at);
+  const onTrial = !admin && isPro && trialFlag;
+  const ended = !admin && !isPro && proEnded(p?.plan, p?.plan_expires_at);
+  const endedTrial = ended && trialFlag;
+
+  const planLabel = admin
+    ? "Pro (owner)"
+    : isPro
+      ? onTrial && proUntilText
+        ? `Free trial until ${proUntilText}`
+        : proUntilText
+          ? `Pro until ${proUntilText}`
+          : "Pro"
+      : ended
+        ? endedTrial
+          ? "Trial ended"
+          : "Pro ended"
+        : "Free (1 niche)";
 
   const rows: [string, string][] = p
     ? [
@@ -116,27 +136,62 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         {isPro ? (
           <>
             <p style={{ margin: "0 0 16px" }}>
-              <strong>{admin ? "Pro (owner account)" : proUntilText ? `Pro until ${proUntilText}` : "Pro"}</strong>
+              <strong>
+                {admin
+                  ? "Pro (owner account)"
+                  : onTrial && proUntilText
+                    ? `Free trial until ${proUntilText}`
+                    : proUntilText
+                      ? `Pro until ${proUntilText}`
+                      : "Pro"}
+              </strong>
               <br />
-              You can follow more than one niche.
+              {onTrial
+                ? `You have Pro for ${TRIAL_DAYS} days with up to 3 niches. No card needed.`
+                : "You can follow more than one niche."}
             </p>
             {canPay && proUntil ? (
-              <form action={startProPayment}>
-                <button type="submit" className="btn btn-lg">Add {PRO_DAYS} more days (₦{PRO_PRICE_NAIRA.toLocaleString("en-NG")})</button>
-              </form>
+              <>
+                {testMode ? (
+                  <p className="muted" style={{ margin: "0 0 12px" }}>Test mode: no real money is taken.</p>
+                ) : null}
+                {onTrial ? (
+                  <p className="muted" style={{ margin: "0 0 12px" }}>
+                    Pay now and your {PRO_DAYS} paid days start when the trial ends.
+                  </p>
+                ) : null}
+                <form action={startProPayment}>
+                  <button type="submit" className="btn btn-lg">
+                    {onTrial
+                      ? `Pay for Pro (₦${PRO_PRICE_NAIRA.toLocaleString("en-NG")})`
+                      : `Add ${PRO_DAYS} more days (₦${PRO_PRICE_NAIRA.toLocaleString("en-NG")})`}
+                  </button>
+                </form>
+              </>
             ) : null}
           </>
         ) : (
           <>
-            <p style={{ margin: "0 0 6px" }}><strong>Free</strong></p>
-            <ul className="plain-list" style={{ margin: "0 0 16px" }}>
-              <li>1 niche of your choice, and your areas</li>
-              <li>Daily fresh leads for {SITE.city}</li>
-              <li>Save leads and track each one</li>
-            </ul>
+            {ended ? (
+              <>
+                <p style={{ margin: "0 0 6px" }}>
+                  <strong>{endedTrial ? `Your ${TRIAL_DAYS}-day trial has ended` : "Your Pro time has ended"}</strong>
+                </p>
+                <p style={{ margin: "0 0 16px" }}>Pay for Pro to get new leads again. Your saved leads stay open.</p>
+              </>
+            ) : (
+              <>
+                <p style={{ margin: "0 0 6px" }}><strong>Free</strong></p>
+                <ul className="plain-list" style={{ margin: "0 0 16px" }}>
+                  <li>1 niche of your choice, and your areas</li>
+                  <li>Daily fresh leads for {SITE.city}</li>
+                  <li>Save leads and track each one</li>
+                </ul>
+              </>
+            )}
             <p style={{ margin: "0 0 6px" }}><strong>Pro: ₦{PRO_PRICE_NAIRA.toLocaleString("en-NG")} for {PRO_DAYS} days</strong></p>
             <ul className="plain-list" style={{ margin: "0 0 16px" }}>
-              <li>More than one niche</li>
+              <li>More than one niche (up to 3)</li>
             </ul>
             {canPay ? (
               <>
