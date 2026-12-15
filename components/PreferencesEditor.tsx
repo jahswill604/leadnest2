@@ -6,7 +6,10 @@ import { useRouter } from "next/navigation";
 import Icon from "./Icon";
 import "./onboarding-fields.css";
 import "./settings-101.css";
-import { NICHES, AREAS, SITE } from "@/lib/site";
+import "./onboarding-flow.css";
+import "./onboarding-location.css";
+import { AREAS, SITE } from "@/lib/site";
+import type { NicheOption } from "@/lib/niche-options";
 import { savePreferences } from "@/app/dashboard/settings/preferences-actions";
 import type { PreferencesInput, Temperature } from "@/lib/niche-settings";
 
@@ -22,7 +25,19 @@ const TEMPERATURES: { value: Temperature; title: string; text: string }[] = [
   { value: "hot", title: "Hot only", text: "Only the strongest and freshest requests, so you see fewer leads." },
 ];
 
-export default function PreferencesEditor({ initial, maxNiches }: { initial: PreferencesInput; maxNiches: number }) {
+export default function PreferencesEditor({
+  initial,
+  maxNiches,
+  options,
+  places,
+  city: savedCity,
+}: {
+  initial: PreferencesInput;
+  maxNiches: number;
+  options: NicheOption[];
+  places: { state: string; city: string }[];
+  city: string;
+}) {
   const router = useRouter();
   const single = maxNiches === 1;
   const unlimited = maxNiches >= 99;
@@ -34,6 +49,7 @@ export default function PreferencesEditor({ initial, maxNiches }: { initial: Pre
   const [areasOpen, setAreasOpen] = useState(initial.areas.length > 0);
   const [temperature, setTemperature] = useState<Temperature>(initial.temperature);
   const [error, setError] = useState("");
+  const [city, setCity] = useState(savedCity);
   const [saving, setSaving] = useState(false);
 
   const toggle = (name: string) => {
@@ -77,7 +93,7 @@ export default function PreferencesEditor({ initial, maxNiches }: { initial: Pre
     setSaving(true);
     setError("");
     try {
-      const result = await savePreferences({ niches, areas, temperature });
+      const result = await savePreferences({ niches, areas, temperature }, city === savedCity ? undefined : city);
       if (!result.ok) {
         setError(result.error);
         setSaving(false);
@@ -103,7 +119,7 @@ export default function PreferencesEditor({ initial, maxNiches }: { initial: Pre
               : `Pick up to ${maxNiches}. You will only see leads that match.`}
         </p>
         <div className="pick-grid" role="group" aria-labelledby="q-niche">
-          {NICHES.map((n) => {
+          {options.map((n) => {
             const on = niches.includes(n.name);
             return (
               <button type="button" key={n.name} className={`pick${on ? " pick-on" : ""}`} aria-pressed={on} onClick={() => toggle(n.name)}>
@@ -129,17 +145,26 @@ export default function PreferencesEditor({ initial, maxNiches }: { initial: Pre
 
       <section aria-labelledby="q-city" style={{ marginTop: 36 }}>
         <h2 id="q-city" className="wizard-q2">Where do you want leads from?</h2>
-        <div className="choice-list">
-          <div className="choice choice-on choice-fixed">
-            <span className="radio" aria-hidden="true" />
-            <span>
-              <strong>{SITE.city}, Nigeria</strong>
-              <span className="choice-text">Every lead is checked to be in this city. More cities will follow.</span>
-            </span>
+        {places.length > 1 ? (
+          <select className="flow-input flow-select" aria-labelledby="q-city" value={city} onChange={(e) => setCity(e.target.value)}>
+            {places.map((x) => (
+              <option key={`${x.state}-${x.city}`} value={x.city}>{x.city}, {x.state}</option>
+            ))}
+          </select>
+        ) : (
+          <div className="choice-list">
+            <div className="choice choice-on choice-fixed">
+              <span className="radio" aria-hidden="true" />
+              <span>
+                <strong>{city}, Nigeria</strong>
+                <span className="choice-text">Every lead is checked to be in this city. More cities will follow.</span>
+              </span>
+            </div>
           </div>
-        </div>
+        )}
       </section>
 
+      {city !== SITE.city ? null : (
       <details className="fold" open={areasOpen} onToggle={(e) => setAreasOpen(e.currentTarget.open)}>
         <summary>
           <span>
@@ -165,6 +190,7 @@ export default function PreferencesEditor({ initial, maxNiches }: { initial: Pre
           </div>
         </div>
       </details>
+      )}
 
       <section aria-labelledby="q-temp" style={{ marginTop: 36 }}>
         <h2 id="q-temp" className="wizard-q2">How strong should your leads be?</h2>

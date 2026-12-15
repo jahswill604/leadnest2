@@ -3,7 +3,10 @@ import { auth } from "@clerk/nextjs/server";
 import PreferencesEditor from "@/components/PreferencesEditor";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { isAdminId } from "@/lib/admin";
-import { NICHES, AREAS } from "@/lib/site";
+import { AREAS } from "@/lib/site";
+import { getNicheOptions } from "@/lib/niche-catalog";
+import { getOwnerView } from "@/lib/owner-view";
+import { feedCity } from "@/lib/feed-scope";
 import { preferenceNicheLimit } from "@/lib/niche-settings";
 import { screenNicheLimit } from "@/lib/plans";
 
@@ -18,7 +21,7 @@ export default async function PreferencesPage() {
   const supabase = await createServerSupabase();
   const { data: p, error } = await supabase
     .from("profiles")
-    .select("niches, neighborhoods, temperature, plan, plan_expires_at")
+    .select("niches, neighborhoods, temperature, plan, plan_expires_at, city, business_state, business_city")
     .eq("user_id", userId ?? "")
     .maybeSingle();
 
@@ -34,11 +37,19 @@ export default async function PreferencesPage() {
     );
   }
 
-  const known = NICHES.map((n) => n.name);
+  const view = await getOwnerView(userId);
+  const options = await getNicheOptions(view.allNiches);
+  const known = options.map((n) => n.name);
+  const openRes = await supabase.from("open_locations").select("state, city").order("city");
+  const places = (openRes.data ?? []) as { state: string; city: string }[];
+  const city = feedCity(p.business_city, p.city, places.map((x) => x.city));
   const maxNiches = screenNicheLimit(preferenceNicheLimit(p.plan, p.plan_expires_at, isAdminId(userId)));
   return (
     <PreferencesEditor
       maxNiches={maxNiches}
+      options={options}
+      places={places}
+      city={city}
       initial={{
         niches: ((p.niches ?? []) as string[]).filter((n) => known.includes(n)).slice(0, maxNiches),
         areas: ((p.neighborhoods ?? []) as string[]).filter((a) => AREAS.includes(a)),

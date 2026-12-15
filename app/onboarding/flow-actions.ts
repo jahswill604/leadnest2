@@ -4,7 +4,9 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { isAdminId } from "@/lib/admin";
-import { NICHES, SITE } from "@/lib/site";
+import { SITE } from "@/lib/site";
+import { getNicheOptions } from "@/lib/niche-catalog";
+import { getOwnerView } from "@/lib/owner-view";
 import { effectivePlan, nicheLimit } from "@/lib/plans";
 import { checkAbout, checkText, type AboutInput, type AboutField } from "@/lib/onboarding-fields";
 import { DEFAULT_OPEN, checkLocation, groupOpen, type OpenLocation } from "@/lib/locations";
@@ -214,7 +216,8 @@ export async function saveNiches(input: { niches?: unknown }): Promise<StepResul
   if (!userId) return { ok: false, error: "Your session has ended. Please sign in again." };
 
   // Never trust the browser: keep only known niche names, once each.
-  const known = NICHES.map((n) => n.name);
+  const view = await getOwnerView(userId);
+  const known = (await getNicheOptions(view.allNiches)).map((n) => n.name);
   const picked = Array.isArray(input?.niches) ? (input.niches as unknown[]) : [];
   const niches = Array.from(new Set(picked.filter((n): n is string => typeof n === "string" && known.includes(n))));
   if (niches.length === 0) return { ok: false, error: "Pick at least one niche to continue." };

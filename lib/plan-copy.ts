@@ -2,9 +2,8 @@ import { PRO_NICHE_LIMIT } from "./plans";
 
 // Feature 110c: the words for the three plans, typed ONCE and used by the Pricing page, the onboarding plan step and Settings.
 // Prices and days come from lib/plans.ts, so a price is never typed twice.
-// BUSINESS_OPEN is false until Business can be paid for (feature 110d). While it is false the Business card says "Opens soon"
-// and has no pay button. Flip it to true in 110d, together with the Paystack changes.
-export const BUSINESS_OPEN = false;
+// BUSINESS_OPEN: Business can be paid for (feature 113, 110d). Set it to false to show "Opens soon" and hide the pay buttons.
+export const BUSINESS_OPEN = true;
 
 export const PLAN_POINTS = {
   free: (city: string) => [

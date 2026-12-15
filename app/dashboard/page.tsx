@@ -8,6 +8,9 @@ import { contactActions } from "@/lib/engine/contact-buttons";
 import { LEAD_COLUMNS, PAGE_SIZE, ageDays, effective, norm, type Lead } from "@/lib/lead-view";
 import { PRO_DAYS, PRO_PRICE_NAIRA, TRIAL_DAYS, isTrialPlan, proEnded } from "@/lib/plans";
 import { trialDaysLeft } from "@/lib/onboarding-gate";
+import { feedCity, feedNiches } from "@/lib/feed-scope";
+import { getOwnerView } from "@/lib/owner-view";
+import { readCatalog } from "@/lib/niche-catalog";
 import "@/components/lead-feed.css";
 import "@/components/feed-v2.css";
 import "@/components/polish-097.css";
@@ -16,7 +19,7 @@ import "@/components/dash-098.css";
 export const metadata = { title: "Dashboard" };
 export const dynamic = "force-dynamic";
 
-type Params = { temp?: string; cat?: string; area?: string; phone?: string; urgent?: string; today?: string };
+type Params = { temp?: string; cat?: string; area?: string; phone?: string; urgent?: string; today?: string; city?: string };
 
 // Owner rule (2026-12-11, feature 021): a cold lead is shown only if it is a quality lead (score 50 or more).
 const MIN_COLD_SCORE = 50;
@@ -33,7 +36,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("niches, neighborhoods, temperature, city, plan, plan_expires_at, trial_ends_at")
+    .select("niches, neighborhoods, temperature, city, business_city, plan, plan_expires_at, trial_ends_at")
     .eq("user_id", userId ?? "")
     .maybeSingle();
 
@@ -60,20 +63,26 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     );
   }
 
-  const niches: string[] = profile?.niches ?? [];
+  // Feature 113: what the owner listed decides what people see. The two owner switches only ever apply to the owner's login.
+  const [view, catalog, openRes] = await Promise.all([
+    getOwnerView(userId),
+    readCatalog(),
+    supabase.from("open_locations").select("city"),
+  ]);
+  const listedCities = ((openRes.data ?? []) as { city: string }[]).map((r) => r.city);
+  const picked: string[] = profile?.niches ?? [];
+  const shownNiches = feedNiches(picked, catalog, view.allNiches);
   const hoods: string[] = profile?.neighborhoods ?? [];
   const hotOnly = profile?.temperature === "hot";
-  const city: string = profile?.city || "Port Harcourt";
+  const city = feedCity(profile?.business_city, profile?.city, listedCities);
+  const place = view.allPlaces ? "all cities" : city;
   // Feature 109d: days left on a running free trial (null for paid Pro, the owner and everyone else), for the "no leads yet" screen.
   const daysLeft = trialDaysLeft(profile?.plan, profile?.trial_ends_at, profile?.plan_expires_at);
 
   // Row level security already hides anything 28 days old or older, and stored cold leads that score below 50.
-  const { data, error } = await supabase
-    .from("leads")
-    .select(LEAD_COLUMNS)
-    .eq("city", city)
-    .order("posted_at", { ascending: false })
-    .limit(1000);
+  let leadQuery = supabase.from("leads").select(`${LEAD_COLUMNS}, city`);
+  if (!view.allPlaces) leadQuery = leadQuery.eq("city", city);
+  const { data, error } = await leadQuery.order("posted_at", { ascending: false }).limit(1000);
 
   // Which of these leads this person has already saved or contacted (so the bookmark shows filled and contacted cards dim).
   const { data: savedRows } = await supabase.from("saved_leads").select("lead_id, status").eq("user_id", userId ?? "");
@@ -85,30 +94,37 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const { data: hiddenRows } = await supabase.from("hidden_leads").select("lead_id").eq("user_id", userId ?? "");
   const hiddenIds = new Set(((hiddenRows ?? []) as { lead_id: string }[]).map((r) => r.lead_id));
 
-  const wanted = new Set(niches.map(norm));
+  const wanted = shownNiches ? new Set(shownNiches.map(norm)) : null;
   const wantedHoods = hoods.map(norm);
 
-  const base = ((data ?? []) as Lead[])
+  type CityLead = Lead & { city: string | null };
+  const rows = ((data ?? []) as unknown as CityLead[]);
+  const base = rows
     .map((l) => ({ ...l, temperature: effective(l) }))
     .filter((l) => !hiddenIds.has(l.id))
     .filter((l) => l.temperature !== "cold" || l.score >= MIN_COLD_SCORE)
-    .filter((l) => l.niche && wanted.has(norm(l.niche)))
+    .filter((l) => !!l.niche && (!wanted || wanted.has(norm(l.niche))))
     .filter((l) => (hotOnly ? l.temperature === "hot" : true))
     .filter((l) => {
-      if (wantedHoods.length === 0) return true;
+      // Neighborhoods are Port Harcourt names, so they only narrow Port Harcourt leads.
+      if (wantedHoods.length === 0 || norm(l.city ?? "") !== norm("Port Harcourt")) return true;
       const a = norm(l.area ?? "");
       if (!a || a === norm(city)) return true;
       return wantedHoods.some((h) => a.includes(h));
     });
 
   const temp = p.temp === "hot" || p.temp === "warm" || p.temp === "cold" ? p.temp : "";
+  // With "see every niche" on, the category filter offers every niche that has a lead.
+  const niches: string[] = shownNiches ?? [...new Set(base.map((l) => l.niche as string))].sort();
+  const cityOpts = view.allPlaces ? [...new Set(base.map((l) => l.city).filter((c): c is string => !!c))].sort() : [];
+  const town = cityOpts.find((c) => c === p.city) ?? "";
   const cat = niches.find((n) => norm(n) === norm(p.cat ?? "")) ?? "";
   const areas = [...new Set(base.map((l) => l.area).filter((a): a is string => !!a))].sort();
   const area = areas.find((a) => a === p.area) ?? "";
   const phone = p.phone === "1" ? "1" : "";
   const urgent = p.urgent === "1" ? "1" : "";
   const today = p.today === "1" ? "1" : "";
-  const current: Params = { temp, cat, area, phone, urgent, today };
+  const current: Params = { temp, cat, area, phone, urgent, today, city: town };
 
   const href = (change: Params) => {
     const s = new URLSearchParams();
@@ -122,6 +138,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     (skip === "temp" || !temp || l.temperature === temp) &&
     (skip === "cat" || !cat || norm(l.niche ?? "") === norm(cat)) &&
     (!area || l.area === area) &&
+    (skip === "city" || !town || (l as CityLead).city === town) &&
     (!phone || hasPhone(l)) &&
     (!urgent || isUrgent(l)) &&
     (!today || ageDays(l.posted_at) <= 0);
@@ -148,7 +165,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const noLeadsAtAll = !error && base.length === 0;
 
   const showAreas = areas.length > 1;
-  const activeFilters = [cat, area, phone, urgent, today].filter(Boolean).length;
+  const activeFilters = [cat, area, phone, urgent, today, town].filter(Boolean).length;
 
   // Feature 098: ONE pinned block = tabs + Filters button + search box. The search box and the cards are in <LeadFeed> (client),
   // which filters while typing and adds cards in place on "Show more". This `bar` is the server-rendered part inside the pinned block.
@@ -206,6 +223,18 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               </div>
             </div>
           )}
+          {cityOpts.length > 1 && (
+            <div className="fv-group">
+              <p className="fv-label">City</p>
+              <div className="fv-wrap">
+                {["", ...cityOpts].map((c) => (
+                  <Link key={c || "all"} scroll={false} className="fv-chip" href={href({ city: c })} aria-current={town === c ? "true" : undefined}>
+                    {c || "All cities"} <small>{base.filter((l) => match(l, "city") && (!c || l.city === c)).length}</small>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
           {showAreas && (
             <div className="fv-group">
               <p className="fv-label">Area</p>
@@ -227,15 +256,20 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     </>
   );
 
+  // With every city on, each card also says which city the lead is from.
+  const withCity = (l: CityLead): CityLead => {
+    if (!view.allPlaces || !l.city) return l;
+    return { ...l, area: l.area && norm(l.area) !== norm(l.city) ? `${l.area}, ${l.city}` : l.city };
+  };
   const items: FeedItem[] = leads.slice(0, MAX_SENT).map((l) => ({
     id: l.id,
-    text: `${l.post_text} ${l.area ?? ""} ${l.niche ?? ""} ${l.poster ?? ""}`.toLowerCase(),
-    node: <LeadCard lead={l} saved={savedIds.has(l.id)} contacted={contactedIds.has(l.id)} showHide />,
+    text: `${l.post_text} ${l.area ?? ""} ${l.city ?? ""} ${l.niche ?? ""} ${l.poster ?? ""}`.toLowerCase(),
+    node: <LeadCard lead={withCity(l)} saved={savedIds.has(l.id)} contacted={contactedIds.has(l.id)} showHide />,
   }));
 
   return (
     <div className="fv">
-      <h1 className="lc-sr">{error ? "Your leads" : `Leads in ${city}`}</h1>
+      <h1 className="lc-sr">{error ? "Your leads" : `Leads in ${place}`}</h1>
 
       {error ? (
         <div className="empty">
@@ -251,7 +285,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <h2 style={{ fontSize: "1.4rem" }}>{niches.length > 0 ? "You are all set" : "Choose your niches"}</h2>
           <p>
             {niches.length > 0
-              ? `We are looking for requests that match ${niches.length <= 3 ? niches.join(", ") : "your niches"} in ${city}. They will appear here as soon as we find them. Check back soon.`
+              ? `We are looking for requests that match ${niches.length <= 3 ? niches.join(", ") : "your niches"} in ${place}. They will appear here as soon as we find them. Check back soon.`
               : "Choose your niches and we will show matching requests here."}
           </p>
           {daysLeft !== null && (
@@ -268,8 +302,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           bar={bar}
           items={items}
           pageSize={PAGE_SIZE}
-          resetKey={`${temp}|${cat}|${area}|${phone}|${urgent}|${today}`}
-          placeholder={`Search ${city} leads`}
+          resetKey={`${temp}|${cat}|${area}|${phone}|${urgent}|${today}|${town}`}
+          placeholder={`Search ${place} leads`}
           label="Search leads"
           empty={
             <div className="empty">

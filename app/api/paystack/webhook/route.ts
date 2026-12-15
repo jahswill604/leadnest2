@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { validSignature, verifyTransaction } from "@/lib/paystack";
-import { PRO_DAYS, PRO_PRICE_KOBO } from "@/lib/plans";
+import { applyPayment, paidPlan, priceKobo } from "@/lib/billing";
 
-// Feature 105: Paystack webhook. This is the ONLY place an account is switched to Pro.
+// Feature 105: Paystack webhook. This is the ONLY place an account is switched to Pro or Business.
 // 1. The signature must match (so the call really came from Paystack).
 // 2. We ask Paystack again for the payment (so we do not trust the body alone).
 // 3. The amount, currency and status must be right.
@@ -38,7 +38,9 @@ export async function POST(req: Request) {
     const check = await verifyTransaction(reference);
     const tx = check.data;
     const userId = tx?.metadata?.user_id;
-    if (!check.status || tx?.status !== "success" || tx.currency !== "NGN" || tx.amount < PRO_PRICE_KOBO || !userId) {
+    // The plan bought is read from the payment as Paystack reports it, and the amount must cover that plan's price.
+    const bought = paidPlan(tx?.metadata?.plan);
+    if (!check.status || tx?.status !== "success" || tx.currency !== "NGN" || tx.amount < priceKobo(bought) || !userId) {
       console.error("paystack webhook: payment not accepted", reference);
       return NextResponse.json({ ok: true, accepted: false });
     }
@@ -48,14 +50,14 @@ export async function POST(req: Request) {
     // Claim the reference. If it already exists and was applied, we are done.
     const claim = await db
       .from("payments")
-      .insert({ reference, user_id: userId, plan: "pro", amount_kobo: tx.amount, currency: tx.currency });
+      .insert({ reference, user_id: userId, plan: bought, amount_kobo: tx.amount, currency: tx.currency });
     if (claim.error) {
       if (claim.error.code !== "23505") throw claim.error;
       const { data: old } = await db.from("payments").select("status").eq("reference", reference).maybeSingle();
       if (old?.status === "applied") return NextResponse.json({ ok: true, duplicate: true });
     }
 
-    // Pro lasts 30 days from now, or 30 days after the current end if Pro is still running.
+    // The paid days are added after any time still left (lib/billing.ts).
     const { data: prof, error: readErr } = await db
       .from("profiles")
       .select("plan,plan_expires_at")
@@ -68,12 +70,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false }, { status: 500 });
     }
 
-    const now = Date.now();
-    const current = prof.plan === "pro" && prof.plan_expires_at ? new Date(prof.plan_expires_at).getTime() : 0;
-    const start = Math.max(now, current);
-    const expires = new Date(start + PRO_DAYS * 24 * 60 * 60 * 1000).toISOString();
+    const next = applyPayment({ plan: prof.plan, expiresAt: prof.plan_expires_at }, bought);
 
-    const upd = await db.from("profiles").update({ plan: "pro", plan_expires_at: expires }).eq("user_id", userId);
+    const upd = await db.from("profiles").update({ plan: next.plan, plan_expires_at: next.expiresAt }).eq("user_id", userId);
     if (upd.error) throw upd.error;
 
     const done = await db

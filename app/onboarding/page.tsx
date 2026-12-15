@@ -4,7 +4,8 @@ import AppHeader from "@/components/AppHeader";
 import OnboardingFlow, { type FlowInitial, type PayState } from "@/components/OnboardingFlow";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { isAdminId } from "@/lib/admin";
-import { NICHES } from "@/lib/site";
+import { getNicheOptions } from "@/lib/niche-catalog";
+import { getOwnerView } from "@/lib/owner-view";
 import { effectivePlan, nicheLimit } from "@/lib/plans";
 import { needsOnboarding } from "@/lib/onboarding-gate";
 import { DEFAULT_OPEN, groupOpen } from "@/lib/locations";
@@ -58,7 +59,9 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   // Feature 099: the owner account is always Pro, with no limit.
   const admin = isAdminId(userId);
   const noEnd = admin || (p?.plan === "pro" && !p?.plan_expires_at);
-  const known = NICHES.map((n) => n.name);
+  const view = await getOwnerView(userId);
+  const nicheOptions = await getNicheOptions(view.allNiches);
+  const known = nicheOptions.map((n) => n.name);
   const savedNiches = ((p?.niches ?? []) as string[]).filter((n) => known.includes(n));
 
   // Feature 111: the open places, and the state and city this person saved before (if any).
@@ -104,7 +107,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
     <>
       <AppHeader />
       <main className="container app-main">
-        <OnboardingFlow initial={initial} maxNiches={maxNiches} openLocations={openLocations} isOwner={admin} />
+        <OnboardingFlow initial={initial} maxNiches={maxNiches} openLocations={openLocations} isOwner={admin} niches={nicheOptions} />
       </main>
     </>
   );

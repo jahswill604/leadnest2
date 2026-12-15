@@ -21,6 +21,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
   { title: 'Leads', items: [
     { href: '/admin/leads', label: 'Leads', icon: 'inbox' },
     { href: '/admin/unclear', label: 'Unclear intent', icon: 'help' },
+    { href: '/admin/listing', label: 'Listing', icon: 'check' },
   ] },
   { title: 'People', items: [
     { href: '/admin/users', label: 'Users', icon: 'user' },

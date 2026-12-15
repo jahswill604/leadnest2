@@ -8,13 +8,13 @@ import "./onboarding-fields.css";
 import "./onboarding-flow.css";
 import "./onboarding-plan.css";
 import "./onboarding-location.css";
-import { NICHES } from "@/lib/site";
+import type { NicheOption } from "@/lib/niche-options";
 import { BUSINESS_DAYS, BUSINESS_PRICE_NAIRA, PRO_DAYS, PRO_NICHE_LIMIT, PRO_PRICE_NAIRA, TRIAL_DAYS } from "@/lib/plans";
 import { BUSINESS_OPEN, PLAN_POINTS } from "@/lib/plan-copy";
 import { checkAbout, checkText, type AboutField } from "@/lib/onboarding-fields";
 import { NIGERIA_STATES, checkLocation, comingSoonNote, isStateOpen, openCities, type OpenLocation } from "@/lib/locations";
 import { saveName, saveAbout, startTrial, continueFromPlan, saveNiches } from "@/app/onboarding/flow-actions";
-import { startOnboardingProPayment } from "@/app/dashboard/settings/pay-actions";
+import { startOnboardingProPayment, startOnboardingBusinessPayment } from "@/app/dashboard/settings/pay-actions";
 
 // Feature 109b (Handoff 108, chunk 2): the new onboarding for people who have not finished it. FOUR steps, one thing per screen:
 // 1 name, 2 about you (every answer needed, no skip), 3 choose plan, 4 niches (up to 3). A progress bar and a Back button are always there.
@@ -25,7 +25,7 @@ import { startOnboardingProPayment } from "@/app/dashboard/settings/pay-actions"
 // Feature 109c: step 3 is the real plan screen. The free trial (the highlighted default, no card needed) and Pro (Paystack).
 // The trial starts on the server (startTrial). Pro is only ever granted by the Paystack webhook, so after paying the person comes back here
 // with ?pay=done and the screen waits, a few seconds at a time, until the database shows the plan was chosen, then moves to step 4.
-// Feature 110c: a third card, Business (any number of niches). It says "Opens soon" until Business can be paid for (BUSINESS_OPEN, feature 110d).
+// Feature 110c: a third card, Business (any number of niches). Feature 113 (110d) turned Business payments on (BUSINESS_OPEN).
 // Feature 111 (Handoff 118): step 2 asks for the state and city with dropdowns (no typing, so no wrong spelling). Every state is listed, but only
 // states with an open city can be picked; the rest are greyed out and say "coming soon". The owner (isOwner) can pick any state.
 
@@ -60,12 +60,12 @@ function payNoteFor(pay: PayState): string {
   return "";
 }
 
-// The submit button of the "Pay for Pro" form. It shows a short waiting text while Paystack is being opened.
-function PayButton() {
+// The submit button of a payment form. It shows a short waiting text while Paystack is being opened.
+function PayButton({ label }: { label: string }) {
   const { pending } = useFormStatus();
   return (
     <button type="submit" className="btn btn-outline btn-lg" disabled={pending}>
-      {pending ? "Opening Paystack..." : "Pay for Pro"}
+      {pending ? "Opening Paystack..." : label}
     </button>
   );
 }
@@ -75,11 +75,13 @@ export default function OnboardingFlow({
   maxNiches,
   openLocations,
   isOwner,
+  niches: nicheOptions,
 }: {
   initial: FlowInitial;
   maxNiches: number;
   openLocations: OpenLocation[];
   isOwner: boolean;
+  niches: NicheOption[];
 }) {
   const router = useRouter();
   const [step, setStep] = useState(Math.min(Math.max(initial.step, 1), TOTAL));
@@ -429,7 +431,7 @@ export default function OnboardingFlow({
                     <li>Pay securely with Paystack</li>
                   </ul>
                   <form action={startOnboardingProPayment}>
-                    <PayButton />
+                    <PayButton label="Pay for Pro" />
                   </form>
                 </div>
 
@@ -441,7 +443,11 @@ export default function OnboardingFlow({
                       <li key={t}>{t}</li>
                     ))}
                   </ul>
-                  {BUSINESS_OPEN ? null : (
+                  {BUSINESS_OPEN ? (
+                    <form action={startOnboardingBusinessPayment}>
+                      <PayButton label="Pay for Business" />
+                    </form>
+                  ) : (
                     <button type="button" className="btn btn-outline btn-lg" disabled>
                       Opens soon
                     </button>
@@ -466,7 +472,7 @@ export default function OnboardingFlow({
           <h1 id="q-niche" className="wizard-q">What do you sell or offer?</h1>
           <p className="app-sub">{maxNiches < 99 ? `Pick up to ${maxNiches}. ` : "Pick one or more. "}You will only see leads that match.</p>
           <div className="pick-grid" role="group" aria-labelledby="q-niche">
-            {NICHES.map((n) => {
+            {nicheOptions.map((n) => {
               const on = niches.includes(n.name);
               return (
                 <button type="button" key={n.name} className={`pick${on ? " pick-on" : ""}`} aria-pressed={on} onClick={() => toggleNiche(n.name)}>
