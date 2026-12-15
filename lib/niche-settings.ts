@@ -1,4 +1,4 @@
-import { effectivePlan, nicheLimit, PRO_NICHE_LIMIT, type Plan } from "./plans";
+import { effectivePlan, nicheLimit } from "./plans";
 
 // Feature 109e (Handoff 108, chunk 5): the rules for editing lead preferences (niches, neighborhoods, lead strength) from Settings.
 // Pure functions, so they are tested. The real lock is still the database (trigger profiles_enforce_plan and the step 5 check);
@@ -7,16 +7,16 @@ export type Temperature = "hot" | "hot_warm";
 export type PreferencesInput = { niches: string[]; areas: string[]; temperature: Temperature };
 export type CleanResult = { ok: true; value: PreferencesInput } | { ok: false; error: string };
 
-// How many niches a person can save right now. Free (or an ended plan) 1; trial or paid Pro 3; the owner is capped at 3 too,
-// because the database refuses a finished profile (step 5) with more than 3 niches.
+// How many niches a person can save right now (feature 110b). Free (or an ended plan) 1; trial or paid Pro 3;
+// Business any number; the owner account any number; Pro with no end date (set by hand) any number.
+// "Any number" is Infinity here: screens use screenNicheLimit() from ./plans.
 export function preferenceNicheLimit(
   plan: string | null | undefined,
   expiresAt: string | null | undefined,
   admin: boolean
 ): number {
-  const noEnd = admin || (plan === "pro" && !expiresAt);
-  const eff: Plan = admin ? "pro" : effectivePlan(plan, expiresAt);
-  return Math.min(nicheLimit(eff, noEnd), PRO_NICHE_LIMIT);
+  if (admin) return Number.POSITIVE_INFINITY;
+  return nicheLimit(effectivePlan(plan, expiresAt), plan === "pro" && !expiresAt);
 }
 
 // Keep only known values, once each, in the order given.
@@ -45,8 +45,8 @@ export function cleanPreferences(
       ok: false,
       error:
         o.limit <= 1
-          ? "Your plan includes 1 niche. Pick one niche, or pay for Pro to follow up to 3."
-          : `Pro includes up to ${o.limit} niches. Please pick ${o.limit} or fewer.`,
+          ? "Your plan includes 1 niche. Pick one niche, or upgrade to follow more."
+          : `Pro includes up to ${o.limit} niches. Please pick ${o.limit} or fewer, or upgrade to Business for any number.`,
     };
   }
   return { ok: true, value: { niches, areas, temperature } };
