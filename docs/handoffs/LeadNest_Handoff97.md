@@ -4,21 +4,26 @@ Follows Handoff 96. Feature 097: one-colour redesign, niche limits by plan, new 
 Repo: `jahswill604/leadnest2`. Vercel project `leadnest2`. Live site: https://leadnest2-lk9j.vercel.app (use this address, private tab; old one-off build links never update).
 Owner rules are unchanged (see `HANDOFF.md`, which now points to this file).
 
-## 1. Status (updated 15 December 2026, about 02:00 New York time)
+## 1. Status (updated 15 December 2026, later the same morning)
 LIVE on https://leadnest2-lk9j.vercel.app (merged into `main`):
 - Chunk 1: one blue brand colour, `app/tokens.css`, orange removed. Pull request #3, merge commit `f4bac5c`.
 - Chunk 2a: digest strip ("N hot leads waiting"), HOT/WARM/COLD by weight (solid blue label with flame and blue left edge, soft tint, grey), Save button in the bottom row, pages of 4 with "Show N more", loading skeleton. Pull request #4, merge commit `0968d72`. No database change. The owner saw it on a phone (screenshot IMG_4152) and said it works but the filter rows cover too much of the screen.
 
-IN PROGRESS (branch `097-sticky-filter`, pull request not yet submitted by the owner when this was written): compact filters.
-- Search box with a magnifier and a Filters button on one row; All / Hot / Warm / Cold under it. Both rows are pinned under the app header (owner asked: filters must stay visible while scrolling). Quick filters, Category and Area moved into a panel that opens from the Filters button (CSS only, hidden checkbox). The button shows a count of active filters. Digest strip and title made slimmer so the first lead shows without scrolling.
-- Owner must check on a phone: the first lead is visible at first glance, the pinned bar does not cover too much, the Filters panel opens and each chip works.
+IN PROGRESS (branch `097-sticky-filter`, pull request #6, open, not merged): compact filters, SECOND version.
+- Owner feedback on the first version (from the phone preview): the pinned filter area (search row plus All/Hot/Warm/Cold row, about 125px) still took too much of the screen so the first lead did not show well, and the leads must scroll under the filters.
+- Second version (commit `7eeb3cd`): only ONE row stays pinned (about 56px): the All/Hot/Warm/Cold control and one Filters button. Search, Quick filters, Category and Area open in a sheet from that button. The sheet floats over the feed (position absolute) so it never pushes the leads down. The pinned bar is frosted (translucent with blur) so leads visibly scroll underneath it. The badge on the button counts active filters, including a search word. The sheet closes after any chip is tapped (the hidden checkbox has a `key` made from the current filters, so it remounts). If the All/Hot/Warm/Cold control is not shown, the button becomes a wide "Search and filters" button.
+- Best practice used: keep pinned chrome to one row; put rarely used controls behind one button; overlay instead of layout shift; 44px tap targets; 16px input text so iOS does not zoom; CSS only, no script.
+- Files changed: `app/dashboard/page.tsx` (markup), `components/feed-v2.css` (block "Compact filters (second version)"), this handoff.
+- NOT verified: not seen on a phone yet, and `tsc --noEmit` and `npm test` were NOT run for this change (no repo checkout in that session). The Vercel build of the pull request is the first check. The next agent must run both before merging.
+- Owner must check on a phone: the first lead shows without scrolling, only one slim row stays pinned, leads scroll under it, the Filters sheet opens over the feed, search works inside it, each chip works and the sheet closes after a tap.
+- Known risk: the bar background uses `color-mix` and `backdrop-filter`. Older browsers fall back to a solid background (still correct, just not frosted). The sheet height uses `dvh` with a `vh` fallback.
 
 DECISIONS STILL WAITING FOR THE OWNER:
 1. Logo dot (`components/Logo.tsx`, circle `fill="#f97316"`): keep orange, make it blue, or white. Not changed.
-2. Pull request #5 "097 compact feed" (branch `097-compact-feed`, opened by the owner or another session, not by me): built on the OLD code, rewrites the same files as chunk 2a, brings orange back as the Hot colour (`--hot`, amber Warm edge) and uses colour names removed in chunk 1. Recommendation: do NOT merge; close it. Two ideas in it are worth porting in blue: `areaParts()` in `lib/lead-view.ts` (splits an area like "Abuloma; Woji or Agip" into separate filters) and the Filters button (now done in this branch). Ask the owner before closing.
+2. Pull request #5 "097 compact feed" (branch `097-compact-feed`, opened by the owner or another session, not by me): built on the OLD code, rewrites the same files as chunk 2a, brings orange back as the Hot colour (`--hot`, amber Warm edge) and uses colour names removed in chunk 1. Recommendation: do NOT merge; close it. Two ideas in it are worth porting in blue: `areaParts()` in `lib/lead-view.ts` (splits an area like "Abuloma; Woji or Agip" into separate filters) and the Filters button (now done in pull request #6). Ask the owner before closing.
 
 NEXT, in order:
-1. Merge the compact-filter pull request after the owner says "merge", then ask for a phone screenshot of the feed.
+1. Owner opens the preview of pull request #6 on a phone and sends a screenshot. If it is good, the owner says "merge"; merge pull request #6, wait for the production build to be READY, ask for a screenshot of the live feed.
 2. Chunk 2b (needs a database migration, ask the owner before applying it): "Contact @name" button marks the lead Contacted (reuse `saved_leads.status = 'contacted'`, the existing pattern in `app/dashboard/lead-actions.ts`), dim contacted cards, and "Not relevant, hide this lead" with a toast and Undo (new table `hidden_leads(user_id, lead_id, created_at)` with the same row level security as `saved_leads`; the feed must treat a failed read of it as "nothing hidden"). Open point: a contacted lead creates a `saved_leads` row, so its bookmark shows filled. Ask the owner if that is fine.
 3. Chunks 3 to 6 of section 9.
 
@@ -26,12 +31,16 @@ Deviation from section 3 (chunk 1): the existing token names `--brand-strong` (n
 
 Where to look at things (the owner keeps mixing these up):
 - Live site (changes only after a merge into `main`): https://leadnest2-lk9j.vercel.app
-- Preview of an unmerged branch: the address Vercel shows on the pull request.
+- Preview of an unmerged branch: the address Vercel shows on the pull request. For pull request #6: https://leadnest2-git-097-sti-a6e757-jahswillomenazu-gmailcoms-projects.vercel.app (may ask for a Vercel sign-in; the signed-in feed may not load there).
 - Old one-off build links never update. Always tell the owner which of these to open.
 
 Undo: chunk 2a: in Vercel Deployments promote the deployment of commit `f4bac5c`. Chunk 1: promote the deployment of commit `4112398`. Nothing in the database changed in either.
 
-Working notes for the next agent: the sandbox cannot run `next build` (no access to Google Fonts), so Vercel is the real build check. `tsc --noEmit` and `npm test` (250 tests) pass. Git pushes from the sandbox fail (no credentials); push with the GitHub connector (`push_files`) and then check that the branch equals the tested working tree. Pull requests are created through a form the owner must tap Submit on.
+Working notes for the next agent:
+- The sandbox cannot run `next build` (no access to Google Fonts), so Vercel is the real build check. `tsc --noEmit` and `npm test` (250 tests) passed as of chunk 2a; run them again first.
+- Git pushes from the sandbox fail (no credentials); push with the GitHub connector (`push_files`) and then check that the branch equals the tested working tree. Pull requests are created through a form the owner must tap Submit on.
+- TOKEN CREDIT: the owner wants token credit managed as much as possible. Read only the files you need, do not re-fetch files you already hold, write each file once, avoid long explanations, and keep replies short.
+- The owner reads on an iPhone only. Keep replies short, lead with the answer, and attach this handoff as a downloadable file in the chat after every feature (he cannot see GitHub files in the chat).
 
 ## 2. Owner decisions made this session
 1. One brand colour only: BLUE. Orange is dropped everywhere (homepage orange buttons become blue). Reason: blue is already in the logo and dashboard, reads as trust, and two accent colours split the brand.
@@ -40,6 +49,7 @@ Working notes for the next agent: the sandbox cannot run `next build` (no access
 4. Onboarding must be one-way. After finishing, the user never returns to an "onboarding" screen. Everything onboarding asked is editable later in Settings.
 5. Settings follows common best practice (see section 6).
 6. Home page improved (see section 7).
+7. Feed filters: only a slim pinned bar; everything else behind a Filters button; leads scroll under the bar.
 
 ## 3. Colour tokens (three layers, so a re-brand is one line)
 Create `app/tokens.css`, loaded FIRST in `app/layout.tsx` (before `globals.css` and `public-v4.css`).
@@ -74,7 +84,7 @@ Sections in order: hero (label "Leads for Port Harcourt", headline "Find people 
 
 ## 8. Feed and card design (approved direction, still pending owner OK)
 - Top of feed: a slim "digest" strip, "N hot leads waiting, newest X min ago" with a "Review" button that filters to Hot. It replaces the big hero block.
-- Search box, then segmented control All / Hot / Warm / Cold with counts. Category and area filtering lives in Settings for single-niche users; if a user has more than one niche, add a filter button for niche.
+- Pinned bar (second compact-filters version): segmented control All / Hot / Warm / Cold with counts, plus one Filters button. Search, quick filters, category and area are in the sheet behind that button.
 - Card: icon tile, category, time and source, status label on the right. Body text 16px. Tags for area and poster. Action row at the bottom for thumb reach: wide primary button "Contact @name" (marks the lead as Contacted, opens the profile), square buttons for "show post", bookmark, and a menu with "Not relevant, hide this lead". Hiding shows a toast with Undo. Contacted cards dim slightly.
 - Pages of 4 with a "Show N more" button. Loading skeletons on first load. Empty states for no matches and no saved leads.
 - Bottom tabs, 4 only: Leads, Saved, Settings, Help.
