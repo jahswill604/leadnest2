@@ -9,9 +9,9 @@
 }
 
 /* Buttons */
-.btn { border-radius: 999px; box-shadow: 0 3px 0 #c2540a; transition: transform .12s ease, box-shadow .12s ease, background-color .18s ease; }
-.btn:hover { transform: translateY(-1px); box-shadow: 0 4px 0 #c2540a; }
-.btn:active { transform: translateY(3px); box-shadow: 0 0 0 #c2540a; }
+.btn { border-radius: 999px; box-shadow: 0 3px 0 var(--btn-edge); transition: transform .12s ease, box-shadow .12s ease, background-color .18s ease; }
+.btn:hover { transform: translateY(-1px); box-shadow: 0 4px 0 var(--btn-edge); }
+.btn:active { transform: translateY(3px); box-shadow: 0 0 0 var(--btn-edge); }
 .btn-outline, .btn-ghost-light { box-shadow: 0 3px 0 var(--line-strong); }
 .btn-outline:hover, .btn-ghost-light:hover { box-shadow: 0 4px 0 var(--line-strong); }
 .menu-btn { border-radius: 999px; }
@@ -39,8 +39,8 @@
 .pipe::before, .scale { border-color: var(--line); }
 .pipe::before { background: var(--line); }
 .pipe-ico { background: var(--brand-soft); border-color: #cddcfb; color: var(--brand-strong); }
-.pipe-step--last .pipe-ico { background: var(--cta); border-color: var(--cta); color: var(--on-cta); }
-.pipe-step--last span.pipe-ico { color: var(--on-cta); }
+.pipe-step--last .pipe-ico { background: var(--btn-bg); border-color: var(--btn-bg); color: var(--btn-fg); }
+.pipe-step--last span.pipe-ico { color: var(--btn-fg); }
 
 /* Cards: softer, borderless, respond to touch */
 .how-card, .niche, .rule-card, .source, .plan, .card, .step, .score-card, .faq details, .metrics-grid {

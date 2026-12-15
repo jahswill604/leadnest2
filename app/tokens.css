@@ -1,0 +1,74 @@
+/* LeadNest colour tokens (feature 097). Loaded FIRST in layout.tsx.
+   Three layers, so a re-brand is a one-line change:
+   1. Raw values   --p-*      only used in this file
+   2. Meaning      --brand, --hot-bg, --danger ...   what the rest of the CSS uses
+   3. Components   --btn-*    what buttons use
+   One brand colour: blue. Urgency is shown by weight (solid blue for hot), not by a second colour.
+   Red and green are status colours only (errors, success), never brand colours.
+   Light only on purpose (see globals.css). */
+
+:root {
+  /* 1. Raw values */
+  --p-white: #ffffff;
+  --p-blue-50: #eaf1ff;
+  --p-blue-100: #dbe7ff;
+  --p-blue-600: #2563eb;
+  --p-blue-700: #1d4ed8;
+  --p-blue-800: #1e40af;
+  --p-navy-900: #0a1736;
+  --p-navy-800: #10224a;
+  --p-slate-50: #f6f8fc;
+  --p-slate-100: #e8edf5;
+  --p-slate-200: #e2e8f0;
+  --p-slate-300: #cbd5e1;
+  --p-slate-600: #475569;
+  --p-slate-700: #3b4a63;
+  --p-slate-900: #0f172a;
+  --p-green-700: #15803d;
+  --p-red-700: #b91c1c;
+  --p-red-100: #fee2e2;
+  --p-amber-100: #fef3c7;
+  --p-amber-800: #8a5a00;
+
+  /* 2. Meaning */
+  --paper: var(--p-slate-50);
+  --surface: var(--p-white);
+  --ink: var(--p-slate-900);
+  --navy: var(--p-navy-900);
+  --navy-2: var(--p-navy-800);
+  --muted: var(--p-slate-600);
+  --line: var(--p-slate-200);
+  --line-strong: var(--p-slate-300);
+
+  --brand: var(--p-blue-600);
+  --brand-strong: var(--p-blue-700);
+  --brand-soft: var(--p-blue-50);
+  --brand-mid: var(--p-blue-100);
+  --on-brand: var(--p-white);
+  --focus: var(--brand);
+
+  /* Lead temperature: hot is solid blue, warm is a soft blue tint, cold is grey */
+  --hot-bg: var(--brand);
+  --hot-fg: var(--on-brand);
+  --warm: var(--brand-strong);
+  --warm-soft: var(--brand-mid);
+  --cold: var(--p-slate-700);
+  --cold-soft: var(--p-slate-100);
+
+  /* Status colours (not brand colours) */
+  --ok: var(--p-green-700);
+  --danger: var(--p-red-700);
+  --danger-soft: var(--p-red-100);
+  --caution: var(--p-amber-800);
+  --caution-soft: var(--p-amber-100);
+
+  --on-navy: var(--p-white);
+  --on-navy-muted: #b9c6e0;
+  --navy-line: rgba(255, 255, 255, 0.14);
+
+  /* 3. Components */
+  --btn-bg: var(--brand);
+  --btn-bg-hover: var(--brand-strong);
+  --btn-fg: var(--on-brand);
+  --btn-edge: var(--p-blue-800);
+}
