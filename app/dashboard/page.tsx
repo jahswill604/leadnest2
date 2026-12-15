@@ -7,6 +7,7 @@ import { contactActions } from "@/lib/engine/contact-buttons";
 import { LEAD_COLUMNS, PAGE_SIZE, ageDays, agoShort, effective, norm, shownCount, type Lead } from "@/lib/lead-view";
 import "@/components/lead-feed.css";
 import "@/components/feed-v2.css";
+import "@/components/polish-097.css";
 
 export const metadata = { title: "Dashboard" };
 export const dynamic = "force-dynamic";
@@ -147,8 +148,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       {!error && base.length > 0 && (
         <div className="fv-sticky">
-          {/* The key changes with the filters, so the sheet closes after a chip is tapped. */}
-          <input key={href({})} id="fv-filters" type="checkbox" className="fv-tg" />
+          {/* No key here on purpose: the sheet stays open while chips are tapped, and "Show N leads" updates live. */}
+          <input id="fv-filters" type="checkbox" className="fv-tg" />
           <div className="fv-bar">
             {showTemps && (
               <nav className="fv-seg" aria-label="Filter by freshness">
@@ -167,49 +168,59 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             </label>
           </div>
 
+          <label htmlFor="fv-filters" className="fv-scrim" aria-hidden="true" />
           <div className="fv-panel">
-            <form className="fv-search" action="/dashboard" role="search">
-              {Object.entries(current).map(([k, v]) => (k !== "q" && v ? <input key={k} type="hidden" name={k} value={v} /> : null))}
-              <button type="submit" className="fv-go" aria-label="Search"><Icon name="search" size={20} /></button>
-              <input type="search" name="q" defaultValue={q} placeholder="Search words or area" aria-label="Search leads" />
-            </form>
-            {stats.length > 0 && (
-              <div className="fv-group">
-                <p className="fv-label">Quick filters</p>
-                <div className="fv-wrap">
-                  {stats.map((s) => (
-                    <Link key={s.label} className="fv-chip" href={s.to} aria-current={s.on ? "true" : undefined}>
-                      {s.label} <small>{s.n}</small>
-                    </Link>
-                  ))}
+            <div className="fv-sheet-head">
+              <strong>Search and filters</strong>
+              <label htmlFor="fv-filters" className="fv-done">Done</label>
+            </div>
+            <div className="fv-sheet-body">
+              <form className="fv-search" action="/dashboard" role="search">
+                {Object.entries(current).map(([k, v]) => (k !== "q" && v ? <input key={k} type="hidden" name={k} value={v} /> : null))}
+                <button type="submit" className="fv-go" aria-label="Search"><Icon name="search" size={20} /></button>
+                <input type="search" name="q" defaultValue={q} placeholder="Search words or area" aria-label="Search leads" />
+              </form>
+              {stats.length > 0 && (
+                <div className="fv-group">
+                  <p className="fv-label">Quick filters</p>
+                  <div className="fv-wrap">
+                    {stats.map((s) => (
+                      <Link key={s.label} scroll={false} className="fv-chip" href={s.to} aria-current={s.on ? "true" : undefined}>
+                        {s.label} <small>{s.n}</small>
+                      </Link>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
-            {showCats && (
-              <div className="fv-group">
-                <p className="fv-label">Category</p>
-                <div className="fv-wrap">
-                  {["", ...catOpts].map((n) => (
-                    <Link key={n || "all"} className="fv-chip" href={href({ cat: n })} aria-current={cat === n ? "true" : undefined}>
-                      {n || "All categories"} <small>{n ? catCount(n) : base.filter((l) => match(l, "cat")).length}</small>
-                    </Link>
-                  ))}
+              )}
+              {showCats && (
+                <div className="fv-group">
+                  <p className="fv-label">Category</p>
+                  <div className="fv-wrap">
+                    {["", ...catOpts].map((n) => (
+                      <Link key={n || "all"} scroll={false} className="fv-chip" href={href({ cat: n })} aria-current={cat === n ? "true" : undefined}>
+                        {n || "All categories"} <small>{n ? catCount(n) : base.filter((l) => match(l, "cat")).length}</small>
+                      </Link>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
-            {showAreas && (
-              <div className="fv-group">
-                <p className="fv-label">Area</p>
-                <div className="fv-wrap">
-                  {["", ...areas].map((a) => (
-                    <Link key={a || "all"} className="fv-chip" href={href({ area: a })} aria-current={area === a ? "true" : undefined}>
-                      {a || "All areas"}
-                    </Link>
-                  ))}
+              )}
+              {showAreas && (
+                <div className="fv-group">
+                  <p className="fv-label">Area</p>
+                  <div className="fv-wrap">
+                    {["", ...areas].map((a) => (
+                      <Link key={a || "all"} scroll={false} className="fv-chip" href={href({ area: a })} aria-current={area === a ? "true" : undefined}>
+                        {a || "All areas"}
+                      </Link>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
-            {filtered && <Link className="fv-clear" href="/dashboard">Clear filters</Link>}
+              )}
+            </div>
+            <div className="fv-foot">
+              {filtered && <Link scroll={false} className="fv-clear" href="/dashboard">Clear all</Link>}
+              <label htmlFor="fv-filters" className="fv-show">{leads.length === 1 ? "Show 1 lead" : `Show ${leads.length} leads`}</label>
+            </div>
           </div>
         </div>
       )}
