@@ -21,7 +21,7 @@ export const STEPS = [
     title: "Choose your niche and area",
     text: "Pick what you sell or offer and where you work. It takes about a minute.",
     detail:
-      "You choose one or more niches, optional neighborhoods, and how hot a lead must be before you hear about it. You can change all of this later in settings.",
+      "You choose one or more niches, optional neighborhoods, and how strong a lead must be before it is shown to you. You can change all of this later in settings.",
   },
   {
     title: "We check public posts every day",
@@ -30,8 +30,8 @@ export const STEPS = [
       "Every 24 hours we scan public posts. A post is kept only if it is from the last 28 days, comes from a real person, and shows a phone number, WhatsApp or email written in the post itself.",
   },
   {
-    title: "Get alerted and reach out",
-    text: "When a lead matches your niche you are notified, with the contact from the post.",
+    title: "See your leads and reach out",
+    text: "When a lead matches your niche it appears in your dashboard, with the contact from the post.",
     detail:
       "Each lead is scored from 0 to 100 on intent and freshness, and labelled hot, warm or cold. You see the original request, how fresh it is, and the contact. Save it, mark it contacted, and follow up.",
   },

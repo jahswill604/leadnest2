@@ -1,83 +1,75 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Icon from "./Icon";
 import "./onboarding-fields.css";
 import { NICHES, AREAS, SITE } from "@/lib/site";
 import { saveOnboarding } from "@/app/onboarding/actions";
 
-// Onboarding wizard: THREE steps. 1 niche and lead type, 2 location, 3 lead strength, freshness window
-// and where alerts go. There is no business, budget or "what you sell" step: the owner removed it on purpose.
-// Do not add it back. Owner rules for step 3 (2026-12-11): users choose only hot, or hot and warm;
-// cold leads are shown in the feed but never alerted (feature 021),
-// the freshness window is fixed at 28 days (the owner removed the 14 and 7 day options; do not add them back),
-// and every alert also appears inside the app (always on).
-// Step 2: the city is fixed to Port Harcourt; neighborhoods sit in a collapsible dropdown (closed by default).
-// Finish saves through the server action in app/onboarding/actions.ts (feature 022): profiles, then the email row
-// in alert_preferences, then onboarding_completed = true, and opens the dashboard. It no longer waits for
-// Clerk's browser side user, which could stay unloaded on phones. The unused columns budget_min, budget_max,
-// sells and business_name are never written.
-type LeadType = "looking" | "agent" | "both";
+// Onboarding wizard: THREE steps. 1 niches, 2 location, 3 lead strength (plus the fixed freshness window and a note
+// about notifications). There is no business, budget or "what you sell" step: the owner removed it on purpose. Do not add it back.
+// Handoff 94: the "Which leads do you want?" question was removed because nothing in the app used the answer, and the email
+// alert choice was removed because no email is sent yet (WhatsApp, Telegram and email alerts are shown as coming soon).
+// The same wizard is used to EDIT answers from Settings: `initial` pre-fills it and `editing` changes the buttons.
+// Owner rules: users choose only hot, or hot and warm; the freshness window is fixed at 28 days (do not add the 14 and 7 day options back).
+// The city is fixed to Port Harcourt; neighborhoods sit in a collapsible dropdown (closed by default).
+// Finish saves through the server action in app/onboarding/actions.ts and opens the dashboard.
 type Temperature = "hot" | "hot_warm";
 
 // Fixed freshness window. Saved as profiles.window_days = 28 (by the server action).
 const WINDOW_DAYS = 28;
 
-const LEAD_TYPES: { value: LeadType; title: string; text: string }[] = [
-  { value: "looking", title: "People looking for something", text: "Buyers, renters and people who want to hire. Most users pick this." },
-  { value: "agent", title: "Agents and sellers", text: "People who offer a product or service and may want a partner." },
-  { value: "both", title: "Both", text: "Show me every kind of request." },
-];
-
 const TEMPERATURES: { value: Temperature; title: string; text: string }[] = [
-  { value: "hot_warm", title: "Hot and warm", text: "Score 50 to 100. Strong and promising requests. Recommended." },
-  { value: "hot", title: "Hot only", text: "Score 80 to 100. The strongest and freshest requests, so the fewest leads." },
+  { value: "hot_warm", title: "Hot and warm", text: "Strong and promising requests. Recommended." },
+  { value: "hot", title: "Hot only", text: "Only the strongest and freshest requests, so you see fewer leads." },
 ];
 
 const TOTAL = 3;
 const KEY = "leadnest-onboarding-draft";
 
-export default function OnboardingWizard() {
+export type OnboardingInitial = { niches: string[]; areas: string[]; temperature: Temperature };
+
+export default function OnboardingWizard({ initial, editing = false }: { initial?: OnboardingInitial | null; editing?: boolean }) {
   const router = useRouter();
 
   const [step, setStep] = useState(1);
-  const [niches, setNiches] = useState<string[]>([]);
-  const [leadType, setLeadType] = useState<LeadType>("looking");
-  const [areas, setAreas] = useState<string[]>([]);
-  const [areasOpen, setAreasOpen] = useState(false);
-  const [temperature, setTemperature] = useState<Temperature>("hot_warm");
-  const [emailOn, setEmailOn] = useState(true);
+  const [niches, setNiches] = useState<string[]>(initial?.niches ?? []);
+  const [areas, setAreas] = useState<string[]>(initial?.areas ?? []);
+  const [areasOpen, setAreasOpen] = useState((initial?.areas ?? []).length > 0);
+  const [temperature, setTemperature] = useState<Temperature>(initial?.temperature ?? "hot_warm");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
   // Restore a draft so a refresh does not lose the answers. Anything unknown or old is ignored.
+  // When editing, the saved answers are the starting point and no draft is used.
+  const [restored, setRestored] = useState(editing);
   useEffect(() => {
+    if (editing) return;
     try {
       const raw = sessionStorage.getItem(KEY);
       if (raw) {
         const d = JSON.parse(raw);
-        if (Array.isArray(d.niches)) setNiches(d.niches);
-        if (d.leadType) setLeadType(d.leadType);
+        const known = NICHES.map((n) => n.name);
+        if (Array.isArray(d.niches)) setNiches(d.niches.filter((n: string) => known.includes(n)));
         if (Array.isArray(d.areas)) {
           const kept = d.areas.filter((a: string) => AREAS.includes(a));
           setAreas(kept);
           if (kept.length > 0) setAreasOpen(true);
         }
         if (TEMPERATURES.some((t) => t.value === d.temperature)) setTemperature(d.temperature);
-        if (typeof d.emailOn === "boolean") setEmailOn(d.emailOn);
       }
     } catch {}
-  }, []);
+    setRestored(true);
+  }, [editing]);
 
   useEffect(() => {
+    if (editing || !restored) return;
     try {
-      sessionStorage.setItem(
-        KEY,
-        JSON.stringify({ niches, leadType, areas, temperature, emailOn })
-      );
+      sessionStorage.setItem(KEY, JSON.stringify({ niches, areas, temperature }));
     } catch {}
-  }, [niches, leadType, areas, temperature, emailOn]);
+  }, [editing, restored, niches, areas, temperature]);
 
   const toggle = (name: string) => {
     setError("");
@@ -116,7 +108,7 @@ export default function OnboardingWizard() {
     setError("");
 
     try {
-      const result = await saveOnboarding({ niches, leadType, areas, temperature, emailOn });
+      const result = await saveOnboarding({ niches, areas, temperature });
       if (!result.ok) {
         setError(result.error);
         setSaving(false);
@@ -126,6 +118,7 @@ export default function OnboardingWizard() {
         sessionStorage.removeItem(KEY);
       } catch {}
       router.push("/dashboard");
+      router.refresh();
     } catch {
       setError("We could not save your answers. Check your connection and tap Finish again.");
       setSaving(false);
@@ -152,7 +145,7 @@ export default function OnboardingWizard() {
         <>
           <section aria-labelledby="q-niche">
             <h1 id="q-niche" className="wizard-q">What do you sell or offer?</h1>
-            <p className="app-sub">Pick one or more niches. You only get leads that match.</p>
+            <p className="app-sub">Pick one or more. You will only see leads that match.</p>
             <div className="pick-grid" role="group" aria-labelledby="q-niche">
               {NICHES.map((n) => {
                 const on = niches.includes(n.name);
@@ -173,30 +166,6 @@ export default function OnboardingWizard() {
             {error ? <p className="form-error" role="alert">{error}</p> : null}
           </section>
 
-          <section aria-labelledby="q-type" style={{ marginTop: 36 }}>
-            <h2 id="q-type" className="wizard-q2">Which leads do you want?</h2>
-            <div className="choice-list" role="radiogroup" aria-labelledby="q-type">
-              {LEAD_TYPES.map((t) => {
-                const on = leadType === t.value;
-                return (
-                  <button
-                    type="button"
-                    key={t.value}
-                    role="radio"
-                    aria-checked={on}
-                    className={`choice${on ? " choice-on" : ""}`}
-                    onClick={() => setLeadType(t.value)}
-                  >
-                    <span className="radio" aria-hidden="true" />
-                    <span>
-                      <strong>{t.title}</strong>
-                      <span className="choice-text">{t.text}</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
         </>
       ) : step === 2 ? (
         <>
@@ -253,7 +222,7 @@ export default function OnboardingWizard() {
       ) : (
         <>
           <section aria-labelledby="q-temp">
-            <h1 id="q-temp" className="wizard-q">Which leads should alert you?</h1>
+            <h1 id="q-temp" className="wizard-q">How strong should your leads be?</h1>
             <p className="app-sub">Every lead is scored from 0 to 100. Weak leads (below 50) are never shown.</p>
             <div className="choice-list" role="radiogroup" aria-labelledby="q-temp">
               {TEMPERATURES.map((t) => {
@@ -291,47 +260,9 @@ export default function OnboardingWizard() {
             </div>
           </section>
 
-          <section aria-labelledby="q-alerts" style={{ marginTop: 36 }}>
-            <h2 id="q-alerts" className="wizard-q2">Where should alerts go?</h2>
-            <p className="app-sub">You are always notified inside LeadNest. You can also get each alert in your favorite place.</p>
-            <div className="choice-list" role="group" aria-labelledby="q-alerts">
-              <div className="choice choice-on choice-fixed">
-                <span className="checkbox" aria-hidden="true"><Icon name="check" size={14} /></span>
-                <span>
-                  <span className="choice-title">
-                    <strong>In the LeadNest app</strong>
-                    <span className="badge badge-hot">Always on</span>
-                  </span>
-                  <span className="choice-text">Every matching lead shows in your dashboard with a notification.</span>
-                </span>
-              </div>
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={emailOn}
-                className={`choice${emailOn ? " choice-on" : ""}`}
-                onClick={() => setEmailOn((v) => !v)}
-              >
-                <span className="checkbox" aria-hidden="true">{emailOn ? <Icon name="check" size={14} /> : null}</span>
-                <span>
-                  <strong>Email</strong>
-                  <span className="choice-text">Sent to the email on your account.</span>
-                </span>
-              </button>
-              {(["WhatsApp", "Telegram"] as const).map((c) => (
-                <div key={c} className="choice choice-soon" aria-disabled="true">
-                  <span className="checkbox" aria-hidden="true" />
-                  <span>
-                    <span className="choice-title">
-                      <strong>{c}</strong>
-                      <span className="badge badge-cold">Coming soon</span>
-                    </span>
-                    <span className="choice-text">We will tell you when it is ready.</span>
-                  </span>
-                </div>
-              ))}
-            </div>
-          </section>
+          <p className="wizard-note">
+            <strong>Notifications:</strong> your leads appear in your dashboard. Email, WhatsApp and Telegram alerts are coming soon.
+          </p>
 
           {error ? <p className="form-error" role="alert">{error}</p> : null}
         </>
@@ -340,12 +271,14 @@ export default function OnboardingWizard() {
       <div className="wizard-actions">
         {step > 1 ? (
           <button type="button" className="btn btn-outline btn-lg" onClick={back} disabled={saving}>Back</button>
+        ) : editing ? (
+          <Link className="btn btn-outline btn-lg" href="/dashboard/settings">Cancel</Link>
         ) : null}
         {step < TOTAL ? (
           <button type="button" className="btn btn-lg" onClick={next}>Continue</button>
         ) : (
           <button type="button" className="btn btn-lg" onClick={finish} disabled={saving}>
-            {saving ? "Saving..." : "Finish"}
+            {saving ? "Saving..." : editing ? "Save changes" : "Finish"}
           </button>
         )}
       </div>
