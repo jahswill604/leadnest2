@@ -1,6 +1,6 @@
 # LeadNest HANDOFF 104 (15 December 2026)
 
-Follows Handoff 103. Feature 104: admin redesign and admin sign out. Read order for a new agent: `HANDOFF.md` (rules; it still points to Handoff 97), then Handoff 97, 99, 100, 101, 102, 103, this file.
+Follows Handoff 103. Feature 104: admin redesign and one Sign out. Read order for a new agent: `HANDOFF.md` (rules; it still points to Handoff 97), then Handoff 97, 99, 100, 101, 102, 103, this file. Feature note: `docs/features/104-admin-redesign-one-sign-out.md`.
 
 ## What was done
 1. **Pull request #14 (feature 103, lead detail page) is merged into `main`** (merge commit `c29f822`). Not changed in this session.
@@ -11,11 +11,17 @@ Follows Handoff 103. Feature 104: admin redesign and admin sign out. Read order 
    - Engine page: four number tiles (leads stored, waiting for you, credits today, web searches), control cards side by side.
    - Palette cleanup in `app/admin/admin.css`: only tokens from `app/tokens.css`; orange pulse, amber warm badge and bar removed.
    - Files: `app/admin/admin-nav.tsx`, `layout.tsx`, `page.tsx`, `control-panel.tsx`, `admin.css`.
-3. **Admin sign out fix: NOT merged.** The admin had no account button, so the owner could not log out. A second commit on branch `104-admin-redesign` adds the Clerk `UserButton` (it holds Sign out) to the sidebar and to the phone top bar (`admin-nav.tsx`, new `admin-account.css`). It was pushed after #16 was merged, so it is only on the branch. It needs a new pull request into `main`.
+3. **One Sign out (owner decision: Settings only; admin gets one too). NOT merged.** Two commits on branch `104-admin-redesign`, pushed after #16 was merged:
+   - First the admin got a Clerk profile button, because it had no way to sign out.
+   - Then the owner asked for only ONE sign out. Before this, there were four: profile button in the signed-in header, profile button in the public navbar, the Sign out button in Settings, and the admin one. Now:
+   - Settings keeps its `SignOutButton redirectUrl="/"` (`app/dashboard/settings/page.tsx`, not changed).
+   - Profile button removed from `components/AppHeader.tsx` and `components/Navbar.tsx` (the signed-in public navbar shows only the Dashboard button).
+   - New `components/SignOut.tsx`: the same Clerk sign out, landing on `/`. Used in the admin: a Sign out button at the bottom of the sidebar and a red Sign out row at the bottom of the phone "More" sheet (`app/admin/admin-nav.tsx`, `admin-account.css`).
+   - Side effect: Clerk's "Manage account" (change email or password) is no longer in any header. Ask the owner if he wants a link to it in Settings.
 
 ## What was checked (15 December, in a sandbox checkout)
-- `npx tsc --noEmit`: passes on `main` (`ade417e`) and on `104-admin-redesign` (with the sign out fix).
-- `npm test` (script runs `lib/engine/*.test.ts`): 262 of 262 pass on `main`. This includes the lead-reply and lead-intent tests.
+- `npx tsc --noEmit`: passes on `main` (`ade417e`) and on `104-admin-redesign` after the one-Sign-out change (commit `5725ebe`).
+- `npm test` (script runs `lib/engine/*.test.ts`): 262 of 262 pass on `main`. Not re-run after the sign out change (it touches no engine code).
 - NOT run: `next build` (the sandbox cannot reach Google Fonts; Vercel is the real build check). I did not check the Vercel build of `ade417e` or of the branch.
 - NOT seen: the admin pages in a browser. No screenshot yet. Nothing is claimed about how it looks on the owner's phone.
 
@@ -26,7 +32,7 @@ Follows Handoff 103. Feature 104: admin redesign and admin sign out. Read order 
 ## Owner to check (phone, https://leadnest2-lk9j.vercel.app in a private tab)
 1. Open `/admin`: sidebar on a wide screen, tab bar on the phone, More sheet opens and closes.
 2. Do the other admin pages (Leads, Users, Activity, Settings, Keys) look right with the new style? Only their colours and cards changed.
-3. Sign out: it works only after the sign out branch is merged and deployed.
+3. Sign out (after the branch is merged and deployed): sign out from Settings, and from the admin (sidebar button on a wide screen, More sheet on the phone). Sign back in each time. Also confirm no profile button is left in the app header or the public navbar.
 4. Lead detail page checks from Handoff 103 (copy, Reply on X, WhatsApp, three dots, Undo).
 
 ## Limits to know
@@ -34,7 +40,7 @@ Follows Handoff 103. Feature 104: admin redesign and admin sign out. Read order 
 - The "Unclear intent" badge is stale until the next full page load.
 
 ## Next (one chunk per turn)
-1. Open a pull request for the sign out fix (branch `104-admin-redesign` into `main`) and merge it. Owner sends a phone screenshot of `/admin`; fix what it shows. Close #15 if the owner agrees.
+1. Open a pull request from `104-admin-redesign` into `main` (one Sign out change) and merge it. Owner sends a phone screenshot of `/admin`; fix what it shows. Close #15 if the owner agrees.
 2. Update `HANDOFF.md` to point to the newest handoff (it still says 97).
 3. Email alerts, then WhatsApp and Telegram (the owner chooses the email provider and adds the key in Vercel himself, never in chat). Onboarding already offers Email, ticked, so build it or remove that option before launch.
 4. Pro payment with Paystack. Owner decides first: price in naira, niche cap, monthly or yearly, trial or not. Then his Paystack account and `PAYSTACK_SECRET_KEY` in Vercel.
