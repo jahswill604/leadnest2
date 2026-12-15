@@ -40,7 +40,7 @@ export function isStateOpen(open: OpenLocation[], state: string): boolean {
 
 // "For now LeadNest works in Port Harcourt only." Built from the open places, so it stays true when more are opened.
 export function comingSoonNote(open: OpenLocation[]): string {
-  const places = open.flatMap((o) => o.cities);
+  const places = open.flatMap((o) => o.cities).sort();
   if (places.length === 0) return "LeadNest is not open in any city yet.";
   const list = places.length === 1 ? places[0] : `${places.slice(0, -1).join(", ")} and ${places[places.length - 1]}`;
   return `For now LeadNest works in ${list} only.`;
