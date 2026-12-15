@@ -55,7 +55,7 @@ test("website: adds https, refuses junk", () => {
   assert.equal(checkWebsite("https://" + "a".repeat(300) + ".com").ok, false);
 });
 
-test("about: needs business, area, phone and at least one link", () => {
+test("about: needs business, phone and at least one link", () => {
   const good = { businessName: "Obi Interiors", area: "GRA Phase 2", phone: "0803 123 4567", instagram: "@obi.interiors" };
   const r = checkAbout(good);
   assert.equal(r.ok, true);
@@ -75,7 +75,7 @@ test("about: needs business, area, phone and at least one link", () => {
   const empty = checkAbout({});
   assert.equal(empty.ok, false);
   if (!empty.ok) {
-    assert.ok(empty.errors.businessName && empty.errors.area && empty.errors.phone && empty.errors.links);
+    assert.ok(empty.errors.businessName && !empty.errors.area && empty.errors.phone && empty.errors.links);
   }
 
   // A bad link is reported on its own field, and the "add one link" message is not piled on top.
@@ -85,4 +85,10 @@ test("about: needs business, area, phone and at least one link", () => {
     assert.ok(bad.errors.x);
     assert.equal(bad.errors.links, undefined);
   }
+});
+
+test("about: the area is optional", () => {
+  const r = checkAbout({ businessName: "Obi Interiors", phone: "0803 123 4567", instagram: "@obi.interiors" });
+  assert.ok(r.ok);
+  if (r.ok) assert.equal(r.values.area, "");
 });

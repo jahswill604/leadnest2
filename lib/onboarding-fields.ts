@@ -130,12 +130,13 @@ export type AboutValues = {
 export type AboutField = keyof AboutInput | "links";
 export type AboutResult = { ok: true; values: AboutValues } | { ok: false; errors: Partial<Record<AboutField, string>> };
 
-// Step 2: business name, own city or area and phone are required; the five links are each optional, but at least one is needed.
+// Step 2: business name and phone are required; the area is optional; the five links are each optional, but at least one is needed.
 export function checkAbout(input: AboutInput): AboutResult {
   const errors: Partial<Record<AboutField, string>> = {};
   const businessName = checkText(input.businessName, "your business name");
   if (!businessName.ok) errors.businessName = businessName.error;
-  const area = checkText(input.area, "your city or area");
+  // The area is optional: empty is fine, anything typed is still checked.
+  const area: Checked<string> = clean(input.area) === "" ? { ok: true, value: "" } : checkText(input.area, "your city or area");
   if (!area.ok) errors.area = area.error;
   const phone = checkPhone(input.phone);
   if (!phone.ok) errors.phone = phone.error;

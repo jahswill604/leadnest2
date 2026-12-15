@@ -3,3 +3,6 @@
   width: 100%;
   min-height: 48px;
 }
+
+/* The area is optional. */
+label[for="f-area"]::after { content: " (optional)"; font-weight: 400; opacity: 0.7; }
