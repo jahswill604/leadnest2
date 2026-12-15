@@ -22,7 +22,7 @@ export default function PricingPage() {
             <p className="price">Free</p>
             <ul className="plain-list">
               <li>Daily fresh leads for {SITE.city}</li>
-              <li>Choose your niches and areas</li>
+              <li>1 niche of your choice, and your areas</li>
               <li>Lead dashboard with search and filters</li>
               <li>Save leads and track each one</li>
               <li>Call, WhatsApp and profile links on every lead</li>
@@ -33,6 +33,7 @@ export default function PricingPage() {
             <h3>Pro</h3>
             <p className="price">Coming soon</p>
             <ul className="plain-list">
+              <li>More than one niche</li>
               <li>More cities and sources</li>
               <li>Email, WhatsApp and Telegram alerts</li>
               <li>Connect your own social pages</li>

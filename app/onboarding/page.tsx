@@ -2,6 +2,7 @@ import AppHeader from "@/components/AppHeader";
 import OnboardingWizard, { type OnboardingInitial } from "@/components/OnboardingWizard";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { NICHES, AREAS } from "@/lib/site";
+import type { Plan } from "@/lib/plans";
 
 export const metadata = { title: "Set up your leads" };
 export const dynamic = "force-dynamic";
@@ -11,10 +12,11 @@ export default async function OnboardingPage() {
   const supabase = await createServerSupabase();
   const { data: p, error } = await supabase
     .from("profiles")
-    .select("niches, neighborhoods, temperature, onboarding_completed")
+    .select("niches, neighborhoods, temperature, onboarding_completed, plan")
     .maybeSingle();
   if (error) console.error("onboarding profile read failed", error);
 
+  const plan: Plan = p?.plan === "pro" ? "pro" : "free";
   const editing = !!p?.onboarding_completed;
   const known = NICHES.map((n) => n.name);
   const initial: OnboardingInitial | null = editing
@@ -29,7 +31,7 @@ export default async function OnboardingPage() {
     <>
       <AppHeader />
       <main className="container app-main">
-        <OnboardingWizard initial={initial} editing={editing} />
+        <OnboardingWizard initial={initial} editing={editing} plan={plan} />
       </main>
     </>
   );

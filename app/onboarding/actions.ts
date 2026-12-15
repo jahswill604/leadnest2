@@ -3,12 +3,14 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { NICHES, AREAS, SITE } from "@/lib/site";
+import { nicheLimit, type Plan } from "@/lib/plans";
 
 // Fix (feature 022): saving used to run in the browser and needed Clerk's client side user to be loaded.
 // On some phones it never loaded, so Finish only said "We are still loading your account".
 // Now the save runs on the server, where the signed-in user is already known from the session.
 // Handoff 94: two writes now, profiles then onboarding_completed = true. The lead type and email alert answers were removed
 // (nothing used them, and no email is sent yet). The unused columns budget_min, budget_max, sells, business_name and lead_type are never written.
+// Feature 085a: free accounts can save 1 niche, pro accounts any number. The plan is read from the database, never from the browser.
 
 type Input = {
   niches: string[];
@@ -39,6 +41,16 @@ export async function saveOnboarding(input: Input): Promise<SaveResult> {
 
   const supabase = await createServerSupabase();
   const now = new Date().toISOString();
+
+  // The saved plan decides how many niches are allowed. No saved profile yet means free.
+  let plan: Plan = "free";
+  try {
+    const { data } = await supabase.from("profiles").select("plan").maybeSingle();
+    if (data?.plan === "pro") plan = "pro";
+  } catch {}
+  if (niches.length > nicheLimit(plan)) {
+    return { ok: false, error: "Your free plan includes 1 niche. Pick one niche, or upgrade to Pro for more." };
+  }
 
   try {
     // 1. Profile first.
