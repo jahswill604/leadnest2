@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
 import "./globals.css";
+import "./public-v4.css";
 
 // One clean, modern sans (chosen with the UI UX Pro Max skill for B2B SaaS).
 // next/font self-hosts it, so it is fast and causes no layout shift.
@@ -25,7 +26,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   colorScheme: "light",
   viewportFit: "cover",
-  themeColor: "#0a1736",
+  themeColor: "#e4edff",
 };
 
 export default function RootLayout({
