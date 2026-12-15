@@ -1,0 +1,18 @@
+/* Feature 112: the owner's Listing page. */
+.lst { display: grid; gap: 18px; }
+.lst h1 { margin: 0; }
+.lst-sub { margin: 4px 0 0; opacity: 0.75; }
+.lst-card { border: 1px solid rgba(128, 128, 128, 0.3); border-radius: 14px; padding: 14px; display: grid; gap: 10px; }
+.lst-card h2 { margin: 0; font-size: 1.1rem; }
+.lst-row { border-top: 1px solid rgba(128, 128, 128, 0.2); padding-top: 10px; display: grid; gap: 8px; }
+.lst-row:first-of-type { border-top: 0; padding-top: 0; }
+.lst-name { font-weight: 700; }
+.lst-meta { font-size: 0.85rem; opacity: 0.75; }
+.lst-badge { display: inline-block; font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(128, 128, 128, 0.4); margin-left: 6px; }
+.lst-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lst-actions form { margin: 0; }
+.lst-btn { min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid rgba(128, 128, 128, 0.5); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.lst-btn-main { background: #0b5fff; border-color: #0b5fff; color: #fff; }
+.lst-select { min-height: 40px; border-radius: 10px; border: 1px solid rgba(128, 128, 128, 0.5); background: transparent; color: inherit; font: inherit; padding: 0 8px; }
+.lst-switch { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.lst-note { font-size: 0.85rem; opacity: 0.75; }
