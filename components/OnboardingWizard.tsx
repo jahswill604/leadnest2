@@ -18,10 +18,11 @@ import { saveOnboarding } from "@/app/onboarding/actions";
 // Owner rules: users choose only hot, or hot and warm; the freshness window is fixed at 28 days (do not add the 14 and 7 day options back).
 // The city is fixed to Port Harcourt; neighborhoods sit in a collapsible dropdown (closed by default).
 // Finish saves through the server action in app/onboarding/actions.ts and opens the dashboard.
-// Feature 085a: free accounts pick 1 niche, pro accounts pick any number.
+// Feature 085a: free accounts pick 1 niche.
 // The real limit is enforced on the server and in the database; this screen only mirrors it.
 // Feature 101: on the free plan, tapping a second niche no longer swaps silently. A panel opens: "Free includes 1 niche" with
 // "Switch to <niche>" (replaces the current one) and "See Pro". The last niche cannot be removed (at least 1 is always kept).
+// Feature 108: `maxNiches` comes from the server (trial and paid Pro = 3, the owner = any number). Without it the plan decides.
 type Temperature = "hot" | "hot_warm";
 
 // Fixed freshness window. Saved as profiles.window_days = 28 (by the server action).
@@ -41,13 +42,15 @@ export default function OnboardingWizard({
   initial,
   editing = false,
   plan = "free",
+  maxNiches,
 }: {
   initial?: OnboardingInitial | null;
   editing?: boolean;
   plan?: Plan;
+  maxNiches?: number;
 }) {
   const router = useRouter();
-  const limit = nicheLimit(plan);
+  const limit = maxNiches ?? nicheLimit(plan);
   const single = limit === 1;
 
   const [step, setStep] = useState(1);
@@ -100,6 +103,12 @@ export default function OnboardingWizard({
     // Free plan, already following one: open the panel instead of changing anything.
     if (single && niches.length === 1) {
       setLocked(name);
+      return;
+    }
+    // Pro (trial or paid) has a top number of niches.
+    if (!single && niches.length >= limit) {
+      setLocked(null);
+      setError(`Pro includes up to ${limit} niches. Tap one you picked to remove it first.`);
       return;
     }
     setLocked(null);
@@ -185,7 +194,9 @@ export default function OnboardingWizard({
             <p className="app-sub">
               {single
                 ? "Pick the one niche you want leads for. More niches come with Pro."
-                : "Pick one or more. You will only see leads that match."}
+                : limit < 99
+                  ? `Pick up to ${limit}. You will only see leads that match.`
+                  : "Pick one or more. You will only see leads that match."}
             </p>
             <div className="pick-grid" role="group" aria-labelledby="q-niche">
               {NICHES.map((n) => {
