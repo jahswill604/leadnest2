@@ -16,6 +16,7 @@ type Item = { href: string; label: string; icon: IconName };
 const GROUPS: { title: string; items: Item[] }[] = [
   { title: 'Run', items: [
     { href: '/admin', label: 'Engine', icon: 'zap' },
+    { href: '/admin/jobs', label: 'Job search', icon: 'search' },
     { href: '/admin/test-niches', label: 'Test niches', icon: 'search' },
   ] },
   { title: 'Leads', items: [
