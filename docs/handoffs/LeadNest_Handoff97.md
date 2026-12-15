@@ -4,11 +4,28 @@ Follows Handoff 96. Feature 097: one-colour redesign, niche limits by plan, new 
 Repo: `jahswill604/leadnest2`. Vercel project `leadnest2`. Live site: https://leadnest2-lk9j.vercel.app (use this address, private tab; old one-off build links never update).
 Owner rules are unchanged (see `HANDOFF.md`, which still points to Handoff 95 and must be pointed to this file).
 
-## 1. Status
-The owner saw an interactive prototype in chat (not saved as a file), asked for the build and said "Proceed".
-DONE: chunk 1 of section 9 (colour tokens, orange removed), on branch `097-one-colour-tokens`, see `docs/features/097-one-colour-tokens.md`. `tsc` and `npm test` (248) pass. NOT verified: the Vercel preview, how it looks on a phone.
-NEXT: owner checks the preview on a phone and sends screenshots, then chunk 2 (lead card and feed). Open owner question: the logo still has an orange dot (`components/Logo.tsx`); keep it or make it blue or white.
-Deviation from section 3: the existing token names `--brand-strong` (not `--brand-ink`) and `--hot-bg/--hot-fg` were used, and there is no dark-mode block because the site is light only. The prototype is described in section 8 if it must be recreated.
+## 1. Status (end of this session, 15 December 2026, about 01:25 New York time)
+The owner saw an interactive prototype in chat (not saved as a file; section 8 describes it so it can be recreated), asked for the build and said "Proceed".
+
+DONE: chunk 1 of section 9 (colour tokens, orange removed).
+- Branch `097-one-colour-tokens`, commit `5f17180`, pull request #3 (https://github.com/jahswill604/leadnest2/pull/3). Feature note: `docs/features/097-one-colour-tokens.md`.
+- Checked: `tsc --noEmit` clean, `npm test` 248 of 248, every CSS variable resolves, Vercel preview READY (deployment `dpl_4ARai84kMffwJqmxrjDyeLFEQwGg`). Fetched the preview's stylesheet: it contains the new tokens and blue buttons.
+- NOT merged. The live site https://leadnest2-lk9j.vercel.app is still the OLD orange look until pull request #3 is merged into `main`. The owner opened the live address, saw orange and thought the work was missing. It is not missing, it is just unmerged. I asked twice whether to merge and had no yes yet.
+- NOT verified: how it looks on a phone (no screenshot of the blue version yet).
+
+NEXT, in order:
+1. Ask the owner for a clear "merge" (or "yes"). Do NOT merge without it. Then merge pull request #3, wait for the production build to be READY (Vercel `list_deployments`, target production), and ask the owner to open https://leadnest2-lk9j.vercel.app in a private tab and send screenshots of the home page, the feed and sign-up.
+2. Owner decision pending: the logo still has an orange dot (`components/Logo.tsx`, circle `fill="#f97316"`). Keep it, make it blue, or make it white? Do not change it without an answer.
+3. Then chunk 2 (lead card and feed). Each chunk: one branch, one pull request, tell the owner which address shows it.
+
+Deviation from section 3: the existing token names `--brand-strong` (not `--brand-ink`) and `--hot-bg/--hot-fg` were used, and there is no dark-mode block because the site is light only on purpose. The old names `--cta`, `--cta-strong`, `--on-cta`, `--hot`, `--hot-soft` were removed.
+
+Where to look at things (the owner keeps mixing these up):
+- Live site (changes only after a merge into `main`): https://leadnest2-lk9j.vercel.app
+- Preview of an unmerged branch: its own address, for chunk 1 https://leadnest2-git-097-one-e1c70f-jahswillomenazu-gmailcoms-projects.vercel.app (may ask for a Vercel sign-in; the signed-in feed may not load there, so check the home and sign-up pages).
+- Old one-off build links never update. Always tell the owner which of these to open.
+
+Undo for chunk 1 after a merge: in Vercel Deployments promote the deployment of commit 4112398 (the merge of pull request #2). Nothing in the database changes.
 
 ## 2. Owner decisions made this session
 1. One brand colour only: BLUE. Orange is dropped everywhere (homepage orange buttons become blue). Reason: blue is already in the logo and dashboard, reads as trust, and two accent colours split the brand.
@@ -67,9 +84,9 @@ Sections in order: hero (label "Leads for Port Harcourt", headline "Find people 
 7. Then the Handoff 96 and 95 open items below.
 
 ## 10. Verification rules
-After each chunk: run `npm test` and `tsc --noEmit`, confirm the Vercel preview build is READY, and test on a phone at https://leadnest2-lk9j.vercel.app in a private tab. Do not claim something looks right without a screenshot from the owner. Last known state: none of these were run in Handoff 96 either, so run them first.
+After each chunk: run `npm test` and `tsc --noEmit`, confirm the Vercel preview build is READY, and test on a phone at https://leadnest2-lk9j.vercel.app in a private tab. Do not claim something looks right without a screenshot from the owner. Chunk 1 ran `tsc` and `npm test` (both pass). Run them again after every chunk.
 
 ## 11. Still open from earlier handoffs (not touched)
 Owner: phone test (Handoff 95 section 8), Clerk Production instance and live keys (needs an owned domain, not `vercel.app`), roll the Clerk secret key that is in the public repo, real contact email, decide scan timing (24 or 72 hours), lawyer review of Privacy and Terms.
 Agent: fix what the phone test finds, put the contact email in `lib/site.ts`, alerts, small items, point `HANDOFF.md` to this file.
-Undo plan for the last deployed change (from Handoff 96): in Vercel Deployments, promote the deployment of commit f7f823e. The database is not affected by design-only work.
+Undo for the Handoff 96 change, if ever needed: promote the deployment of commit f7f823e in Vercel. See section 1 for chunk 1.
