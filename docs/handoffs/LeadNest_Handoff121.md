@@ -3,7 +3,10 @@
 Read this, then HANDOFF.md (its "Owner and rules" section) and Handoff 120.
 
 ## Where the work is
-- Repo `jahswill604/leadnest2`, branch `113-job-listings-database`, made from `main`. NOT merged.
+- Repo `jahswill604/leadnest2`, merged into `main` from `113-job-listings-database`.
+
+## Owner's standing instruction
+- When a feature is built, add it and merge it at once without asking, then write the handoff.
 
 ## Done
 - New migration `supabase/migrations/20261217000000_job_listings.sql`: tables `job_runs`, `job_run_niches`, `job_listings`, view `job_listings_public`.
@@ -11,9 +14,10 @@ Read this, then HANDOFF.md (its "Owner and rules" section) and Handoff 120.
 - Server only: row level security on, no policy.
 - Feature note `docs/features/113-job-listings-database.md`.
 
-## NOT done or checked
-- The SQL has NOT been run or tested anywhere. The migration is NOT applied to Supabase (ref `ppnarptiwftdgkwstklt`). No app code changed. No build or tests run.
-- HANDOFF.md was not updated on this branch.
+## Applied and checked
+- Migration applied to Supabase `ppnarptiwftdgkwstklt` as `job_listings`.
+- Rolled-back checks passed: a 15 day old job is hidden from the view; a live job with no employer is blocked; a phone without a source is blocked.
+- No app code changed, so no app build or tests were run. HANDOFF.md was not updated.
 
 ## What the owner asked for
 - Admin button "Search for job listing" that fills the job niches in the app.
@@ -28,7 +32,7 @@ Read this, then HANDOFF.md (its "Owner and rules" section) and Handoff 120.
 - A detailed handoff after every small feature.
 
 ## Plan and progress
-1. Database: WRITTEN, not applied or tested.
+1. Database: DONE, applied and merged.
 2. Admin button, niche and location fields, run queue, live activity: not started. Read `live-log.tsx`, `lib/engine/log-groups.ts`, `control-actions.ts`. Cards there are built from log line wording, so check `log-groups.ts` first.
 3. Search, job page checks, employer screening: not started. Use the existing Firecrawl key pool and Groq. Keep a job only if the date is verifiable and it still accepts applications.
 4. Phone lookup on official company sites and business listings: not started. Never guess a number. No phone means show the apply link.
@@ -40,7 +44,7 @@ Read this, then HANDOFF.md (its "Owner and rules" section) and Handoff 120.
 - LinkedIn and Indeed restrict scraping: use licensed access or the employer's own career page.
 
 ## Next
-Test and apply the migration, then build chunk 2.
+Build chunk 2.
 
 ## Warning
 Handoff 120 says to roll the Clerk secret key and remove it from `.env.production` (public repo).
