@@ -3,15 +3,15 @@
 Implemented in `app/globals.css` (tokens and shared classes), `components/*`, `app/**/page.tsx`. Plain CSS, no Tailwind. Mobile first. **Light only.** Generated with the UI UX Pro Max skill (Minimalism and Swiss, B2B SaaS). Supersedes the teal design of `4a69666`.
 
 ## Direction
-Professional lead generation SaaS: navy hero, blue structure, one orange call to action. No dummy leads: the hero shows the real pipeline (scan, verify, score, alert) and the real 0 to 100 scoring rules. Never add invented stats or sample leads.
+Professional lead generation SaaS: navy hero, one blue brand colour (feature 097; orange was removed). No dummy leads: the hero shows the real pipeline (scan, verify, score, alert) and the real 0 to 100 scoring rules. Never add invented stats or sample leads.
 
 ## Tokens
-`--paper #f6f8fc`, `--surface #fff`, `--ink #0f172a`, `--navy #0a1736`, `--navy-2 #10224a`, `--muted #475569`, `--line #e2e8f0`, `--brand #2563eb`, `--brand-strong #1d4ed8`, `--brand-soft #eaf1ff`, `--cta #f97316` (text `--on-cta #1a0f02`), `--hot #c2410c/#ffedd5`, `--warm #8a5a00/#fef3c7`, `--cold #475569/#eef2f7`, `--radius 14px`, `--radius-lg 20px`.
+`--paper #f6f8fc`, `--surface #fff`, `--ink #0f172a`, `--navy #0a1736`, `--navy-2 #10224a`, `--muted #475569`, `--line #e2e8f0`, `--brand #2563eb`, `--brand-strong #1d4ed8`, `--brand-soft #eaf1ff`, `--btn-bg` (blue, text `--btn-fg` white), `--hot-bg/--hot-fg` (solid blue, white), `--warm-soft/--warm` (soft blue), `--cold-soft/--cold` (grey), status colours `--danger`, `--caution`, `--ok`. ALL colours are defined in `app/tokens.css` (three layers: raw `--p-*`, meaning, component `--btn-*`). Use meaning or component names in CSS, never raw hex, `--radius 14px`, `--radius-lg 20px`.
 
 Font: Plus Jakarta Sans via `next/font/google` (`--font-sans`). Sentence case. Body 1.0625rem.
 
 ## Rules
-- Primary `.btn` is orange. `.btn-outline` secondary. `.btn-ghost-light` on navy.
+- Primary `.btn` is blue (`--btn-bg`). `.btn-outline` secondary. `.btn-ghost-light` on navy.
 - **Any "Create account" button must go through `AuthCta` (or `Show`)** so signed-in users see "Go to your dashboard".
 - Header: logo, links left, actions right. Signed-in: Dashboard button and Clerk profile only, no menu toggle. Mobile signed-out: Get started and hamburger panel.
 - Touch targets 48px, visible focus rings, reduced motion respected, icons are decorative SVGs (`Icon`), no emoji.

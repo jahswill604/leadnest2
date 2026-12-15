@@ -1,3 +1,9 @@
+# LeadNest HANDOFF (Handoff 97, 15 December 2026, features 096 and 097)
+
+CURRENT STATE: read `docs/handoffs/LeadNest_Handoff97.md` first. It holds the owner's decisions (one blue colour, Free = 1 niche, Pro = more, admin = all, new onboarding, settings and home page) and the build order. Chunk 1 (colour tokens) is built on branch `097-one-colour-tokens`. Handoff 96 (public pages redesign, merged) is `docs/handoffs/LeadNest_Handoff96.md`.
+
+---
+
 # LeadNest HANDOFF (Handoff 95, 15 December 2026, features 094 and 095)
 
 CURRENT STATE: read `docs/handoffs/LeadNest_Handoff95.md` first. It covers the launch polish (feed filters, onboarding, Settings, honest copy), the new lead card, Save and the Saved page, the launch blockers (Clerk test keys, secret key in the repo, empty contact email, legal review) and a phone test list. All of it is merged into `main` (pull request #1).

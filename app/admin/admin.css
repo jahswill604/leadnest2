@@ -3,13 +3,13 @@
 .adm h2 { margin-top: 36px; font-size: 1.1rem; }
 .adm-state { font-weight: 700; border-radius: 14px; padding: 14px 16px; }
 .adm-running { background: var(--brand-soft); color: var(--brand-strong); }
-.adm-paused { background: #ffedd5; color: #c2410c; }
+.adm-paused { background: var(--caution-soft); color: var(--caution); }
 .adm-muted { color: var(--muted); }
 .adm-row { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
 .adm-btn { min-height: 48px; padding-inline: 20px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; transition: transform 0.1s; }
 .adm-btn:active { transform: scale(0.97); }
-.adm-primary { background: var(--cta); border-color: var(--cta); color: #1a0f02; }
-.adm-danger { color: #c2410c; border-color: #c2410c; }
+.adm-primary { background: var(--btn-bg); border-color: var(--btn-bg); color: var(--btn-fg); }
+.adm-danger { color: var(--danger); border-color: var(--danger); }
 .adm-card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 16px; margin-top: 12px; box-shadow: 0 4px 16px rgba(10, 23, 54, 0.05); }
 .adm-card p { margin: 0 0 8px; overflow-wrap: anywhere; }
 .adm-live-head { display: flex; align-items: center; gap: 10px; }
@@ -23,12 +23,12 @@
 .adm-lines { flex-direction: column; }
 .adm-lines li { padding-block: 4px; overflow-wrap: anywhere; animation: adm-in 0.35s ease-out; }
 .adm-lines time { color: var(--muted); font-size: 0.75rem; }
-.adm-error { color: #c2410c; }
+.adm-error { color: var(--danger); }
 .adm-good { color: var(--brand-strong); font-weight: 700; }
 .adm-dot, .adm-spin { width: 12px; height: 12px; border-radius: 50%; background: var(--line); flex: none; }
-.adm-dot-on { background: var(--cta); animation: adm-pulse 1.4s infinite; }
+.adm-dot-on { background: var(--brand); animation: adm-pulse 1.4s infinite; }
 .adm-dot-done { background: var(--brand); }
-.adm-dot-bad { background: #c2410c; }
+.adm-dot-bad { background: var(--danger); }
 .adm-spin { background: none; border: 2px solid var(--brand-soft); border-top-color: var(--brand); animation: adm-turn 0.8s linear infinite; }
 .adm-shimmer { animation: adm-fade 1.6s ease-in-out infinite; }
 @keyframes adm-in { from { opacity: 0; transform: translateY(6px); } }
@@ -47,7 +47,7 @@
 .adm-total { grid-area: total; font-size: 1.25rem; text-align: right; }
 .adm-bar { grid-area: bar; display: flex; height: 8px; border-radius: 999px; background: var(--paper); overflow: hidden; }
 .adm-bar i { display: block; height: 100%; }
-.adm-bar .hot { background: #ea580c; }
+.adm-bar .hot { background: var(--brand); }
 .adm-bar .warm { background: #d9a400; }
 .adm-bar .cold { background: #94a3b8; }
 .adm-num { font-variant-numeric: tabular-nums; }
@@ -80,7 +80,7 @@
 .adm-chips a { flex: none; min-height: 48px; display: inline-flex; align-items: center; padding-inline: 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-weight: 600; text-decoration: none; }
 .adm-chips a[aria-current] { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-strong); }
 .adm-badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
-.adm-hot { background: #ffedd5; color: #c2410c; }
+.adm-hot { background: var(--hot-bg); color: var(--hot-fg); }
 .adm-warm { background: #fef3c7; color: #8a5a00; }
 .adm-cold { background: #eef2f7; color: #475569; }
 .adm-clip { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
