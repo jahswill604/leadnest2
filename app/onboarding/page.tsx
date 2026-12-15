@@ -1,20 +1,21 @@
+import { redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import AppHeader from "@/components/AppHeader";
-import OnboardingWizard, { type OnboardingInitial } from "@/components/OnboardingWizard";
 import OnboardingFlow, { type FlowInitial, type PayState } from "@/components/OnboardingFlow";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { isAdminId } from "@/lib/admin";
-import { NICHES, AREAS } from "@/lib/site";
-import { effectivePlan, nicheLimit, type Plan } from "@/lib/plans";
+import { NICHES } from "@/lib/site";
+import { effectivePlan, nicheLimit } from "@/lib/plans";
 import { needsOnboarding } from "@/lib/onboarding-gate";
 
 export const metadata = { title: "Set up your leads" };
 export const dynamic = "force-dynamic";
 
-// Feature 109b (Handoff 108, chunk 2): two screens live here.
-//  * Onboarding NOT finished (step below 5, no plan chosen, or no profile): the new 4 step flow (components/OnboardingFlow.tsx).
+// Feature 109b (Handoff 108, chunk 2): the new onboarding flow lives here (components/OnboardingFlow.tsx).
+//  * Onboarding NOT finished (step below 5, no plan chosen, or no profile): the new 4 step flow.
 //    This includes people who finished the old onboarding before: they go through the new steps once, with their niches pre-selected.
-//  * Onboarding finished (step 5 AND a chosen plan): the old wizard, used to edit answers from Settings (chunk 5 replaces it with a niche editor).
+//  * Onboarding finished (step 5 AND a chosen plan): there is nothing to set up here any more. Feature 109e (Handoff 108, chunk 5): the person is
+//    sent to the preferences editor in Settings (/dashboard/settings/preferences). The old three step wizard is no longer used.
 // Feature 109d fix (Handoff 113): this page uses the SAME rule as the dashboard gate (needsOnboarding), so the two can never disagree and loop.
 // A profile at step 5 with no chosen plan (the database refuses this, so it is only a safety guard) opens the new flow at the plan step.
 // If the profile can not be read, nothing is guessed: the person is told to refresh (no one skips the steps by a failed read).
@@ -48,29 +49,14 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
     );
   }
 
+  // Finished onboarding: edit preferences in Settings instead.
+  if (p && !needsOnboarding(p)) redirect("/dashboard/settings/preferences");
+
   // Feature 099: the owner account is always Pro, with no limit.
   const admin = isAdminId(userId);
   const noEnd = admin || (p?.plan === "pro" && !p?.plan_expires_at);
   const known = NICHES.map((n) => n.name);
   const savedNiches = ((p?.niches ?? []) as string[]).filter((n) => known.includes(n));
-
-  if (p && !needsOnboarding(p)) {
-    const plan: Plan = admin || effectivePlan(p.plan, p.plan_expires_at) === "pro" ? "pro" : "free";
-    const maxNiches = Math.min(nicheLimit(plan, noEnd), 99);
-    const initial: OnboardingInitial = {
-      niches: savedNiches,
-      areas: ((p.neighborhoods ?? []) as string[]).filter((a) => AREAS.includes(a)),
-      temperature: p.temperature === "hot" ? "hot" : "hot_warm",
-    };
-    return (
-      <>
-        <AppHeader />
-        <main className="container app-main">
-          <OnboardingWizard initial={initial} editing plan={plan} maxNiches={maxNiches} />
-        </main>
-      </>
-    );
-  }
 
   // Niche limit for step 4: owner any number; once a plan is chosen its own limit (trial or paid Pro 3); before that 3.
   const maxNiches = Math.min(
