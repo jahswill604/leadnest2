@@ -8,7 +8,8 @@ import "./onboarding-fields.css";
 import "./onboarding-flow.css";
 import "./onboarding-plan.css";
 import { NICHES } from "@/lib/site";
-import { PRO_DAYS, PRO_NICHE_LIMIT, PRO_PRICE_NAIRA, TRIAL_DAYS } from "@/lib/plans";
+import { BUSINESS_DAYS, BUSINESS_PRICE_NAIRA, PRO_DAYS, PRO_NICHE_LIMIT, PRO_PRICE_NAIRA, TRIAL_DAYS } from "@/lib/plans";
+import { BUSINESS_OPEN, PLAN_POINTS } from "@/lib/plan-copy";
 import { checkAbout, checkText, type AboutField } from "@/lib/onboarding-fields";
 import { saveName, saveAbout, startTrial, continueFromPlan, saveNiches } from "@/app/onboarding/flow-actions";
 import { startOnboardingProPayment } from "@/app/dashboard/settings/pay-actions";
@@ -19,9 +20,10 @@ import { startOnboardingProPayment } from "@/app/dashboard/settings/pay-actions"
 // The old three step wizard (components/OnboardingWizard.tsx) is still used to EDIT answers from Settings once onboarding is finished.
 // The screen only mirrors the rules. The server actions and the database check them again.
 //
-// Feature 109c: step 3 is the real plan screen. Two cards: the free trial (the highlighted default, no card needed) and Pro (Paystack).
+// Feature 109c: step 3 is the real plan screen. The free trial (the highlighted default, no card needed) and Pro (Paystack).
 // The trial starts on the server (startTrial). Pro is only ever granted by the Paystack webhook, so after paying the person comes back here
 // with ?pay=done and the screen waits, a few seconds at a time, until the database shows the plan was chosen, then moves to step 4.
+// Feature 110c: a third card, Business (any number of niches). It says "Opens soon" until Business can be paid for (BUSINESS_OPEN, feature 110d).
 
 const TOTAL = 4;
 const MAX_WAIT_CHECKS = 12; // every 2.5 seconds, so about 30 seconds
@@ -212,6 +214,7 @@ export default function OnboardingFlow({ initial, maxNiches }: { initial: FlowIn
   };
 
   const price = PRO_PRICE_NAIRA.toLocaleString("en-US");
+  const businessPrice = BUSINESS_PRICE_NAIRA.toLocaleString("en-US");
 
   return (
     <div className="wizard">
@@ -303,7 +306,7 @@ export default function OnboardingFlow({ initial, maxNiches }: { initial: FlowIn
             </div>
           ) : (
             <>
-              <p className="app-sub">Pick one to continue. You can pay for Pro at any time later.</p>
+              <p className="app-sub">Pick one to continue. You can upgrade at any time later.</p>
               <div className="plan-list">
                 <div className="plan-card plan-card-main">
                   <span className="plan-tag">Recommended</span>
@@ -329,6 +332,21 @@ export default function OnboardingFlow({ initial, maxNiches }: { initial: FlowIn
                   <form action={startOnboardingProPayment}>
                     <PayButton />
                   </form>
+                </div>
+
+                <div className="plan-card">
+                  <h2>Business</h2>
+                  <p className="plan-price">₦{businessPrice} <small>for {BUSINESS_DAYS} days</small></p>
+                  <ul className="plan-points">
+                    {PLAN_POINTS.business.map((t) => (
+                      <li key={t}>{t}</li>
+                    ))}
+                  </ul>
+                  {BUSINESS_OPEN ? null : (
+                    <button type="button" className="btn btn-outline btn-lg" disabled>
+                      Opens soon
+                    </button>
+                  )}
                 </div>
               </div>
               {payNote ? <p className="form-error" role="alert">{payNote}</p> : null}

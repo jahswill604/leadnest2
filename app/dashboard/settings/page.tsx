@@ -5,7 +5,17 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { isAdminId } from "@/lib/admin";
 import { startProPayment } from "./pay-actions";
 import { paystackConfigured, paystackTestMode } from "@/lib/paystack";
-import { effectivePlan, isTrialPlan, proEnded, PRO_DAYS, PRO_PRICE_NAIRA, TRIAL_DAYS } from "@/lib/plans";
+import {
+  effectivePlan,
+  isTrialPlan,
+  proEnded,
+  BUSINESS_DAYS,
+  BUSINESS_PRICE_NAIRA,
+  PRO_DAYS,
+  PRO_PRICE_NAIRA,
+  TRIAL_DAYS,
+} from "@/lib/plans";
+import { BUSINESS_OPEN, PLAN_POINTS } from "@/lib/plan-copy";
 import DeleteAccount from "@/components/DeleteAccount";
 import "@/components/settings-101.css";
 import { SITE } from "@/lib/site";
@@ -25,7 +35,8 @@ const STRENGTH: Record<string, string> = {
 // Feature 105: Pro can be paid for with Paystack (30 days). Only the webhook switches the plan, never this page.
 // Feature 108b: the Plan card says when the 14-day trial ends, and what to do once it has ended.
 // A payment made during the trial adds the paid days AFTER the trial end (the webhook starts from the current end date).
-// Feature 110b: the Plan card knows Business (any number of niches). Paying for Business and the three plan cards come in 110c and 110d.
+// Feature 110b: the Plan card knows Business (any number of niches).
+// Feature 110c: the Plan card also shows the Business plan to everyone who is not on it. It says "Opens soon" until feature 110d (BUSINESS_OPEN).
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ pay?: string }> }) {
   const { pay } = await searchParams;
   const { userId } = await auth();
@@ -221,6 +232,20 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             )}
           </>
         )}
+
+        {!admin && !isBusiness ? (
+          <div style={{ marginTop: 22 }}>
+            <p style={{ margin: "0 0 6px" }}>
+              <strong>Business: ₦{BUSINESS_PRICE_NAIRA.toLocaleString("en-NG")} for {BUSINESS_DAYS} days</strong>
+            </p>
+            <ul className="plain-list" style={{ margin: "0 0 10px" }}>
+              {PLAN_POINTS.business.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+            {BUSINESS_OPEN ? null : <p className="muted" style={{ margin: 0 }}>Opens soon.</p>}
+          </div>
+        ) : null}
       </div>
 
       <div className="panel" style={{ marginTop: 16 }}>

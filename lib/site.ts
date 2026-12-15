@@ -1,4 +1,6 @@
 import type { IconName } from "@/components/Icon";
+import { BUSINESS_PRICE_NAIRA, PRO_NICHE_LIMIT, PRO_PRICE_NAIRA, TRIAL_DAYS } from "./plans";
+import { BUSINESS_OPEN } from "./plan-copy";
 
 export const SITE = {
   name: "LeadNest",
@@ -20,8 +22,7 @@ export const STEPS = [
   {
     title: "Choose your niche and area",
     text: "Pick what you sell or offer and where you work. It takes about a minute.",
-    detail:
-      "You choose your niche (free accounts get 1, Pro will allow more), optional neighborhoods, and how strong a lead must be before it is shown to you. You can change all of this later in settings.",
+    detail: `You choose your niche (Free follows 1, Pro up to ${PRO_NICHE_LIMIT}, Business any number), optional neighborhoods, and how strong a lead must be before it is shown to you. You can change all of this later in settings.`,
   },
   {
     title: "We check public posts every day",
@@ -71,6 +72,9 @@ export const AREAS = [
   "Diobu", "Peter Odili Road", "Ada George", "Rukpokwu", "Choba", "Elelenwo", "D-Line",
 ];
 
+// Feature 110c: the plan answers use the prices and limits from lib/plans.ts, so they can not drift from the real rules.
+const BUSINESS_NOTE = BUSINESS_OPEN ? "" : " (opening soon)";
+
 export const FAQS = [
   {
     q: "Where do the leads come from?",
@@ -86,11 +90,15 @@ export const FAQS = [
   },
   {
     q: "Is it free?",
-    a: "Yes, while we are in beta. Paid plans will come later and we will tell you before anything changes.",
+    a: `You can start free. Every new account can try Pro for ${TRIAL_DAYS} days with no card. After that, Free follows 1 niche, Pro (₦${PRO_PRICE_NAIRA.toLocaleString("en-NG")} for 30 days) follows up to ${PRO_NICHE_LIMIT}, and Business (₦${BUSINESS_PRICE_NAIRA.toLocaleString("en-NG")} for 30 days${BUSINESS_NOTE}) follows any number.`,
   },
   {
     q: "How many niches can I follow?",
-    a: "Free accounts follow 1 niche. Pro, which is coming soon, will let you follow more than one.",
+    a: `Free accounts follow 1 niche. Pro follows up to ${PRO_NICHE_LIMIT}. Business follows any number.`,
+  },
+  {
+    q: "What happens after the free trial?",
+    a: `The trial lasts ${TRIAL_DAYS} days. After that you can pay for Pro to keep following up to ${PRO_NICHE_LIMIT} niches. If you do not pay, new leads stop until you do, and your saved leads stay open.`,
   },
   {
     q: "Do you contact people for me?",
