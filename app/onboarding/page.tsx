@@ -6,14 +6,17 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { isAdminId } from "@/lib/admin";
 import { NICHES, AREAS } from "@/lib/site";
 import { effectivePlan, nicheLimit, type Plan } from "@/lib/plans";
+import { needsOnboarding } from "@/lib/onboarding-gate";
 
 export const metadata = { title: "Set up your leads" };
 export const dynamic = "force-dynamic";
 
 // Feature 109b (Handoff 108, chunk 2): two screens live here.
-//  * Onboarding NOT finished (profiles.onboarding_step below 5, or no profile): the new 4 step flow (components/OnboardingFlow.tsx).
+//  * Onboarding NOT finished (step below 5, no plan chosen, or no profile): the new 4 step flow (components/OnboardingFlow.tsx).
 //    This includes people who finished the old onboarding before: they go through the new steps once, with their niches pre-selected.
-//  * Onboarding finished (onboarding_step = 5): the old wizard, used to edit answers from Settings (chunk 5 replaces it with a niche editor).
+//  * Onboarding finished (step 5 AND a chosen plan): the old wizard, used to edit answers from Settings (chunk 5 replaces it with a niche editor).
+// Feature 109d fix (Handoff 113): this page uses the SAME rule as the dashboard gate (needsOnboarding), so the two can never disagree and loop.
+// A profile at step 5 with no chosen plan (the database refuses this, so it is only a safety guard) opens the new flow at the plan step.
 // If the profile can not be read, nothing is guessed: the person is told to refresh (no one skips the steps by a failed read).
 // Feature 109c: Paystack sends the person back here with ?pay=done after paying (or ?pay=unavailable / ?pay=error if the payment could not start).
 // The query only changes what the screen SAYS: the plan itself is only ever set by the Paystack webhook, which the page reads from the database.
@@ -51,7 +54,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   const known = NICHES.map((n) => n.name);
   const savedNiches = ((p?.niches ?? []) as string[]).filter((n) => known.includes(n));
 
-  if (p?.onboarding_step === 5) {
+  if (p && !needsOnboarding(p)) {
     const plan: Plan = admin || effectivePlan(p.plan, p.plan_expires_at) === "pro" ? "pro" : "free";
     const maxNiches = Math.min(nicheLimit(plan, noEnd), 99);
     const initial: OnboardingInitial = {
@@ -74,8 +77,10 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
     p?.plan_chosen_at ? nicheLimit(effectivePlan(p.plan, p.plan_expires_at), noEnd) : admin ? Number.POSITIVE_INFINITY : 3,
     99
   );
+  // Step 5 without a chosen plan goes back to the plan step (3); otherwise the saved step (the flow keeps it between 1 and 4).
+  const savedStep = p?.onboarding_step ?? 1;
   const initial: FlowInitial = {
-    step: p?.onboarding_step ?? 1,
+    step: savedStep >= 5 && !p?.plan_chosen_at ? 3 : savedStep,
     fullName: p?.full_name ?? "",
     businessName: p?.business_name ?? "",
     area: p?.business_area ?? "",
