@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ruleCheck } from './business.ts';
+import { ruleCheck } from './business';
 
 const UNCLEAR = [
   'I am looking for a lady around Portharcourt who enjoys receiving oral sex.',

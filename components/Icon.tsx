@@ -24,19 +24,22 @@ const PATHS = {
   inbox: <><path d="M3 13h5l1.5 3h5L16 13h5" /><path d="M5 5h14l2 8v6H3v-6l2-8Z" /></>,
   bookmark: <path d="M6 4h12v17l-6-4-6 4V4Z" />,
   sliders: <><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></>,
+  call: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z" />,
+  whatsapp: <><path d="M3 21l1.6-4.6A8.5 8.5 0 1 1 8 19.4L3 21Z" /><path d="M9.2 8.6c.2 2.4 2.6 4.8 5.2 5.4l1.3-1.4-2-1-.9.8c-.8-.4-1.6-1.2-2-2l.8-.9-1-2-1.4 1.1Z" /></>,
+  external: <path d="M7 17 17 7M9 7h8v8" />,
   help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01" /></>,
 } as const;
 
 export type IconName = keyof typeof PATHS;
 
-export default function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
+export default function Icon({ name, size = 20, filled = false }: { name: IconName; size?: number; filled?: boolean }) {
   return (
     <svg
       className="icon"
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      fill="none"
+      fill={filled ? "currentColor" : "none"}
       stroke="currentColor"
       strokeWidth="2"
       strokeLinecap="round"

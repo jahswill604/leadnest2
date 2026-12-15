@@ -22,11 +22,19 @@ export function waNumber(raw: string): string | null {
   return /^234\d{10}$/.test(d) ? d : null;
 }
 
+/** A Nigerian mobile number written in the post itself (0803 123 4567, +234 803 123 4567). Returns digits only, or null. */
+export function phoneInText(text: string): string | null {
+  const m = text.match(/(?<!\d)(?:\+?234|0)[\s.-]?[789][01](?:[\s.-]?\d){8}(?!\d)/);
+  return m ? m[0].replace(/\D/g, '') : null;
+}
+
 /** `contact` can hold a phone number and a profile link, joined by " | ". First action is the main button. */
 export function contactActions(contact: string, postText: string, postUrl: string): ContactAction[] {
   const parts = contact.split('|').map((p) => p.trim()).filter((p) => p && p.toLowerCase() !== 'not found');
-  const phone = parts.find((p) => !WEB.test(p) && p.replace(/\D/g, '').length >= 7);
-  const profile = parts.find((p) => WEB.test(p));
+  // The number in the contact field comes first; if there is none, a number written in the post counts.
+  const phone = parts.find((p) => !WEB.test(p) && p.replace(/\D/g, '').length >= 7) ?? phoneInText(postText) ?? undefined;
+  // Some leads store the post address in `contact`. That is not a profile, so it never becomes a Show profile button.
+  const profile = parts.find((p) => WEB.test(p) && p !== postUrl);
   const out: ContactAction[] = [];
 
   if (phone) {

@@ -20,3 +20,17 @@ test('number formats', () => {
   assert.equal(waNumber('+234 800 000 0000'), '2348000000000');
   assert.equal(waNumber('12345'), null);
 });
+
+import { phoneInText } from './contact-buttons';
+test('number written in the post, contact is a profile: WhatsApp button', () =>
+  assert.deepEqual(kinds('https://x.com/sample', 'Need a plumber, WhatsApp me on 0800 000 0000'), ['whatsapp', 'post', 'profile']));
+test('number written in the post, no instruction: Call', () =>
+  assert.deepEqual(kinds('Not found', 'Need a tailor 08000000000'), ['call', 'post']));
+test('profile equal to the post address is not a profile', () =>
+  assert.deepEqual(kinds(url, 'Hi'), ['post']));
+test('phoneInText formats', () => {
+  assert.equal(phoneInText('call +234 800 000 0000 now'), '2348000000000');
+  assert.equal(phoneInText('ring 0800-000-0000'), '08000000000');
+  assert.equal(phoneInText('budget 5000000 naira'), null);
+  assert.equal(phoneInText('id 1208000000000'), null);
+});
