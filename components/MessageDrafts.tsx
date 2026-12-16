@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import AiComment from "./AiComment";
 import ContactLink from "./ContactLink";
 import { replies, type Reply } from "@/lib/engine/lead-replies";
 import type { IntentKind } from "@/lib/engine/lead-intent";
@@ -9,8 +10,8 @@ import "./lead-detail-103b.css";
 
 // Feature 103b: the messages to send for one lead, ready to copy. A public post gets three: a comment, a comment for when their
 // messages are closed, and a private message (DM or WhatsApp). A Market Square request gets one message. The messages work as they are.
-// Optionally the person adds their name and one line about what they do: kept on this phone only (localStorage, never sent to us),
-// and added to every message. Nothing here looks up or guesses a contact: WhatsApp and Call exist only when a number is in the post.
+// Optionally the person adds their name and one line about what they do: kept on this phone only (localStorage),
+// and added to every message. The line is sent to the server only when they ask for an AI comment. Nothing here looks up or guesses a contact: WhatsApp and Call exist only when a number is in the post.
 // Tapping WhatsApp, Call or Show profile also marks the lead Contacted (ContactLink).
 const NAME_KEY = "leadnest-sender-name";
 const OFFER_KEY = "leadnest-sender-offer";
@@ -128,6 +129,8 @@ export default function MessageDrafts({
         {listing ? "Copy this and send it to them." : "Comment on their post first, then send the private message. These are ready to copy."}
       </p>
 
+      <AiComment leadId={leadId} offer={offer} />
+
       {list.map((r) => (
         <div className="ld-draft" key={r.id}>
           <div className="ld-draft-top">
@@ -148,7 +151,7 @@ export default function MessageDrafts({
 
       <details className="ld-optional">
         <summary>Add your name (optional)</summary>
-        <p className="ld-sub">Added to every message. Saved on this phone only.</p>
+        <p className="ld-sub">Added to every message. Saved on this phone. Your one-line description is also sent to the AI when you generate a comment.</p>
         <label className="ld-field">
           <span>Your name or business</span>
           <input
