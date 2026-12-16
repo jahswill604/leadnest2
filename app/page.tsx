@@ -7,10 +7,8 @@ import CtaBand from "@/components/CtaBand";
 import { STEPS, SITE } from "@/lib/site";
 import "./home-101.css";
 
-// Feature 102: Home page in the order from Handoff 97 section 7:
-// hero, one example lead (clearly marked), how it works, plans (Free and Pro), questions, closing call to action.
-// The niche list, score card, lead rules and sources sections moved off this page (links point to /niches and /how-it-works).
-// Nothing here promises more than the product does. No price is shown: Pro says "Coming soon" until the owner decides.
+// Home page: hero, one example lead (clearly marked), how it works, questions, closing call to action.
+// Payments are switched off for now: the plans section is removed. Add it back here when payments return.
 // The example lead is invented on purpose and says so. It has no name, handle or phone number.
 
 const METRICS: { icon: IconName; value: string; label: string }[] = [
@@ -29,11 +27,11 @@ const QUESTIONS: { q: string; a: string }[] = [
   },
   {
     q: "Can I change my niche later?",
-    a: "Yes. Open Settings and tap Edit preferences. The free plan follows 1 niche, and you can switch it any time.",
+    a: "Yes. Open Settings and tap Edit preferences. You can switch it any time.",
   },
   {
     q: "Do I need a card to start?",
-    a: "No. LeadNest is free while in beta, and we will tell you well before any paid plan begins.",
+    a: "No. LeadNest is free to use and there is nothing to pay.",
   },
 ];
 
@@ -123,37 +121,6 @@ export default function Home() {
           <Link className="text-link" href="/how-it-works">
             How leads are checked and scored <Icon name="arrow" size={18} />
           </Link>
-        </div>
-      </section>
-
-      <section className="container section-tight" aria-labelledby="home-plans">
-        <div className="section-head center">
-          <h2 id="home-plans">Free while we are in beta</h2>
-          <p>Start free. Paid plans come later, and we will tell you well before.</p>
-        </div>
-        <div className="plans">
-          <div className="plan plan-featured">
-            <h3>Free</h3>
-            <p className="price">Free</p>
-            <ul className="plain-list">
-              <li>Daily fresh leads for {SITE.city}</li>
-              <li>1 niche of your choice, and your areas</li>
-              <li>Save leads and track each one</li>
-            </ul>
-            <AuthCta />
-          </div>
-          <div className="plan">
-            <h3>Pro</h3>
-            <p className="price">Coming soon</p>
-            <ul className="plain-list">
-              <li>More than one niche</li>
-              <li>More cities and sources</li>
-              <li>Email, WhatsApp and Telegram alerts</li>
-            </ul>
-            <Link className="btn btn-outline btn-lg" href="/dashboard/settings#plan">
-              Notify me
-            </Link>
-          </div>
         </div>
       </section>
 

@@ -16,7 +16,6 @@ export default function Footer() {
           <h3>Product</h3>
           <Link href="/how-it-works">How it works</Link>
           <Link href="/niches">Niches</Link>
-          <Link href="/pricing">Pricing</Link>
           <Link href="/faq">FAQ</Link>
         </div>
         <div>
