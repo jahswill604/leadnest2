@@ -4,11 +4,12 @@ import { requireAdmin } from '@/lib/admin';
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { logActivity, recentJobActivity } from '@/lib/engine/activity';
 import { readJobSearch, nichesFor } from '@/lib/jobs/niches';
+import { LEVEL_LABEL, TYPE_LABEL } from '@/lib/jobs/filters';
 
 const db = () => createAdminSupabase();
 const OPEN = ['queued', 'running'];
 
-export async function startJobSearchAction(input: { niche: string; country: string; state: string; city: string; remote: boolean }) {
+export async function startJobSearchAction(input: { niche: string; country: string; state: string; city: string; remote: boolean; level: string; jobType: string }) {
   await requireAdmin();
   const s = readJobSearch(input);
   if (!s) return 'Enter a country.';
@@ -24,7 +25,7 @@ export async function startJobSearchAction(input: { niche: string; country: stri
     throw new Error(rows.error.message);
   }
   const where = [s.city, s.state, s.country].filter(Boolean).join(', ');
-  await logActivity('jobs', `Job search started: ${niches.length === 1 ? niches[0] : `${niches.length} niches`} in ${where}${s.include_remote ? ' and remote' : ''}.`);
+  await logActivity('jobs', `Job search started: ${niches.length === 1 ? niches[0] : `${niches.length} niches`} in ${where}${s.include_remote ? ' and remote' : ''}. ${LEVEL_LABEL[s.level]}, ${TYPE_LABEL[s.job_type]}.`);
   return 'Started. Keep this page open.';
 }
 
