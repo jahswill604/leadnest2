@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SOURCES, SOURCE_QUERY_CAP, sourceQueries, whereToLook, registryCounts } from './sources';
+import { SOURCES, SOURCE_QUERY_CAP, sourceQueries, whereToLook, registryCounts, type SourceGroup } from './sources';
 import { allowedUrl } from './judge';
 
 test('ids are unique and every entry can be searched', () => {
@@ -30,16 +30,23 @@ test('discovery-only sources are never searched by site', () => {
   assert.ok(q.includes('site:jobberman.com'));
 });
 
-test('the limit is respected, every group is reached, and nothing repeats', () => {
+test('the limit is respected and nothing repeats', () => {
   const q = sourceQueries('Accounting and finance', 'Lagos, Lagos, Nigeria', { limit: 6 });
   assert.equal(q.length, 6);
   assert.equal(new Set(q).size, 6);
   assert.ok(q.every((x) => x.includes('Accounting and finance')));
   assert.equal(sourceQueries('x', 'Lagos, Nigeria', { limit: 0 }).length, 0);
   assert.ok(sourceQueries('x', 'Lagos, Nigeria').length <= SOURCE_QUERY_CAP);
-  const text = sourceQueries('Data', 'Abuja, FCT, Nigeria', { limit: 4 }).join('\n');
-  assert.ok(/site:(jobberman|myjobmag|ng\.jooble|fuzu|hotnigerian)/.test(text), 'a Nigerian board');
-  assert.ok(/site:(job-boards|boards\.greenhouse|jobs\.lever|apply\.workable)/.test(text), 'an ATS');
+});
+
+test('even a small limit reaches the Nigerian, global and ATS groups, whatever the niche', () => {
+  for (const niche of ['Data', 'Agriculture', 'Accounting and finance', 'Hospitality']) {
+    const q = sourceQueries(niche, 'Abuja, FCT, Nigeria', { limit: 4 }).join('\n');
+    for (const g of ['nigerian', 'global', 'ats'] as SourceGroup[]) {
+      const hosts = SOURCES.filter((s) => s.group === g && s.readable === 'yes').flatMap((s) => s.domains);
+      assert.ok(hosts.some((d) => q.includes(`site:${d}`)), `${niche}: ${g}`);
+    }
+  }
 });
 
 test('queries use the city and the country, not the whole long place', () => {
