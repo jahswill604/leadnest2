@@ -1,11 +1,13 @@
 // Feature 133a. Rules for the Firecrawl agent that searches for JOBS. Pure functions: no database, no network, so they can be tested.
 // Same design as the lead agent (lib/engine/agent-run-calc.ts): one job at a time, a credit cap of 100, 200 or 300, one thread, up to 2 follow-ups.
 // The agent only FINDS vacancies. Every one is then opened and checked by the same judge() and filters the normal search uses.
+// Feature 135a: the WHERE TO LOOK part of the brief is built from the source registry (lib/jobs/sources.ts).
 import type { Read } from './judge';
+import { whereToLook } from './sources';
 
 export const JOB_AGENT_KEY = 'job_agent_run'; // engine_kv: the run state (same shape as the lead agent's AgentRun)
 export const JOB_AGENT_SEARCH_KEY = 'job_agent_search'; // engine_kv: what was searched (run id, niches, place, level, type)
-export const JOB_DAYS = 7; // the brief asks for vacancies from the last 7 days; judge() still refuses anything over 14
+export const JOB_DAYS = 14; // the owner's window (16 December 2026): the brief asks for vacancies from the last 14 days, the same limit judge() enforces
 export const JOB_PROMPT_LIMIT = 9_800; // Firecrawl takes at most 10,000 characters of prompt
 
 export type JobItem = {
@@ -63,7 +65,7 @@ export function buildJobBrief(o: { niches: string[]; place: string; remote: bool
     'CONTEXT: LeadNest lists vacancies for job seekers, and each one is checked by a person. A good result is ONE real vacancy, still open, posted recently, from the REAL EMPLOYER, with the employer\'s main business phone number when you can find it. Quality matters more than volume, but missing real vacancies is the worst result. You may use every tool you have (web search, opening pages, browsing).',
     `TODAY: ${day(o.now.getTime())}. FRESHNESS RULE: only vacancies posted on or after ${from} (the last ${o.days} days). The posting date must be shown on the page itself: copy it exactly into date_text and also give it as YYYY-MM-DD in posted_at. If the page shows no posting date, return both as empty strings. Never guess a date. Do not use a "last updated" or "crawled" date as the posting date.`,
     `BUDGET AND PACING: you have about ${o.credits} credits, so spread them. PASS 1 (about 40%): visit every kind of source in WHERE TO LOOK at least once, with searches that mix several niches. PASS 2: go niche by niche with at least 2 differently worded searches each, on the sources that gave results. Never spend more than a third of your effort on one niche or a quarter on one source. If a search returns nothing, move on.`,
-    'WHERE TO LOOK (cover every kind): Nigerian and local job boards (for example Jobberman, MyJobMag, Hot Nigerian Jobs, NgCareers, Jobzilla); the careers pages of companies, banks, hospitals, schools, hotels, oil and gas firms and NGOs in the place; government and agency portals; public posts on Facebook, X, LinkedIn and Nairaland jobs sections; and general web search. When you find a vacancy on a job board, open the employer\'s own website to read the real company name and its phone number.',
+    whereToLook(),
     'WHAT IS NOT A RESULT: lists of jobs or search pages; the home page of a job board; vacancies from a recruitment, staffing or HR agency where the real employer is not named; jobs that ask the applicant to pay a fee, or hide the employer; closed or expired vacancies; jobs in another place (unless remote is allowed); links on linkedin.com or indeed.com (this app cannot open them: find the same vacancy on the employer\'s own site or another board instead); anything you could not open and read yourself.',
     'PHONE NUMBERS: give the employer\'s main business phone number exactly as published, only from the employer\'s own website or a credible business directory, and give the link of that page in phone_source. If you did not find one, leave both empty. Never guess or build a number.',
     'HOW TO WORK: first plan the role synonyms, the local place names and short names (areas, nearby towns), and the words employers use ("we are hiring", "vacancy", "apply now", "recruiting", "job opening"). Then search, open the pages, and follow links to the vacancies. Prefer the newest ones.',

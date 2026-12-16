@@ -55,19 +55,30 @@ test('toRead keeps the agent claims for judge() to check, and never trusts a con
   assert.equal(toRead(rowItem(), 'Nigeria').employer_type, 'employer');
 });
 
+test('the window is 14 days', () => {
+  assert.equal(JOB_DAYS, 14);
+});
+
 test('the brief names the place, the window, the budget and the phone rule, and stays under the prompt limit', () => {
   const skip = Array.from({ length: 400 }, (_, i) => `https://example.com/jobs/${i}`);
   const b = buildJobBrief({ niches: ['Data and analytics', 'Customer service'], place: 'Port Harcourt, Rivers, Nigeria', remote: true, level: 'Junior', jobType: 'Full-time', now: new Date('2026-12-16T10:00:00Z'), days: JOB_DAYS, credits: 100, skip });
   assert.ok(b.includes('Port Harcourt, Rivers, Nigeria'));
-  assert.ok(b.includes('2026-12-09'));
+  assert.ok(b.includes('2026-12-02'));
+  assert.ok(b.includes('the last 14 days'));
   assert.ok(b.includes('about 100 credits'));
   assert.ok(b.includes('Never guess or build a number'));
   assert.ok(b.includes('ALREADY FOUND'));
   assert.ok(b.length <= JOB_PROMPT_LIMIT);
 });
 
+test('the brief lists the registry sources: boards, BeBee, ATS site: searches and the discovery-only rule', () => {
+  const b = buildJobBrief({ niches: ['Data and analytics'], place: 'Lagos, Nigeria', remote: false, level: 'Any', jobType: 'Any', now: new Date('2026-12-16T10:00:00Z'), days: JOB_DAYS, credits: 100, skip: [] });
+  for (const w of ['WHERE TO LOOK', 'Jobberman', 'Jooble Nigeria', 'BeBee', 'site:jobs.lever.co', 'job-boards.greenhouse.io', 'SAME vacancy']) assert.ok(b.includes(w), w);
+});
+
 test('the follow-up asks for more in the same thread', () => {
   const p = jobFollowUpPrompt(12, 'Lagos, Nigeria');
   assert.ok(p.includes('12 vacancies'));
   assert.ok(p.includes('Lagos, Nigeria'));
+  assert.ok(p.includes('last 14 days'));
 });
