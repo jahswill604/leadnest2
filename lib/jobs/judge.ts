@@ -37,5 +37,9 @@ export function queriesFor(niche: string, place: string, focused: boolean, remot
   return q;
 }
 
-/** LinkedIn and Indeed restrict scraping, so their pages are not opened. */
-export const allowedUrl = (u: string) => /^https?:\/\//.test(u) && !/(^|\.|\/\/)(linkedin|indeed)\.[a-z.]+(\/|$)/i.test(u);
+/** Images, styles, scripts and fonts are never job pages. Firecrawl answers 500 on them and the credits are wasted. */
+const STATIC_FILE = /\.(svg|png|jpe?g|gif|webp|avif|ico|bmp|css|js|mjs|map|woff2?|ttf|otf|eot|mp[34]|webm)$/i;
+export const isStaticFile = (u: string) => STATIC_FILE.test(u.split(/[?#]/)[0]);
+
+/** LinkedIn and Indeed restrict scraping, so their pages are not opened. Static files are never opened either. */
+export const allowedUrl = (u: string) => /^https?:\/\//.test(u) && !/(^|\.|\/\/)(linkedin|indeed)\.[a-z.]+(\/|$)/i.test(u) && !isStaticFile(u);
