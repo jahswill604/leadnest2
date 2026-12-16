@@ -4,7 +4,7 @@ Read after Handoff 127 (plan, owner's upload; not in the repo yet), 126 and 125.
 
 ## Owner decisions this turn
 - Start with a PILOT: Port Harcourt (Rivers), not Lagos. A few roles and rules first. Owner says when it works; then all roles and states.
-- Roles: the 5 original (accountant, customer service, driver, security guard, administrative officer) plus junior tech roles (0 to 2 years): data entry, data analysis, BI, front end, back end, full stack, WordPress or no-code, mobile, AI automation, AI operations, QA, IT support, UI/UX, virtual assistant. Mostly junior, mostly tech for now.
+- Roles: the 5 original (accountant, customer service, driver, security guard, administrative officer) plus junior tech roles (owner corrected: just junior roles, NO years limit; only senior titles are dropped): data entry, data analysis, BI, front end, back end, full stack, WordPress or no-code, mobile, AI automation, AI operations, QA, IT support, UI/UX, virtual assistant. Mostly junior, mostly tech for now.
 - Owner wants a handoff after every small feature, and wants to test.
 
 ## Built (branch `116a-pilot-roles`)
@@ -12,7 +12,7 @@ Read after Handoff 127 (plan, owner's upload; not in the repo yet), 126 and 125.
 - `package.json` test script now includes `lib/jobs/*.test.ts`.
 
 ## Checked
-- `npm test`: 317 tests pass (14 in `lib/jobs`, 8 of them new). `npx tsc --noEmit`: no errors.
+- `npm test`: 316 tests pass (13 in `lib/jobs`, 7 of them new). `npx tsc --noEmit`: no errors.
 - NOT run: Vercel build, any live search, any live Groq call. Not connected to the app, so the owner has nothing to test yet.
 
 ## Still open (owner)

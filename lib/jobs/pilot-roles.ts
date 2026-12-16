@@ -1,4 +1,4 @@
-// Feature 116a. The pilot role list (Port Harcourt first) and the 0 to 2 years rule. No database, no network.
+// Feature 116a. The pilot role list (Port Harcourt first) and the junior rule. No database, no network.
 // Handoff 127 section 5 and the owner's list: roles are data, edit them here.
 
 export type Level = 'any' | 'junior';
@@ -7,7 +7,7 @@ export type Role = {
   niche: string;
   name: string;
   titles: string[]; // alternative titles, searched one at a time
-  level: Level; // 'junior' = keep 0 to 2 years only; 'any' = no experience rule
+  level: Level; // 'junior' = keep junior roles, drop senior ones; 'any' = no experience rule
   remote: boolean; // also searched once nationwide as remote
 };
 
@@ -22,7 +22,7 @@ export const PILOT_ROLES: Role[] = [
   r('driver', 'Drivers and delivery', 'Driver', 'any', false, ['company driver', 'delivery driver', 'personal driver']),
   r('security-guard', 'Security', 'Security guard', 'any', false, ['security officer', 'security supervisor', 'CCTV operator']),
   r('admin-officer', 'Office and administration', 'Administrative officer', 'any', false, ['admin assistant', 'office assistant', 'front desk officer']),
-  // B. junior tech roles, 0 to 2 years
+  // B. junior tech roles
   r('data-entry', 'Data and analytics', 'Data entry operator', 'junior', true, ['data entry clerk', 'data entry officer', 'records clerk', 'data capture officer']),
   r('data-analyst', 'Data and analytics', 'Junior data analyst', 'junior', true, ['data analyst intern', 'graduate data analyst', 'reporting analyst', 'Excel SQL analyst']),
   r('bi-analyst', 'Data and analytics', 'Junior BI analyst', 'junior', true, ['Power BI developer', 'Tableau analyst', 'dashboard analyst']),
@@ -50,41 +50,22 @@ export function pilotQueries(role: Role, place = PILOT_PLACE): { query: string; 
   return out;
 }
 
-// ---- The 0 to 2 years rule ------------------------------------------------
+// ---- The junior rule ------------------------------------------------------
+// Owner: "just junior role", no years limit. Only jobs that are clearly senior are dropped.
 export type Experience = 'junior' | 'above' | 'unclear';
 
 const SENIOR_TITLE = /\b(senior|snr|sr|lead(?! gen)|principal|head of|manager|director|chief|architect)\b/i;
 const JUNIOR_TITLE = /\b(junior|jr|entry[- ]level|graduate|trainee|intern(ship)?|apprentice|fresher|associate)\b/i;
-const JUNIOR_PAGE = /\b(junior|entry[- ]level|trainee|intern(ship)?|apprentice|fresher|no (prior |previous )?experience( required| needed)?|0\s*(-|–|to)\s*2 years?)\b/i;
-// "3+ years", "minimum of 3 years", "1-2 years", "2 to 4 years" when "experience" is close by
-const YEARS = /(\d{1,2})\s*(\+)?\s*(?:(?:-|–|to)\s*(\d{1,2}))?\s*\+?\s*years?/gi;
+const JUNIOR_PAGE = /\b(junior|entry[- ]level|trainee|intern(ship)?|apprentice|fresher|no (prior |previous )?experience( required| needed)?)\b/i;
 
-/** Years the page asks for: lowest and highest number it mentions next to the word experience. */
-export function yearsAsked(text: string): { min: number; max: number } | null {
-  let min = Infinity;
-  let max = -Infinity;
-  for (const m of text.matchAll(YEARS)) {
-    const at = m.index ?? 0;
-    const around = text.slice(Math.max(0, at - 50), at + m[0].length + 50).toLowerCase();
-    if (!around.includes('experience')) continue;
-    const a = Number(m[1]);
-    const b = m[3] ? Number(m[3]) : m[2] ? Infinity : a; // "3+" has no upper limit
-    min = Math.min(min, a);
-    max = Math.max(max, b);
-  }
-  return min === Infinity ? null : { min, max };
-}
-
-/** junior = fits 0 to 2 years. above = asks for more. unclear = the page does not say; the job is kept and flagged. */
+/** junior = the job says it is a junior role. above = senior title. unclear = it does not say; the job is kept and flagged. */
 export function experienceOf(title: string, page: string): Experience {
   if (SENIOR_TITLE.test(title)) return 'above';
-  const asked = yearsAsked(page);
-  if (asked) return asked.min >= 3 || asked.max > 2 ? 'above' : 'junior';
   if (JUNIOR_TITLE.test(title) || JUNIOR_PAGE.test(page)) return 'junior';
   return 'unclear';
 }
 
-/** Whether a job is kept for a role. 'any' roles keep everything. A junior role drops only jobs that ask for more. */
+/** Whether a job is kept for a role. 'any' roles keep everything. A junior role drops only senior jobs. */
 export function keepForRole(role: Role, exp: Experience): { keep: boolean; flag: string | null } {
   if (role.level === 'any') return { keep: true, flag: null };
   if (exp === 'above') return { keep: false, flag: null };
