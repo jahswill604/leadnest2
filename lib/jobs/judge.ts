@@ -2,7 +2,7 @@
 export type Read = {
   single_job?: unknown; job_links?: unknown; title?: unknown; employer_name?: unknown; posted_by?: unknown; employer_type?: unknown;
   date_text?: unknown; posted_on?: unknown; open?: unknown; location_match?: unknown; country?: unknown; state?: unknown; city?: unknown;
-  is_remote?: unknown; apply_url?: unknown; description?: unknown; responsibilities?: unknown; requirements?: unknown;
+  is_remote?: unknown; job_type?: unknown; apply_url?: unknown; description?: unknown; responsibilities?: unknown; requirements?: unknown;
 };
 export type Verdict = { status: 'live' | 'review' | 'skip'; reason: string };
 

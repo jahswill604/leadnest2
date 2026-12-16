@@ -4,13 +4,14 @@ import { useEffect, useState } from 'react';
 import { Card } from '../live-log';
 import { groupLines } from '@/lib/engine/log-groups';
 import { JOB_NICHES } from '@/lib/jobs/niches';
+import { LEVELS, JOB_TYPES, LEVEL_LABEL, TYPE_LABEL } from '@/lib/jobs/filters';
 import { startJobSearchAction, stopJobSearchAction, jobActivityAction } from './actions';
 import '../live-log.css';
 
 type Data = Awaited<ReturnType<typeof jobActivityAction>>;
 
 export function JobPanel() {
-  const [form, setForm] = useState({ niche: '', country: 'Nigeria', state: '', city: '', remote: false });
+  const [form, setForm] = useState({ niche: '', country: 'Nigeria', state: '', city: '', remote: false, level: 'any', jobType: 'any' });
   const [d, setD] = useState<Data | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -62,6 +63,18 @@ export function JobPanel() {
         {field('country', 'Country')}
         {field('state', 'State (optional)')}
         {field('city', 'City (optional)')}
+        <label style={{ display: 'block', marginBottom: 12 }}>
+          Job level
+          <select style={{ display: 'block', width: '100%', minHeight: 44, fontSize: 16 }} value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })}>
+            {LEVELS.map((v) => <option key={v} value={v}>{LEVEL_LABEL[v]}</option>)}
+          </select>
+        </label>
+        <label style={{ display: 'block', marginBottom: 12 }}>
+          Job type
+          <select style={{ display: 'block', width: '100%', minHeight: 44, fontSize: 16 }} value={form.jobType} onChange={(e) => setForm({ ...form, jobType: e.target.value })}>
+            {JOB_TYPES.map((v) => <option key={v} value={v}>{TYPE_LABEL[v]}</option>)}
+          </select>
+        </label>
         <label style={{ display: 'block', marginBottom: 12 }}>
           <input type="checkbox" checked={form.remote} onChange={(e) => setForm({ ...form, remote: e.target.checked })} /> Include remote jobs
         </label>
