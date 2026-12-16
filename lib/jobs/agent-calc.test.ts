@@ -7,6 +7,10 @@ const row = {
   date_text: 'Posted 14 December 2026', posted_at: '2026-12-14', location_match: 'yes', employer_phone: '08012345678', phone_source: 'https://acme.com/contact',
 };
 
+function rowItem() {
+  return readJobRows([row]).items[0]!;
+}
+
 test('rows are found wherever the agent nests them; rows with no link or no title are dropped', () => {
   const r = readJobRows({ data: { jobs: [row, { url: 'not a link', title: 'x' }, { url: 'https://a.com/b', title: '' }] } });
   assert.equal(r.found, 3);
@@ -57,7 +61,7 @@ test('the brief names the place, the window, the budget and the phone rule, and 
   assert.ok(b.includes('Port Harcourt, Rivers, Nigeria'));
   assert.ok(b.includes('2026-12-09'));
   assert.ok(b.includes('about 100 credits'));
-  assert.ok(b.includes('Never guess a number'));
+  assert.ok(b.includes('Never guess or build a number'));
   assert.ok(b.includes('ALREADY FOUND'));
   assert.ok(b.length <= JOB_PROMPT_LIMIT);
 });
@@ -67,8 +71,3 @@ test('the follow-up asks for more in the same thread', () => {
   assert.ok(p.includes('12 vacancies'));
   assert.ok(p.includes('Lagos, Nigeria'));
 });
-
-function rowItem() {
-  const r = readJobRows([row]).items[0]!;
-  return r;
-}
