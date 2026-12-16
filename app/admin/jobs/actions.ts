@@ -14,7 +14,7 @@ export async function startJobSearchAction(input: { niche: string; country: stri
   if (!s) return 'Enter a country.';
   const open = await db().from('job_runs').select('id').in('status', OPEN).limit(1);
   if (open.error) throw new Error(open.error.message);
-  if (open.data?.length) return 'A job search is already waiting. Press Stop first.';
+  if (open.data?.length) return 'A job search is already open. Press Stop first.';
   const run = await db().from('job_runs').insert(s).select('id').single();
   if (run.error) throw new Error(run.error.message);
   const niches = nichesFor(s);
@@ -24,8 +24,8 @@ export async function startJobSearchAction(input: { niche: string; country: stri
     throw new Error(rows.error.message);
   }
   const where = [s.city, s.state, s.country].filter(Boolean).join(', ');
-  await logActivity('jobs', `Job search saved: ${niches.length === 1 ? niches[0] : `${niches.length} niches`} in ${where}${s.include_remote ? ' and remote' : ''}.`);
-  return 'Saved. The searching part is not built yet, so it waits in the queue.';
+  await logActivity('jobs', `Job search started: ${niches.length === 1 ? niches[0] : `${niches.length} niches`} in ${where}${s.include_remote ? ' and remote' : ''}.`);
+  return 'Started. Keep this page open.';
 }
 
 export async function stopJobSearchAction() {
