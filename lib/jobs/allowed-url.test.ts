@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { allowedUrl, isStaticFile } from './judge';
+import { allowedUrl, isStaticFile, isIndexPage } from './judge';
 
 test('static files are not job pages', () => {
   for (const u of [
@@ -15,6 +15,19 @@ test('static files are not job pages', () => {
   }
 });
 
+test('index pages are not job pages', () => {
+  for (const u of [
+    'https://www.glassdoor.com/Job/index.htm?prevPage=serp',
+    'https://example.com/jobs/index.html',
+    'https://example.com/INDEX.HTM#x',
+  ]) {
+    assert.equal(isIndexPage(u), true, u);
+    assert.equal(allowedUrl(u), false, u);
+  }
+  assert.equal(isIndexPage('https://example.com/jobs/reindex.htm'), false);
+  assert.equal(allowedUrl('https://example.com/careers/data-index-analyst.html'), true);
+});
+
 test('real job pages stay allowed', () => {
   for (const u of [
     'https://ng.prosple.com/entry-level-data-analyst-jobs-nigeria',
@@ -22,6 +35,7 @@ test('real job pages stay allowed', () => {
     'https://jobs.lever.co/acme/1234-5678',
     'https://example.com/careers/data-analyst.html',
     'https://example.com/jobs?file=report.svg',
+    'https://example.com/',
   ]) {
     assert.equal(allowedUrl(u), true, u);
   }

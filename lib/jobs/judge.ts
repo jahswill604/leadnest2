@@ -41,5 +41,8 @@ export function queriesFor(niche: string, place: string, focused: boolean, remot
 const STATIC_FILE = /\.(svg|png|jpe?g|gif|webp|avif|ico|bmp|css|js|mjs|map|woff2?|ttf|otf|eot|mp[34]|webm)$/i;
 export const isStaticFile = (u: string) => STATIC_FILE.test(u.split(/[?#]/)[0]);
 
-/** LinkedIn and Indeed restrict scraping, so their pages are not opened. Static files are never opened either. */
-export const allowedUrl = (u: string) => /^https?:\/\//.test(u) && !/(^|\.|\/\/)(linkedin|indeed)\.[a-z.]+(\/|$)/i.test(u) && !isStaticFile(u);
+/** An index.htm or index.html page (for example glassdoor.com/Job/index.htm) is a site entry page, never one job. Costs an AI call for nothing. */
+export const isIndexPage = (u: string) => /\/index\.html?$/i.test(u.split(/[?#]/)[0]);
+
+/** LinkedIn and Indeed restrict scraping, so their pages are not opened. Static files and index pages are never opened either. */
+export const allowedUrl = (u: string) => /^https?:\/\//.test(u) && !/(^|\.|\/\/)(linkedin|indeed)\.[a-z.]+(\/|$)/i.test(u) && !isStaticFile(u) && !isIndexPage(u);
