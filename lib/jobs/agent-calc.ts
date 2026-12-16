@@ -5,7 +5,7 @@ import type { Read } from './judge';
 
 export const JOB_AGENT_KEY = 'job_agent_run'; // engine_kv: the run state (same shape as the lead agent's AgentRun)
 export const JOB_AGENT_SEARCH_KEY = 'job_agent_search'; // engine_kv: what was searched (run id, niches, place, level, type)
-export const JOB_DAYS = 7; // the brief asks for vacancies from the last 7 days; judge() still refuses anything over 14
+export const JOB_DAYS = 14; // the owner's window (16 December 2026): the brief asks for vacancies from the last 14 days, the same limit judge() enforces
 export const JOB_PROMPT_LIMIT = 9_800; // Firecrawl takes at most 10,000 characters of prompt
 
 export type JobItem = {
