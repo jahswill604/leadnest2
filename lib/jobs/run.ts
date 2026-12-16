@@ -56,11 +56,13 @@ export async function runJobStep(): Promise<'more' | 'wait' | 'idle'> {
   await db().from('job_run_niches').update({ status: 'queued' }).eq('run_id', r.id).eq('status', 'running').lt('claimed_at', new Date(Date.now() - 120_000).toISOString());
   const busy = await db().from('job_run_niches').select('niche').eq('run_id', r.id).eq('status', 'running').limit(1);
   if (busy.data?.length) return 'wait';
-  const next = await db().from('job_run_niches').select('niche, error').eq('run_id', r.id).eq('status', 'queued').order('niche').limit(1).maybeSingle();
+  const next = await db().from('job_run_niches').select('niche, error, links').eq('run_id', r.id).eq('status', 'queued').order('niche').limit(1).maybeSingle();
   if (!next.data) { await finishRun(r.id); return 'idle'; }
   const niche: string = next.data.niche;
-  // The error column holds "busy:N" while a niche waits for Groq, so no new column is needed.
+  // The error column holds "busy:N" while a niche waits for Groq, so no new column is needed for that.
   const busyRounds = Number(/^busy:(\d+)/.exec(String(next.data.error ?? ''))?.[1] ?? 0);
+  // The links column holds the pages still to read, so a retry does not search (and pay) again.
+  const kept = Array.isArray(next.data.links) ? (next.data.links as unknown[]).filter((x): x is string => typeof x === 'string' && allowedUrl(x)) : [];
   const row = () => db().from('job_run_niches').update({ status: 'running', claimed_at: new Date().toISOString() }).eq('run_id', r.id).eq('niche', niche);
   const claim = await row().eq('status', 'queued').select('niche');
   if (!claim.data?.length) return 'wait';
@@ -73,16 +75,22 @@ export async function runJobStep(): Promise<'more' | 'wait' | 'idle'> {
   const place = [r.city, r.state, r.country].filter(Boolean).join(', ');
   const n = { saved: 0, to_check: 0, skipped: 0 };
   const end = async (status: 'done' | 'failed' | 'queued', error: string | null = null) => {
-    // only while still running, so a Stop is not undone
-    await db().from('job_run_niches').update({ status, error, ...n }).eq('run_id', r.id).eq('niche', niche).eq('status', 'running');
+    // only while still running, so a Stop is not undone; the kept pages are cleared unless the niche will be tried again
+    await db().from('job_run_niches').update({ status, error, ...(status === 'queued' ? {} : { links: null }), ...n }).eq('run_id', r.id).eq('niche', niche).eq('status', 'running');
   };
   await log(`searching ${niche} jobs`);
   try {
-    const found = new Set<string>();
-    for (const q of queriesFor(niche, place, focused, r.include_remote).map((x) => (extra ? `${x} ${extra}` : x))) {
-      for (const h of (await searchWeb(q, 10)).hits) if (allowedUrl(h.url)) found.add(h.url);
+    let urls: string[];
+    if (kept.length) {
+      urls = kept;
+      await log(`${kept.length} pages kept from the last try, no new search`);
+    } else {
+      const found = new Set<string>();
+      for (const q of queriesFor(niche, place, focused, r.include_remote).map((x) => (extra ? `${x} ${extra}` : x))) {
+        for (const h of (await searchWeb(q, 10)).hits) if (allowedUrl(h.url)) found.add(h.url);
+      }
+      urls = [...found];
     }
-    const urls = [...found];
     const known = urls.length ? await db().from('job_listings').select('listing_url').in('listing_url', urls) : null;
     const seen = new Set((known?.data ?? []).map((x) => x.listing_url));
     const queue = urls.filter((u) => !seen.has(u));
@@ -92,6 +100,8 @@ export async function runJobStep(): Promise<'more' | 'wait' | 'idle'> {
       const url = queue[i]!;
       const state = await db().from('job_runs').select('status').eq('id', r.id).single();
       if (state.data?.status === 'stopped') break;
+      // Keep the pages that are still to read (this one included), in case Groq is busy and the niche starts again.
+      await db().from('job_run_niches').update({ links: queue.slice(i) }).eq('run_id', r.id).eq('niche', niche).eq('status', 'running');
       try {
         const page = (await scrapeMarkdown(url)).slice(0, 9000);
         const today = new Date();
@@ -138,10 +148,10 @@ export async function runJobStep(): Promise<'more' | 'wait' | 'idle'> {
       const round = busyRounds + 1;
       if (round < MAX_BUSY) {
         await end('queued', `busy:${round}`);
-        await log(`Groq is busy (round ${round} of ${MAX_BUSY}), this niche will be tried again`);
+        await log(`Groq is busy (round ${round} of ${MAX_BUSY}), this niche will be tried again from the pages already found`);
         return 'wait';
       }
-      // Stop here: trying again and again only spends more search and page credits.
+      // Stop here: trying again and again only spends more credits.
       await end('failed', `Groq stayed busy for ${MAX_BUSY} rounds`);
       await log(`search failed: Groq stayed busy for ${MAX_BUSY} rounds, this niche was stopped. Search again later.`);
       return (await finishRun(r.id)) ? 'idle' : 'more';
