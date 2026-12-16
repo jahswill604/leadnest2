@@ -7,10 +7,11 @@ import { JOB_NICHES } from '@/lib/jobs/niches';
 import { PILOT_ROLES } from '@/lib/jobs/pilot-roles';
 import { COUNTRIES, STATES, citiesFor } from '@/lib/jobs/places';
 import { LEVELS, JOB_TYPES, LEVEL_LABEL, TYPE_LABEL } from '@/lib/jobs/filters';
-import { startJobSearchAction, stopJobSearchAction, jobActivityAction } from './actions';
+import type { JobActivity } from '@/lib/jobs/activity';
+import { startJobSearchAction, stopJobSearchAction } from './actions';
 import '../live-log.css';
 
-type Data = Awaited<ReturnType<typeof jobActivityAction>>;
+type Data = JobActivity;
 
 export function JobPanel() {
   const [form, setForm] = useState({ niche: '', country: 'Nigeria', state: '', city: '', remote: false, level: 'any', jobType: 'any' });
@@ -22,15 +23,22 @@ export function JobPanel() {
 
   useEffect(() => {
     let stop = false;
+    let loading = false;
     async function load() {
-      if (document.visibilityState !== 'visible') return;
+      if (document.visibilityState !== 'visible' || loading) return;
+      loading = true;
       try {
-        const r = await jobActivityAction();
+        // A normal request, not a server action: server actions run one after another,
+        // so a long search step used to hold the refresh back.
+        const res = await fetch('/admin/jobs/activity', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`status ${res.status}`);
+        const r = (await res.json()) as Data;
         if (!stop) { setD(r); setFailed(false); }
       } catch (e) {
         console.error('job activity refresh failed', e);
         if (!stop) setFailed(true);
       }
+      loading = false;
     }
     load();
     const t = setInterval(load, 1500);
