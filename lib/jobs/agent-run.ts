@@ -4,15 +4,17 @@
 // the level and the type are checked against the page itself; nothing the agent says is trusted on its own.
 // State: engine_kv `job_agent_run` (the lead agent's AgentRun shape) and `job_agent_search` (what was searched). Log lines start with "Agent:" in the job live feed.
 // The employer phone the agent found is shown in the live feed only; job_listings has no phone column yet (next step).
+// Feature 133b: pages are read whole (scrapeJobPage), so the posting date is not cut out.
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { logActivity } from '@/lib/engine/activity';
-import { scrapeMarkdown, AllKeysSpentError } from '@/lib/engine/firecrawl';
+import { AllKeysSpentError } from '@/lib/engine/firecrawl';
 import { MIN_CAP } from '@/lib/engine/agent-limits';
 import { parseAgentRun, startRun, tooLong, takeBatch, markHandled, chooseCap, nextTurn, canFollowUp, type AgentRun } from '@/lib/engine/agent-run-calc';
 import { judge, text, list, allowedUrl } from './judge';
 import { LEVEL_LABEL, TYPE_LABEL, levelVerdict, typeVerdict, readFoundType, readLevel, readType, experienceOf, type JobLevel, type JobType } from './filters';
 import { readJobSearch, nichesFor } from './niches';
 import { startJobAgent, pollJobAgent } from './agent-api';
+import { scrapeJobPage } from './page';
 import { JOB_AGENT_KEY, JOB_AGENT_SEARCH_KEY, JOB_DAYS, buildJobBrief, jobFollowUpPrompt, toRead, type JobItem } from './agent-calc';
 
 type Db = ReturnType<typeof createAdminSupabase>;
@@ -113,7 +115,7 @@ async function saveItem(db: Db, it: JobItem, meta: Meta, now: Date): Promise<'sa
   if (known.data?.length) { await say(`skipped ${label}: already saved`); return 'skipped'; }
   let page: string;
   try {
-    page = (await scrapeMarkdown(url)).slice(0, 60_000);
+    page = await scrapeJobPage(url);
   } catch (e) {
     if (e instanceof AllKeysSpentError || /per-minute limit/.test(errText(e))) throw e;
     await say(`skipped ${label}: could not open the page (${errText(e).slice(0, 100)})`);
