@@ -7,14 +7,17 @@ import { JOB_NICHES } from '@/lib/jobs/niches';
 import { PILOT_ROLES } from '@/lib/jobs/pilot-roles';
 import { COUNTRIES, STATES, citiesFor } from '@/lib/jobs/places';
 import { LEVELS, JOB_TYPES, LEVEL_LABEL, TYPE_LABEL } from '@/lib/jobs/filters';
+import { CAPS } from '@/lib/engine/agent-run-calc';
 import type { JobActivity } from '@/lib/jobs/activity';
 import { startJobSearchAction, stopJobSearchAction } from './actions';
+import { startJobAgentAction, stopJobAgentAction } from './agent-actions';
 import '../live-log.css';
 
 type Data = JobActivity;
 
 export function JobPanel() {
   const [form, setForm] = useState({ niche: '', country: 'Nigeria', state: '', city: '', remote: false, level: 'any', jobType: 'any' });
+  const [cap, setCap] = useState<number>(CAPS[0]);
   const [d, setD] = useState<Data | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -113,8 +116,18 @@ export function JobPanel() {
           </select>
         </label>
         <div className="adm-row">
-          <button className="adm-btn adm-primary" disabled={busy} onClick={() => act(() => startJobSearchAction(form))}>{busy ? 'Please wait...' : 'Search for job listing'}</button>
+          <button className="adm-btn adm-primary" disabled={busy} onClick={() => act(() => startJobSearchAction(form))}>{busy ? 'Please wait...' : 'Search'}</button>
           {open && <button className="adm-btn adm-danger" disabled={busy} onClick={() => act(stopJobSearchAction)}>Stop</button>}
+        </div>
+        <label style={{ ...wrap, marginTop: 16 }}>
+          Agent credit cap (most credits one agent run may use)
+          <select style={box} value={cap} onChange={(e) => setCap(Number(e.target.value))}>
+            {CAPS.map((c) => <option key={c} value={c}>{c} credits</option>)}
+          </select>
+        </label>
+        <div className="adm-row">
+          <button className="adm-btn adm-primary" disabled={busy} onClick={() => act(() => startJobAgentAction(form, cap))}>{busy ? 'Please wait...' : 'Search with agents'}</button>
+          <button className="adm-btn adm-danger" disabled={busy} onClick={() => act(stopJobAgentAction)}>Stop agent</button>
         </div>
         {msg && <p role="status">{msg}</p>}
       </div>
