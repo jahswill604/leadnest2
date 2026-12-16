@@ -1,6 +1,7 @@
 // Feature 115. One step = one niche: search, open the pages, screen them, save. Server only.
 // Feature 133b: pages are read whole (the posting date is no longer cut out), list pages are followed to their jobs without asking the AI,
 // and a niche that runs out of step time keeps its pages for the next step instead of being marked done.
+// Feature 135a: the search also asks named boards and ATS sites (lib/jobs/sources.ts), at most SOURCE_QUERY_CAP searches per niche, sent in small parallel batches.
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { logActivity } from '@/lib/engine/activity';
 import { searchWeb, AllKeysSpentError } from '@/lib/engine/firecrawl';
@@ -8,6 +9,7 @@ import { judge, queriesFor, allowedUrl, text, list, type Read } from './judge';
 import { filterWords, levelVerdict, typeVerdict, readFoundType, readLevel, readType, experienceOf } from './filters';
 import { scrapeJobPage } from './page';
 import { isListPage, jobLinksFrom, excerpt } from './list-pages';
+import { sourceQueries, registryCounts, SOURCE_QUERY_CAP, SEARCH_BATCH } from './sources';
 
 const db = () => createAdminSupabase();
 const log = (m: string) => logActivity('jobs', `Search: ${m}`);
@@ -93,9 +95,21 @@ export async function runJobStep(): Promise<'more' | 'wait' | 'idle'> {
       await log(`${kept.length} pages kept from the last try, no new search`);
     } else {
       const found = new Set<string>();
-      for (const q of queriesFor(niche, place, focused, r.include_remote).map((x) => (extra ? `${x} ${extra}` : x))) {
-        for (const h of (await searchWeb(q, 10)).hits) if (allowedUrl(h.url)) found.add(h.url);
+      const general = queriesFor(niche, place, focused, r.include_remote);
+      const named = sourceQueries(niche, place, { remote: r.include_remote, limit: SOURCE_QUERY_CAP - general.length });
+      const queries = [...general, ...named].map((x) => (extra ? `${x} ${extra}` : x));
+      const c = registryCounts();
+      await log(`${queries.length} searches (${general.length} general, ${named.length} on named boards and ATS sites), about ${queries.length * 2} credits; ${c.verified} of ${c.total} listed sources were checked live`);
+      let failed = 0;
+      for (let b = 0; b < queries.length; b += SEARCH_BATCH) {
+        const done = await Promise.all(queries.slice(b, b + SEARCH_BATCH).map((q) => searchWeb(q, 10).catch((e: unknown) => { if (e instanceof AllKeysSpentError) throw e; return null; })));
+        for (const res of done) {
+          if (!res) { failed++; continue; }
+          for (const h of res.hits) if (allowedUrl(h.url)) found.add(h.url);
+        }
       }
+      if (failed === queries.length) throw new Error('every search failed');
+      if (failed) await log(`${failed} of ${queries.length} searches failed and were skipped`);
       urls = [...found];
     }
     const known = urls.length ? await db().from('job_listings').select('listing_url').in('listing_url', urls) : null;
