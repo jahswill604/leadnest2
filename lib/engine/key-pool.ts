@@ -13,10 +13,12 @@ export function parseKeys(raw: string | undefined): string[] {
   return out;
 }
 
-/** FIRECRAWL_API_KEYS first, in the order written; the older single FIRECRAWL_API_KEY is kept as the last fallback. Takes process.env or any plain object. */
+/** FIRECRAWL_API_KEYS first, in the order written; then FIRECRAWL_API_KEYS_EXTRA (keys added on top, the first list is never edited); the older single FIRECRAWL_API_KEY is kept as the last fallback. Takes process.env or any plain object. */
 export function buildPool(env: Record<string, string | undefined>): PoolKey[] {
   const keys = parseKeys(env.FIRECRAWL_API_KEYS);
-  for (const k of parseKeys(env.FIRECRAWL_API_KEY)) if (!keys.includes(k)) keys.push(k);
+  for (const raw of [env.FIRECRAWL_API_KEYS_EXTRA, env.FIRECRAWL_API_KEY]) {
+    for (const k of parseKeys(raw)) if (!keys.includes(k)) keys.push(k);
+  }
   return keys.map((key, slot) => ({ key, slot, fp: createHash('sha256').update(key).digest('hex').slice(0, 10) }));
 }
 

@@ -25,7 +25,7 @@ export default async function KeysPage() {
       </div>
 
       {keys.length === 0 && (
-        <div className="adm-card"><p className="adm-error">No key found.</p><p className="adm-muted">Add FIRECRAWL_API_KEYS in Vercel, then redeploy.</p></div>
+        <div className="adm-card"><p className="adm-error">No key found.</p><p className="adm-muted">Add FIRECRAWL_API_KEYS (or FIRECRAWL_API_KEYS_EXTRA) in Vercel, then redeploy.</p></div>
       )}
 
       {keys.map((k, i) => (
@@ -45,7 +45,7 @@ export default async function KeysPage() {
         <p>Keys live only in Vercel, never in the app. To change them:</p>
         <ol className="adm-steps">
           <li>Vercel, your project, Settings, Environment Variables.</li>
-          <li>Edit FIRECRAWL_API_KEYS. Put every key in one line, separated by commas.</li>
+          <li>Edit FIRECRAWL_API_KEYS_EXTRA to add more keys on top of the main list (one line, separated by commas). FIRECRAWL_API_KEYS and FIRECRAWL_API_KEY keep working as before.</li>
           <li>Save, then Redeploy. The count here updates after the new deploy is live.</li>
         </ol>
       </div>
