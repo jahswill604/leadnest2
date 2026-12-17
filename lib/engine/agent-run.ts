@@ -4,6 +4,7 @@
 // 084d3: it follows Firecrawl's own guide (agent-thread.ts): effort medium, a thread, the agent's work shown in the live log, and up to 2 follow-ups in the SAME thread
 // while a turn still finds something new. State: public.engine_kv key `agent_run` (rules in agent-run-calc.ts). Credits are counted when each job ends, under source 'agent'
 // (the agent is paid separately from the daily search cap and from Market Square / X). Log lines start with "Agent:".
+// 133: a real request that names no city is no longer skipped as "not Port Harcourt". It is saved as unclear with the city "Unknown" (never Port Harcourt).
 // NOT known: whether Firecrawl hands back partial results while a job is still working (readStatus gives none then), so results are saved when the job ends.
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { buildLead } from './lead';
@@ -69,14 +70,16 @@ async function saveItem(db: Db, it: AgentItem, now: Date): Promise<'saved' | 'un
   const at: number | null = page ? page.at : Number.isNaN(told) ? null : told;
   if (at && tooOld(at, now)) { await say(`skipped (too old, ${page ? 'page date' : 'agent date'}): ${url}`); return 'dropped'; }
   const postedAt = new Date(Math.min(at ?? now.getTime(), now.getTime())).toISOString();
-  const parsed = parseXPost({ id: url, username: 'poster', url, text: it.quote, created_at: postedAt }, now, { anyCity: true, windowHours: SEARCH_WINDOW_HOURS });
+  const parsed = parseXPost({ id: url, username: 'poster', url, text: it.quote, created_at: postedAt }, now, { anyCity: true, allowNoCity: true, windowHours: SEARCH_WINDOW_HOURS });
   if (!parsed.ok) { await say(`skipped (${parsed.reason}): ${url}`); return 'dropped'; }
   const prof = profileOf(url);
   const row = buildLead({ ...parsed.lead, platform: siteOf(platformOf(url)), contact: prof?.profile ?? url, contactKind: 'profile' }, now, SEARCH_WINDOW_HOURS);
   if (row) row.poster = prof ? `@${prof.handle}` : null;
   let lead = await screenLead(row, { chooseCity: true });
   if (!lead) { await say(`skipped (too weak or too old): ${url}`); return 'dropped'; }
-  if (!at && lead.intent_status === 'clear') lead = { ...lead, intent_status: 'unclear', intent_reason: 'no date shown, check it is recent' };
+  // Feature 133: a post with no date, or one that names no city, is never called clear. It waits in Unclear (city "Unknown", never Port Harcourt) until someone says where it is.
+  const doubts = [!at ? 'no date shown, check it is recent' : '', parsed.lead.cityUnknown ? 'no city named, check where it is' : ''].filter(Boolean);
+  if (doubts.length && lead.intent_status === 'clear') lead = { ...lead, intent_status: 'unclear', intent_reason: doubts.join('; ') };
   const { error } = await db.from('leads').upsert(lead, { onConflict: 'source_url', ignoreDuplicates: true });
   if (error) throw error;
   if (lead.intent_status !== 'clear') { await say(`UNCLEAR, waiting for you (${lead.intent_reason}): ${url}`); return 'unclear'; }

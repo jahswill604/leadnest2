@@ -13,6 +13,7 @@ export interface ParsedLead {
   contact: string; // https://x.com/<handle> or a phone number
   contactKind: ContactKind;
   platform?: string; // set for social posts, for example 'x.com'; Market Square leads leave it out
+  cityUnknown?: boolean; // feature 133: the post names no city, so city is 'Unknown' (never Port Harcourt)
 }
 
 export type ParseResult =

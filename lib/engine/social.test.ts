@@ -55,3 +55,41 @@ test('findPosts reads single and batch response shapes', () => {
   assert.equal(findPosts({ data: { data: [{ url: 'x' }] } }).length, 0);
   assert.equal(findPosts(null).length, 0);
 });
+
+// Feature 133: a post that names no city. Only the agent runner passes allowNoCity; every other caller keeps the old rule.
+// The no-city text below is the REAL post above with its place words taken out (invented wording, no names).
+const NO_CITY = 'Realtors, please I am urgently looking for a 1 bedroom apartment or a big studio apartment to rent for 3 months. Please reach out.';
+const fresh = '2026-12-10T10:00:00Z';
+
+test('133: anyCity alone still rejects a post that names no city (other callers unchanged)', () => {
+  const r = parseXPost({ ...REAL, text: NO_CITY, created_at: fresh }, NOW, { anyCity: true });
+  assert.deepEqual(r, { ok: false, reason: 'not Port Harcourt' });
+});
+
+test('133: allowNoCity keeps a real request that names no city, with the city Unknown and never Port Harcourt', () => {
+  const r = parseXPost({ ...REAL, text: NO_CITY, created_at: fresh }, NOW, { anyCity: true, allowNoCity: true });
+  // If this one fails, look at detectAction and judgeIntent first (they decide "a real request"), not at the no-city change.
+  assert.ok(r.ok);
+  if (!r.ok) return;
+  assert.equal(r.lead.cityUnknown, true);
+  assert.equal(r.lead.city, 'Unknown');
+  assert.notEqual(r.lead.city, 'Port Harcourt');
+});
+
+test('133: allowNoCity does not weaken the other rules', () => {
+  const t = (text: string, created_at = fresh) => parseXPost({ ...REAL, text, created_at }, NOW, { anyCity: true, allowNoCity: true });
+  assert.deepEqual(t('My client needs a phone vendor, call me'), { ok: false, reason: 'agent, brand or advert' });
+  assert.deepEqual(t('RT @someone: I need a phone vendor'), { ok: false, reason: 'repost' });
+  assert.deepEqual(t('We are hiring a driver, apply now'), { ok: false, reason: 'job post' });
+  assert.deepEqual(t('Please I need a plumber urgently', '2026-10-01T10:00:00Z'), { ok: false, reason: 'older than 28 days' });
+});
+
+test('133: allowNoCity leaves a post that names a city alone', () => {
+  const r = parseXPost({ ...REAL, text: 'Please I need a plumber in Lagos urgently', created_at: fresh }, NOW, { anyCity: true, allowNoCity: true });
+  if (r.ok) {
+    assert.equal(r.lead.city, 'Lagos');
+    assert.ok(!r.lead.cityUnknown);
+  } else {
+    assert.notEqual(r.reason, 'not Port Harcourt');
+  }
+});
