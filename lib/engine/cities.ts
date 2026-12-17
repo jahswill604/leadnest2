@@ -4,6 +4,8 @@
 // Only clear city names (and a few well known areas) are listed. Words that also mean something else (Jos, Aba, Benin) are left out on purpose.
 
 export const PORT_HARCOURT = 'Port Harcourt';
+// Feature 133: the city of a post that names no city at all. It is NOT Port Harcourt. The Unclear page already shows a missing city as "Unknown".
+export const UNKNOWN_CITY = 'Unknown';
 
 // Feature 053: more Port Harcourt areas, so a post that names only the area (for example Borokiri) is not thrown out.
 export const PH = /port\s*-?\s*harcourt|\bPH\b|\bphc\b|rumuokoro|rumuola|rumuomoi|trans[\s-]?amadi|eliozu|\bwoji\b|diobu|peter odili|odili road|ada george|rukpokwu|choba|elelenwo|d[\s-]?line|old\s*gra|rumuigbo|rumuibekwe|rumueme|rumuodara|rumuogba|borokiri|abuloma|ozuoba|\beleme\b|oyigbo|igwuruta|alakahia|elekahia|amadi\s*ama|obio[\s-]?akpor|ogbogoro|rumuepirikom|mgbuoba|\bokuru\b|iriebe/i;

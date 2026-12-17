@@ -3,7 +3,7 @@ import { staleReason } from './freshness';
 import type { ParseResult } from './types';
 import type { XPost } from './firecrawl';
 import { judgeIntent } from './intent';
-import { PH, PHILIPPINES, PORT_HARCOURT, namedCities } from './cities';
+import { PH, PHILIPPINES, PORT_HARCOURT, UNKNOWN_CITY, namedCities } from './cities';
 
 // X posts from Firecrawl's x-com posts/search (verified 2026-12-11, note 030): id, username, url, text, created_at.
 // The Port Harcourt words (PH, PHILIPPINES) moved to cities.ts in feature 079a so the other-city check can share them.
@@ -31,8 +31,10 @@ export const BUYER_COMMENT =
  * names (Port Harcourt first); a post that names several is settled later by screenLead (check-intent.ts) with the AI. A post that names no city
  * at all is still rejected as "not Port Harcourt". Without anyCity nothing changes.
  * Feature 084a4 (owner): opts.windowHours is a freshness window of the engine's own (the search engine uses 72). Left out, the 24 hour rule applies.
+ * Feature 133 (owner): opts.allowNoCity, used together with anyCity, lets a post that names NO city through instead of rejecting it. Every other rule
+ * still applies. The lead gets the city UNKNOWN_CITY and cityUnknown: true (never Port Harcourt), and the caller holds it as unclear. Without allowNoCity nothing changes.
  */
-export function parseXPost(p: XPost, now: Date, opts: { cityKnown?: boolean; buyerComment?: boolean; city?: string; anyCity?: boolean; windowHours?: number } = {}): ParseResult {
+export function parseXPost(p: XPost, now: Date, opts: { cityKnown?: boolean; buyerComment?: boolean; city?: string; anyCity?: boolean; allowNoCity?: boolean; windowHours?: number } = {}): ParseResult {
   const no = (reason: string): ParseResult => ({ ok: false, reason });
   const text = p.text.replace(/\s+/g, ' ').trim();
   if (/^RT @/.test(text)) return no('repost');
@@ -40,13 +42,15 @@ export function parseXPost(p: XPost, now: Date, opts: { cityKnown?: boolean; buy
   if (JOB.test(text)) return no('job post');
   if (PROMO.test(text)) return no('agent, brand or advert');
   if (p.description && SELLER_BIO.test(p.description)) return no('seller or agent account');
+  const noCityNamed = !opts.cityKnown && !!opts.anyCity && namedCities(text).length === 0;
   if (!opts.cityKnown) {
     if (opts.anyCity) {
-      if (namedCities(text).length === 0) return no('not Port Harcourt');
+      if (noCityNamed && !opts.allowNoCity) return no('not Port Harcourt');
     } else if (!PH.test(text) || PHILIPPINES.test(text)) {
       return no('not Port Harcourt');
     }
   }
+  const unknownCity = noCityNamed && !!opts.allowNoCity;
   const t = Date.parse(p.created_at);
   if (Number.isNaN(t)) return no('no posted date');
   const postedAt = new Date(t).toISOString();
@@ -57,7 +61,7 @@ export function parseXPost(p: XPost, now: Date, opts: { cityKnown?: boolean; buy
   if (!intent.ok && !(opts.buyerComment && /no clear first-person request|points at a picture/.test(intent.reason))) return no(intent.reason);
   if (!/^[A-Za-z0-9_]{1,15}$/.test(p.username)) return no('no poster profile');
   const budgetRaw = text.match(BUDGET)?.[0]?.trim();
-  const city = opts.cityKnown ? opts.city ?? PORT_HARCOURT : opts.anyCity ? namedCities(text)[0] ?? PORT_HARCOURT : PORT_HARCOURT;
+  const city = opts.cityKnown ? opts.city ?? PORT_HARCOURT : unknownCity ? UNKNOWN_CITY : opts.anyCity ? namedCities(text)[0] ?? PORT_HARCOURT : PORT_HARCOURT;
   return {
     ok: true,
     lead: {
@@ -72,6 +76,7 @@ export function parseXPost(p: XPost, now: Date, opts: { cityKnown?: boolean; buy
       contact: `https://x.com/${p.username}`, // profile link is enough on X (rule 8.9)
       contactKind: 'profile',
       platform: 'x.com',
+      ...(unknownCity ? { cityUnknown: true } : {}),
     },
   };
 }
