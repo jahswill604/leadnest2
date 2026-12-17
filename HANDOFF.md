@@ -1,3 +1,9 @@
+# LeadNest HANDOFF 133 (17 December 2026): feature 136, public lead preview
+
+CURRENT STATE: read `docs/handoffs/LeadNest_Handoff133.md` first. Branch `feature/public-lead-preview`, NOT merged.
+
+---
+
 # LeadNest HANDOFF (Handoff 112, 15 December 2026, feature 109d)
 
 CURRENT STATE: read `docs/handoffs/LeadNest_Handoff112.md` first (then 111, 110, 109). Handoff 108 (onboarding and trial plan) is being built in chunks; chunks 1 to 4 are done on branches 109a, 109b, 109c and 109d (stacked), NOT merged, migrations NOT applied, NOTHING compiled or tested since 109b. Feature notes: `docs/features/109a-onboarding-database.md`, `109b-onboarding-screens.md`, `109c-plan-screen.md`, `109d-gate-and-empty-states.md`.

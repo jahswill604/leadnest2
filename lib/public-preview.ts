@@ -1,9 +1,10 @@
 // Feature 136: the public lead preview on the home page. Pure functions, so they are tested.
 //
-// PRIVACY RULE: a public card is built ONLY from the fields below. The database read (public-preview-data.ts) selects
-// only PREVIEW_COLUMNS, so post_text, contact, poster, source_url and id never leave the database for a public visitor.
-// The description is written from structured fields (niche, place, budget and urgency flags), never from the post text,
-// because a name inside free text cannot be removed reliably.
+// PRIVACY RULE: a public card has ONLY the fields in PreviewCard. The database read (public-preview-data.ts) selects only
+// PREVIEW_COLUMNS, so contact, poster, source_url and id never leave the database for this page.
+// post_text is read on the server for one thing only: leadIntent() picks one of a fixed list of headlines ("Looking to rent").
+// No word of the post is ever copied to a card, because a name inside free text cannot be removed reliably.
+import { leadIntent } from "./engine/lead-intent";
 import { ago, effective, norm, type Temp } from "./lead-view";
 
 export const PREVIEW_MAX = 3;
@@ -13,7 +14,7 @@ export const WINDOW_DAYS = 28;
 export const MIN_COLD_SCORE = 50;
 
 // The ONLY columns a public visitor's query may read.
-export const PREVIEW_COLUMNS = "niche, area, city, posted_at, score, temperature, urgency, budget, intent_status";
+export const PREVIEW_COLUMNS = "niche, area, city, posted_at, score, temperature, urgency, budget, intent_status, post_text";
 
 export type PreviewRow = {
   niche: string | null;
@@ -25,10 +26,12 @@ export type PreviewRow = {
   urgency: string | null;
   budget: string | null;
   intent_status: string | null;
+  post_text: string | null;
 };
 
 // The ONLY fields a public card has.
 export type PreviewCard = {
+  headline: string;
   niche: string;
   place: string;
   postedAt: string;
@@ -37,7 +40,7 @@ export type PreviewCard = {
   summary: string;
 };
 
-export const PREVIEW_FIELDS = ["niche", "place", "postedAt", "temperature", "score", "summary"] as const;
+export const PREVIEW_FIELDS = ["headline", "niche", "place", "postedAt", "temperature", "score", "summary"] as const;
 
 const TEMPS: readonly string[] = ["hot", "warm", "cold"];
 
@@ -79,6 +82,8 @@ export function isEligible(row: PreviewRow, now: number, listedNiches: ReadonlyS
   if (typeof row.score !== "number" || !Number.isFinite(row.score) || row.score < 0 || row.score > 100) return false;
   if (!has(row.niche) || !listedNiches.has(norm(row.niche as string))) return false; // the owner decides which niches are public
   if (!has(row.city) || !openCities.has(norm(row.city as string))) return false; // and which cities are open
+  // The database rule for signed-in users hides a stored cold lead below 50, whatever its age.
+  if (row.temperature === "cold" && row.score < MIN_COLD_SCORE) return false;
   // Same cold rule as the feed: a cold lead is shown only when it scores 50 or more.
   if (effective({ posted_at: row.posted_at, temperature: row.temperature as Temp }) === "cold" && row.score < MIN_COLD_SCORE) return false;
   return true;
@@ -88,6 +93,7 @@ function toCard(row: PreviewRow): PreviewCard {
   const niche = clip(row.niche as string, 60);
   const place = placeOf(row.area, clip(row.city as string, 60));
   return {
+    headline: leadIntent(row.post_text ?? "").headline,
     niche,
     place,
     postedAt: new Date(row.posted_at).toISOString(),
