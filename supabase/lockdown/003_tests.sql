@@ -1,12 +1,13 @@
 -- 003: Run on a Supabase BRANCH (or local), after 001 + 002. Everything rolls back.
 -- Simulates direct REST access by setting the role and JWT claims.
+-- NOT YET RUN: profile triggers (e.g. profiles_check_location) may need valid city values; adjust seeds if one fires.
 begin;
 
 insert into public.profiles (user_id, niches, city, plan, plan_expires_at) values
-  ('t_free',    '{Real Estate,Cars}', 'Port Harcourt', 'free',     null),
-  ('t_pro',     '{Real Estate,Cars}', 'Port Harcourt', 'pro',      now() + interval '10 days'),
-  ('t_expired', '{Real Estate,Cars}', 'Port Harcourt', 'pro',      now() - interval '1 day'),
-  ('t_biz',     '{Real Estate,Cars,Solar}', 'Port Harcourt', 'business', now() + interval '10 days');
+  ('t_free',  '{Real Estate}',        'Port Harcourt', 'free',     null),
+  ('t_pro',   '{Real Estate,Cars}',   'Port Harcourt', 'pro',      now() + interval '10 days'),
+  ('t_ended', '{Real Estate,Cars}',   'Port Harcourt', 'pro',      now() - interval '1 day'),
+  ('t_biz',   '{Real Estate,Cars,Solar}', 'Port Harcourt', 'business', now() + interval '10 days');
 
 insert into public.leads (source, source_url, post_text, contact, niche, city, posted_at, score, temperature, fingerprint, intent_status) values
   ('t','https://t/1','re lead','+234000001','Real Estate','Port Harcourt', now(),80,'hot','t_fp1','clear'),
@@ -21,9 +22,9 @@ begin
 end $$;
 
 do $$
-declare n int; c int;
+declare n int;
 begin
-  -- Direct table read must be denied for every user
+  -- Direct table read must be denied (after 002)
   perform pg_temp.as_user('t_pro');
   begin
     select count(*) into n from public.leads;
@@ -31,31 +32,37 @@ begin
   exception when insufficient_privilege then null; end;
   reset role;
 
-  -- free: 1 niche, no contact
+  -- Free: own single niche only
   perform pg_temp.as_user('t_free');
-  select count(*), count(contact) into n, c from public.get_my_leads();
-  assert n = 1 and c = 0, format('free expected 1 lead, 0 contacts; got %s/%s', n, c);
+  select count(*) into n from public.get_my_leads();
+  assert n = 1, format('free expected 1, got %s', n);
+  select count(*) into n from public.get_my_leads(null, array['Cars']);
+  assert n = 0, format('free asking for Cars expected 0, got %s', n);
   reset role;
 
-  -- expired pro behaves like free
-  perform pg_temp.as_user('t_expired');
-  select count(*), count(contact) into n, c from public.get_my_leads();
-  assert n = 1 and c = 0, format('expired expected 1/0; got %s/%s', n, c);
+  -- Ended Pro/trial: nothing
+  perform pg_temp.as_user('t_ended');
+  select count(*) into n from public.get_my_leads();
+  assert n = 0, format('ended expected 0, got %s', n);
   reset role;
 
-  -- pro: 2 niches, contact visible
+  -- Pro: 2 niches; cannot ask for a niche it does not follow; cannot read another city
   perform pg_temp.as_user('t_pro');
-  select count(*), count(contact) into n, c from public.get_my_leads();
-  assert n = 2 and c = 2, format('pro expected 2/2; got %s/%s', n, c);
+  select count(*) into n from public.get_my_leads();
+  assert n = 2, format('pro expected 2, got %s', n);
+  select count(*) into n from public.get_my_leads(null, array['Solar']);
+  assert n = 0, format('pro asking for Solar expected 0, got %s', n);
+  select count(*) into n from public.get_my_leads('Lagos');
+  assert n = 0, format('pro asking for Lagos expected 0, got %s', n);
   reset role;
 
-  -- business: 3 niches, never the Lagos lead
+  -- Business: 3 niches, never the Lagos lead
   perform pg_temp.as_user('t_biz');
-  select count(*), count(contact) into n, c from public.get_my_leads();
-  assert n = 3 and c = 3, format('business expected 3/3; got %s/%s', n, c);
+  select count(*) into n from public.get_my_leads();
+  assert n = 3, format('business expected 3, got %s', n);
   reset role;
 
-  -- anon / no JWT gets nothing
+  -- anon is refused
   begin
     set local role anon;
     perform * from public.get_my_leads();

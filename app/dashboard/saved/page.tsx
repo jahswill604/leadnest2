@@ -5,7 +5,7 @@ import LeadCard from "@/components/LeadCard";
 import LeadFeed, { type FeedItem } from "@/components/LeadFeed";
 import StatusPicker from "@/components/StatusPicker";
 import { createServerSupabase } from "@/lib/supabase/server";
-import { LEAD_COLUMNS, STATUSES, STATUS_LABEL, effective, type Lead, type Status } from "@/lib/lead-view";
+import { STATUSES, STATUS_LABEL, effective, type Lead, type Status } from "@/lib/lead-view";
 import "@/components/lead-feed.css";
 import "@/components/feed-v2.css";
 import "@/components/search-098.css";
@@ -19,15 +19,12 @@ type Row = { status: Status; leads: Lead | Lead[] | null };
 // The search box is pinned at the top and filters while typing (post words, area, category), together with the status chips.
 export default async function SavedPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const p = await searchParams;
-  const { userId } = await auth();
+  await auth();
   const supabase = await createServerSupabase();
 
-  const { data, error } = await supabase
-    .from("saved_leads")
-    .select(`status, created_at, leads(${LEAD_COLUMNS})`)
-    .eq("user_id", userId ?? "")
-    .order("created_at", { ascending: false })
-    .limit(500);
+  // The database function reads the person's id from their sign-in token and returns only their own saved leads.
+  // The leads table itself can no longer be read directly from the browser.
+  const { data, error } = await supabase.rpc("get_my_saved_leads");
 
   const all = ((data ?? []) as unknown as Row[])
     .map((r) => ({ status: (STATUSES as readonly string[]).includes(r.status) ? r.status : ("saved" as Status), lead: Array.isArray(r.leads) ? r.leads[0] : r.leads }))
