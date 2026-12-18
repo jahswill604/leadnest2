@@ -1,149 +1,140 @@
 import Link from "next/link";
 import SiteShell from "@/components/SiteShell";
-import Engine from "@/components/Engine";
-import Icon, { type IconName } from "@/components/Icon";
-import AuthCta from "@/components/AuthCta";
-import CtaBand from "@/components/CtaBand";
-import { STEPS, SITE } from "@/lib/site";
+import Icon from "@/components/Icon";
+import { createAdminSupabase } from "@/lib/supabase/admin";
+import { SITE, NICHES } from "@/lib/site";
+import { ago, effective, norm, sourceLabel, type Temp } from "@/lib/lead-view";
+import "@/components/lead-feed.css";
+import "@/components/feed-v2.css";
+import "@/components/lead-card.css";
+import "@/components/lead-detail-103.css";
+import "@/components/polish-097.css";
+import "@/components/dash-098.css";
 import "./home-101.css";
 
-// Home page: hero, one example lead (clearly marked), how it works, questions, closing call to action.
-// Payments are switched off for now: the plans section is removed. Add it back here when payments return.
-// The example lead is invented on purpose and says so. It has no name, handle or phone number.
+// Home page = a public preview of the dashboard: just the list of leads.
+// Visitors who are not logged in see a few leads with NO contact details. Opening a lead or wanting more sends them to log in.
+// The full dashboard (/dashboard) is unchanged and stays behind login (see middleware.ts).
 
-const METRICS: { icon: IconName; value: string; label: string }[] = [
-  { icon: "pin", value: "Port Harcourt", label: "One city, done properly" },
-  { icon: "clock", value: "Last 28 days", label: "Older posts are hidden" },
-  { icon: "zap", value: "Every 24 hours", label: "A fresh scan, daily" },
-  { icon: "phone", value: "Contact in the post", label: "No contact, no lead" },
-];
+export const metadata = { title: "Leads in Port Harcourt" };
+export const revalidate = 300;
 
-const STEP_ICONS: IconName[] = ["user", "search", "inbox"];
+const PREVIEW_COUNT = 5; // how many leads a logged-out visitor sees
+const MIN_COLD_SCORE = 50; // same quality rule as the dashboard
 
-const QUESTIONS: { q: string; a: string }[] = [
-  {
-    q: "Where do the leads come from?",
-    a: "From public requests posted by people in Port Harcourt, scanned every 24 hours. We never log in to private groups and we never guess a contact. A lead is only shown when the contact is written in the post.",
-  },
-  {
-    q: "Can I change my niche later?",
-    a: "Yes. Open Settings and tap Edit preferences. You can switch it any time.",
-  },
-  {
-    q: "Do I need a card to start?",
-    a: "No. LeadNest is free to use and there is nothing to pay.",
-  },
-];
+type Row = {
+  id: string;
+  source: string;
+  post_text: string;
+  niche: string | null;
+  area: string | null;
+  budget: string | null;
+  urgency: string | null;
+  posted_at: string;
+  score: number;
+  temperature: Temp;
+};
 
-export default function Home() {
+// Posts often have the phone number, email or @handle written inside them. Hide those on the public page.
+function mask(text: string): string {
+  return text
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "•••••")
+    .replace(/(^|\s)@[A-Za-z0-9_.]{2,}/g, "$1•••••")
+    .replace(/\+?\d[\d\s\-().]{6,}\d/g, "•••••");
+}
+
+async function loadPreview(): Promise<{ leads: Row[]; total: number }> {
+  try {
+    const supabase = createAdminSupabase();
+    const since = new Date(Date.now() - 28 * 86400000).toISOString();
+    const { data, error } = await supabase
+      .from("leads")
+      .select("id, source, post_text, niche, area, budget, urgency, posted_at, score, temperature")
+      .eq("city", SITE.city)
+      .gte("posted_at", since)
+      .order("posted_at", { ascending: false })
+      .limit(200);
+    if (error || !data) return { leads: [], total: 0 };
+    const good = (data as unknown as Row[])
+      .map((l) => ({ ...l, temperature: effective(l) }))
+      .filter((l) => !!l.niche && (l.temperature !== "cold" || l.score >= MIN_COLD_SCORE));
+    return { leads: good.slice(0, PREVIEW_COUNT), total: good.length };
+  } catch {
+    return { leads: [], total: 0 };
+  }
+}
+
+export default async function Home() {
+  const { leads, total } = await loadPreview();
+  const more = Math.max(total - leads.length, 0);
+
   return (
     <SiteShell>
-      <section className="hero">
-        <div className="container hero-grid">
-          <div>
-            <span className="hero-pill">
-              <span className="pulse-dot" aria-hidden="true" />
-              Leads for {SITE.city}
-            </span>
-            <h1>Find people who are ready to buy, right now</h1>
-            <p className="hero-text">
-              People post what they need to buy, rent or hire. LeadNest finds those requests every day,
-              keeps the real ones with a contact, and shows you the ones that fit your business.
-            </p>
-            <AuthCta onNavy secondary={{ href: "/how-it-works", label: "See how it works" }} />
-            <ul className="hero-checks">
-              <li><Icon name="check" size={18} /> No card needed</li>
-              <li><Icon name="check" size={18} /> Public posts only</li>
-              <li><Icon name="check" size={18} /> Ready in about a minute</li>
-            </ul>
+      <div className="container fv" style={{ paddingTop: 24, paddingBottom: 48 }}>
+        <h1 style={{ fontSize: "1.6rem", marginBottom: 4 }}>Leads in {SITE.city}</h1>
+        <p style={{ marginBottom: 20, opacity: 0.8 }}>
+          Real requests from people who want to buy, rent or hire. Log in to open a lead and see the contact.
+        </p>
+
+        {leads.length === 0 ? (
+          <div className="empty">
+            <span className="how-ico"><Icon name="inbox" size={26} /></span>
+            <h2 style={{ fontSize: "1.4rem" }}>New leads are on the way</h2>
+            <p>We scan every day. Log in to set up your niches and get leads as soon as they appear.</p>
+            <Link className="btn btn-lg" href="/sign-in">Log in</Link>
           </div>
-          <Engine />
-        </div>
-      </section>
+        ) : (
+          <>
+            <div className="lf-list" style={{ display: "grid", gap: 14 }}>
+              {leads.map((l) => {
+                const icon = NICHES.find((n) => norm(n.name) === norm(l.niche ?? ""))?.icon ?? "inbox";
+                const urgent = !!l.urgency && l.urgency !== "Not found";
+                // Not logged in: /dashboard/... sends the visitor to the login page, then back to this lead.
+                const open = `/dashboard/lead/${l.id}`;
+                return (
+                  <article key={l.id} className={`lc ${l.temperature}`}>
+                    <header className="lc-head">
+                      <span className="lc-mark" aria-hidden="true"><Icon name={icon} size={22} /></span>
+                      <Link className="lc-meta lc-open" href={open}>
+                        <strong>{l.niche ?? "Lead"}</strong>
+                        <span>{ago(l.posted_at)} · {sourceLabel(l.source)}</span>
+                      </Link>
+                      <span className={`lf-badge ${l.temperature}`}>
+                        {l.temperature === "hot" ? <Icon name="flame" size={14} /> : null}
+                        {l.temperature}
+                      </span>
+                    </header>
 
-      <section className="container metrics" aria-label="Key facts">
-        <div className="metrics-grid">
-          {METRICS.map((m) => (
-            <div className="metric" key={m.value}>
-              <span className="metric-ico"><Icon name={m.icon} size={22} /></span>
-              <div>
-                <strong>{m.value}</strong>
-                <span>{m.label}</span>
+                    <Link className="lc-open lc-textlink" href={open}>
+                      <p className="lc-text">{mask(l.post_text)}</p>
+                      <span className="lc-more">Log in to open <Icon name="arrow" size={14} /></span>
+                    </Link>
+
+                    {(l.area || (l.budget && l.budget !== "Not found") || urgent) && (
+                      <ul className="lc-tags" aria-label="Lead details">
+                        {l.area && <li><Icon name="pin" size={14} />{l.area}</li>}
+                        {l.budget && l.budget !== "Not found" && <li>Budget: {l.budget}</li>}
+                        {urgent && <li className="urgent"><Icon name="zap" size={14} />Urgent</li>}
+                      </ul>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+
+            <div className="empty" style={{ marginTop: 24 }}>
+              <h2 style={{ fontSize: "1.3rem" }}>
+                {more > 0 ? `${more} more ${more === 1 ? "lead" : "leads"} inside` : "See every lead"}
+              </h2>
+              <p>Log in to see more leads, open any lead and get the contact.</p>
+              <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
+                <Link className="btn btn-lg" href="/sign-in">Log in</Link>
+                <Link className="btn btn-outline btn-lg" href="/sign-up">Create account</Link>
               </div>
             </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="container section">
-        <div className="section-head center">
-          <h2>What a lead looks like</h2>
-          <p>Every lead is a real request with a way to reach the person.</p>
-        </div>
-        <div className="example-wrap">
-          <article className="example-lead" aria-label="Example lead">
-            <div className="example-top">
-              <span className="example-tag">Example lead</span>
-              <span className="example-time">Posted 2 days ago</span>
-            </div>
-            <p className="example-text">
-              Looking for a 2 bedroom flat to rent in Woji. Budget is around ₦1.5m a year. I want to move this month. Call me.
-            </p>
-            <ul className="example-meta">
-              <li>Woji</li>
-              <li>Contact in the post</li>
-            </ul>
-          </article>
-          <p className="example-note">
-            This is an example. Real leads show the full post and the contact written in it.
-          </p>
-        </div>
-      </section>
-
-      <section className="container section">
-        <div className="section-head center">
-          <h2>From sign-up to first lead in three steps</h2>
-          <p>No searching through posts all day. Tell us what you sell and we do the watching.</p>
-        </div>
-        <ol className="how-grid" style={{ listStyle: "none" }}>
-          {STEPS.map((s, i) => (
-            <li className="how-card" key={s.title}>
-              <div className="how-top">
-                <span className="how-ico"><Icon name={STEP_ICONS[i]} size={26} /></span>
-                <span className="how-n" aria-hidden="true">{i + 1}</span>
-              </div>
-              <h3>{s.title}</h3>
-              <p>{s.text}</p>
-            </li>
-          ))}
-        </ol>
-        <div className="home-more">
-          <Link className="text-link" href="/how-it-works">
-            How leads are checked and scored <Icon name="arrow" size={18} />
-          </Link>
-        </div>
-      </section>
-
-      <section className="container section" aria-labelledby="home-faq">
-        <div className="section-head center">
-          <h2 id="home-faq">Questions</h2>
-        </div>
-        <div className="faq home-faq">
-          {QUESTIONS.map((f) => (
-            <details key={f.q}>
-              <summary>{f.q}</summary>
-              <p>{f.a}</p>
-            </details>
-          ))}
-        </div>
-        <div className="home-more">
-          <Link className="text-link" href="/faq">
-            More questions <Icon name="arrow" size={18} />
-          </Link>
-        </div>
-      </section>
-
-      <CtaBand />
+          </>
+        )}
+      </div>
     </SiteShell>
   );
 }
