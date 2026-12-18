@@ -2,6 +2,7 @@ import Link from "next/link";
 import SiteShell from "@/components/SiteShell";
 import Icon from "@/components/Icon";
 import { createAdminSupabase } from "@/lib/supabase/admin";
+import { readCatalog } from "@/lib/niche-catalog";
 import { SITE, NICHES } from "@/lib/site";
 import { ago, effective, norm, sourceLabel, type Temp } from "@/lib/lead-view";
 import "@/components/lead-feed.css";
@@ -16,9 +17,13 @@ import "./home-101.css";
 // Visitors who are not logged in see a few leads with NO contact details. Opening a lead or wanting more sends them to log in.
 // Each lead links to /open/<id>: it remembers that exact lead, sends the visitor to log in, and after login (or sign-up and onboarding)
 // opens that same lead. The full dashboard (/dashboard) stays behind login (see middleware.ts).
+//
+// IMPORTANT: this page reads with the admin key (no row level security), so it MUST apply the same rules the database applies to a
+// logged-in person (policy leads_read_fresh): intent_status = 'clear', posted in the last 28 days, stored temperature hot/warm, or cold with
+// score 50+. Otherwise a lead shows here but opens as "no longer available" after login. It also keeps only niches the owner has listed.
 
 export const metadata = { title: "Leads in Port Harcourt" };
-export const revalidate = 300;
+export const revalidate = 60;
 
 const PREVIEW_COUNT = 5; // how many leads a logged-out visitor sees
 const MIN_COLD_SCORE = 50; // same quality rule as the dashboard
@@ -48,17 +53,25 @@ async function loadPreview(): Promise<{ leads: Row[]; total: number }> {
   try {
     const supabase = createAdminSupabase();
     const since = new Date(Date.now() - 28 * 86400000).toISOString();
+    const catalog = await readCatalog();
+    const listed = catalog && catalog.length > 0 ? new Set(catalog.filter((r) => r.listed).map((r) => norm(r.name))) : null;
+
     const { data, error } = await supabase
       .from("leads")
       .select("id, source, post_text, niche, area, budget, urgency, posted_at, score, temperature")
       .eq("city", SITE.city)
+      .eq("intent_status", "clear")
       .gte("posted_at", since)
       .order("posted_at", { ascending: false })
-      .limit(200);
+      .limit(300);
     if (error || !data) return { leads: [], total: 0 };
+
     const good = (data as unknown as Row[])
+      // The database rule, using the STORED temperature (the same test the logged-in dashboard is held to).
+      .filter((l) => l.temperature === "hot" || l.temperature === "warm" || (l.temperature === "cold" && l.score >= MIN_COLD_SCORE))
+      .filter((l) => !!l.niche && (!listed || listed.has(norm(l.niche))))
       .map((l) => ({ ...l, temperature: effective(l) }))
-      .filter((l) => !!l.niche && (l.temperature !== "cold" || l.score >= MIN_COLD_SCORE));
+      .filter((l) => l.temperature !== "cold" || l.score >= MIN_COLD_SCORE);
     return { leads: good.slice(0, PREVIEW_COUNT), total: good.length };
   } catch {
     return { leads: [], total: 0 };
