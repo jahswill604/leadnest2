@@ -5,7 +5,7 @@ import LeadCard from "@/components/LeadCard";
 import LeadFeed, { type FeedItem } from "@/components/LeadFeed";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { contactActions } from "@/lib/engine/contact-buttons";
-import { LEAD_COLUMNS, PAGE_SIZE, ageDays, effective, norm, type Lead } from "@/lib/lead-view";
+import { PAGE_SIZE, ageDays, effective, norm, type Lead } from "@/lib/lead-view";
 import { PRO_DAYS, PRO_PRICE_NAIRA, TRIAL_DAYS, isTrialPlan, proEnded } from "@/lib/plans";
 import { trialDaysLeft } from "@/lib/onboarding-gate";
 import { feedCity, feedNiches } from "@/lib/feed-scope";
@@ -42,7 +42,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   // Feature 108b: a trial or paid Pro that has run out. New leads are closed until the person pays. Saved leads stay open.
   // Older Free accounts (plan = 'free') and the owner (Pro with no end date) are never ended, so they pass this check.
-  // This is a screen gate, not a database lock: the leads are still readable by the database rules.
+  // This screen check only gives the friendly message. The same rule is enforced in the database by get_my_leads(), so it is a real lock.
   if (proEnded(profile?.plan, profile?.plan_expires_at)) {
     const wasTrial = isTrialPlan(profile?.trial_ends_at, profile?.plan_expires_at);
     return (
@@ -79,10 +79,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   // Feature 109d: days left on a running free trial (null for paid Pro, the owner and everyone else), for the "no leads yet" screen.
   const daysLeft = trialDaysLeft(profile?.plan, profile?.trial_ends_at, profile?.plan_expires_at);
 
-  // Row level security already hides anything 28 days old or older, and stored cold leads that score below 50.
-  let leadQuery = supabase.from("leads").select(`${LEAD_COLUMNS}, city`);
-  if (!view.allPlaces) leadQuery = leadQuery.eq("city", city);
-  const { data, error } = await leadQuery.order("posted_at", { ascending: false }).limit(1000);
+  // Leads come from the database function get_my_leads(), not from the leads table. The function reads the person's id from their
+  // sign-in token and checks plan, niche limit and city again, so a signed-in person cannot read more by calling the database directly.
+  // It also hides anything 28 days old or older, and stored cold leads that score below 50. The newest 1000 come back; this page filters them.
+  const { data, error } = await supabase.rpc("get_my_leads", {
+    p_city: view.allPlaces ? null : city,
+    p_niches: shownNiches,
+    p_limit: 1000,
+  });
 
   // Which of these leads this person has already saved or contacted (so the bookmark shows filled and contacted cards dim).
   const { data: savedRows } = await supabase.from("saved_leads").select("lead_id, status").eq("user_id", userId ?? "");
