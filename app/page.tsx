@@ -14,7 +14,8 @@ import "./home-101.css";
 
 // Home page = a public preview of the dashboard: just the list of leads.
 // Visitors who are not logged in see a few leads with NO contact details. Opening a lead or wanting more sends them to log in.
-// The full dashboard (/dashboard) is unchanged and stays behind login (see middleware.ts).
+// Each lead links to /open/<id>: it remembers that exact lead, sends the visitor to log in, and after login (or sign-up and onboarding)
+// opens that same lead. The full dashboard (/dashboard) stays behind login (see middleware.ts).
 
 export const metadata = { title: "Leads in Port Harcourt" };
 export const revalidate = 300;
@@ -89,8 +90,8 @@ export default async function Home() {
               {leads.map((l) => {
                 const icon = NICHES.find((n) => norm(n.name) === norm(l.niche ?? ""))?.icon ?? "inbox";
                 const urgent = !!l.urgency && l.urgency !== "Not found";
-                // Not logged in: /dashboard/... sends the visitor to the login page, then back to this lead.
-                const open = `/dashboard/lead/${l.id}`;
+                // Remembers this exact lead, asks the visitor to log in, then opens it.
+                const open = `/open/${l.id}`;
                 return (
                   <article key={l.id} className={`lc ${l.temperature}`}>
                     <header className="lc-head">
